@@ -403,13 +403,15 @@
         .about-text h2 { font-family: var(--font-display); font-size: clamp(1.9rem, 7.5vw, 3rem); margin-bottom: 2rem; line-height: 1.2; }
         .about-text p { color: #aaa; margin-bottom: 1.5rem; line-height: 1.8; font-size: 1.1rem; }
         body.light-mode .about-text p { color: #444; }
-        .about-team { display: grid; grid-template-columns: 1.15fr 1fr; grid-template-rows: 1fr 1fr; gap: 10px; height: 600px; }
-        .about-team figure { position: relative; margin: 0; border-radius: 16px; overflow: hidden; border: 1px solid rgba(212,175,55,0.15); box-shadow: var(--shadow-card); }
-        .about-team figure.at-main { grid-row: 1 / 3; }
-        .about-team img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        .about-team figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 1.7rem .9rem .65rem; background: linear-gradient(transparent, rgba(0,0,0,.85)); color: #fff; font-weight: 700; font-size: .92rem; line-height: 1.25; }
-        .about-team figcaption small { display: block; color: var(--gold); font-weight: 600; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; margin-top: .15rem; }
-        @media (max-width: 768px) { .about-team { height: 470px; } }
+        .about-fade { position: relative; height: 600px; border-radius: 20px; overflow: hidden; box-shadow: var(--shadow-card); border: 1px solid rgba(212,175,55,0.1); background: #0a0a0a; }
+        .about-fade img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; animation: aboutFade 25s linear infinite; }
+        .about-fade img:nth-child(2) { animation-delay: 5s; }
+        .about-fade img:nth-child(3) { animation-delay: 10s; }
+        .about-fade img:nth-child(4) { animation-delay: 15s; }
+        .about-fade img:nth-child(5) { animation-delay: 20s; }
+        @keyframes aboutFade { 0% { opacity: 0; } 4% { opacity: 1; } 20% { opacity: 1; } 24% { opacity: 0; } 100% { opacity: 0; } }
+        @media (max-width: 768px) { .about-fade { height: 470px; } }
+        @media (prefers-reduced-motion: reduce) { .about-fade img { animation: none; } .about-fade img:first-child { opacity: 1; } }
 
         /* =========================================
            6. SERVICES & LIGHTBOX
@@ -1003,10 +1005,12 @@
                         <p data-i18n="aboutP2">Nuestra filosofía se basa en la precisión milimétrica, la atención al detalle y una experiencia VIP que comienza desde el momento en que cruzas nuestras puertas.</p>
                         <button class="btn btn-primary" style="margin-top: 1rem;" onclick="document.getElementById('reserva').scrollIntoView({behavior:'smooth'})" data-i18n="aboutBtn">Vive la Experiencia</button>
                     </div>
-                    <div class="about-team reveal">
-                        <figure class="at-main"><img src="historia-gaby.jpg" alt="Gaby Ortiz, fundador de GOAT Style Salon, dando un seminario de barbería" style="object-position: center 22%;"><figcaption>Gaby Ortiz<small>Fundador</small></figcaption></figure>
-                        <figure><img src="historia-darialex.jpg" alt="Darialex «Tazmania» Rivera, barbero de GOAT Style Salon" style="object-position: center 18%;"><figcaption>Darialex «Tazmania» Rivera<small>Barbero</small></figcaption></figure>
-                        <figure><img src="historia-wilo.jpg" alt="Wilo, barbero de GOAT Style Salon" style="object-position: center 12%;"><figcaption>Wilo<small>Barbero</small></figcaption></figure>
+                    <div class="about-fade reveal" role="img" aria-label="Fotos de los barberos de GOAT Style Salon tomadas de sus redes sociales">
+                        <img src="historia-1.jpg" alt="Gaby Ortiz dando un seminario de barbería" style="object-position: center 22%;">
+                        <img src="historia-2.jpg" alt="Wilo cortando el cabello a un cliente en la silla dorada de la barbería" style="object-position: center 30%;">
+                        <img src="historia-3.jpg" alt="Darialex «Tazmania» Rivera en el seminario de barbería" style="object-position: center 20%;">
+                        <img src="historia-4.jpg" alt="Corte fade terminado, trabajo de Wilo" style="object-position: center 35%;">
+                        <img src="historia-5.jpg" alt="Gaby Ortiz en un evento de barbería" style="object-position: center 15%;">
                     </div>
                 </div>
             </div>
