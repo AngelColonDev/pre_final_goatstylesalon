@@ -309,10 +309,11 @@
             // Avisos del cliente: no puede leer la tabla; los pide por sus códigos de cita (RPC my_notifications).
             if (!staffRole) {
                 const codes = myAppointmentCodes();
-                if (codes.length) {
-                    try { state.notifications = await myNotifications(codes); }
-                    catch (error) { console.warn('[GabyCloud] No se pudieron leer tus avisos:', error.message); }
-                }
+                // También sin códigos: la RPC devuelve los avisos generales
+                // (audiencia 'app') aunque la lista venga vacía, así que un
+                // visitante que nunca ha reservado también los ve.
+                try { state.notifications = await myNotifications(codes); }
+                catch (error) { console.warn('[GabyCloud] No se pudieron leer tus avisos:', error.message); }
             }
             // Preferencias del cliente (PR #17, D): por sus códigos de cita (RPC
             // my_notification_preferences), igual que sus avisos.
@@ -655,7 +656,7 @@
     // devuelve avisos de cliente de esos códigos (RPC my_notifications).
     async function myNotifications(codes) {
         const client = await getClient();
-        if (!client || !codes || !codes.length) return [];
+        if (!client || !codes) return [];
         const { data, error } = await client.rpc('my_notifications', { p_codes: codes });
         if (error) raise(error);
         return (data || []).map(tables.notifications.fromRow);
