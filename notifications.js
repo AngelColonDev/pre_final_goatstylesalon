@@ -104,9 +104,41 @@
         try { return window.GabyData.getState().notifications || []; } catch (_) { return []; }
     }
 
+
+    // Registro local de avisos leídos en ESTE dispositivo (localStorage).
+    // Hace falta porque el servidor no puede guardar el «leído» de los avisos
+    // generales (audiencia 'app': la fila es la misma para todo el mundo y la
+    // RPC mark_my_notifications_read solo marca avisos de cliente con código
+    // de cita), y en cada apertura la lista se reemplaza con la del servidor:
+    // sin este registro, lo marcado volvía como no leído al salir y regresar.
+    const READ_KEY = 'gs_read_notices';
+    function loadReadMap() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(READ_KEY) || '{}');
+            return raw && typeof raw === 'object' ? raw : {};
+        } catch (_) { return {}; }
+    }
+    function rememberRead(ids) {
+        if (!ids || !ids.length) return;
+        try {
+            const map = loadReadMap();
+            const now = new Date().toISOString();
+            ids.forEach(id => { if (id) map[id] = now; });
+            // Tope: se conservan los 500 leídos más recientes.
+            const entries = Object.entries(map).sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+            const trimmed = entries.length > 500 ? Object.fromEntries(entries.slice(-500)) : map;
+            localStorage.setItem(READ_KEY, JSON.stringify(trimmed));
+        } catch (_) { /* almacenamiento bloqueado: el leído dura la sesión */ }
+    }
+    function withLocalReads(list) {
+        const map = loadReadMap();
+        if (!Object.keys(map).length) return list;
+        return list.map(n => (!n.readAt && map[n.id]) ? { ...n, readAt: map[n.id] } : n);
+    }
+
     // Avisos que puede ver quien está usando este navegador.
     function visibleNotifications() {
-        const list = allNotifications();
+        const list = withLocalReads(allNotifications());
         if (isStaff()) {
             const mine = myBarberId();
             const admin = Boolean(window.GabyCloud.staffRole && window.GabyCloud.staffRole.is_admin);
@@ -132,6 +164,7 @@
 
     function markRead(id) {
         if (!id) return;
+        rememberRead([id]);
         const item = allNotifications().find(n => n.id === id);
         window.GabyData.updateState(state => {
             const target = (state.notifications || []).find(n => n.id === id);
@@ -152,6 +185,7 @@
         const visible = visibleNotifications();
         const ids = new Set(visible.map(n => n.id));
         if (!ids.size) return;
+        rememberRead([...ids]);
         const codes = [...new Set(visible.map(n => n.appointmentCode).filter(Boolean))];
         window.GabyData.updateState(state => {
             (state.notifications || []).forEach(n => { if (ids.has(n.id) && !n.readAt) n.readAt = new Date().toISOString(); });

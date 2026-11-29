@@ -52,3 +52,9 @@ body.light-mode .mobile-bottom-nav a {
 body.light-mode .mobile-bottom-nav .active {
     color: var(--theme-gold);
 }
+
+/* Red de seguridad responsive (PR #32): en teléfonos pequeños ningún
+   elemento debe salirse de la pantalla ni causar desplazamiento horizontal,
+   y los medios nunca pasan del ancho disponible. */
+body { overflow-x: clip; }
+img, video, iframe { max-width: 100%; }
