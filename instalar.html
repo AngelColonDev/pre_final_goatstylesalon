@@ -75,7 +75,16 @@
 .dicon{display:flex;gap:.6rem;align-items:center;background:#fff;border-radius:12px;padding:.5rem .6rem;margin-top:.6rem;box-shadow:0 4px 14px rgba(0,0,0,.08);font-size:.74rem;text-align:left}
 .dicon img{width:34px;height:34px;border-radius:8px;background:#000;object-fit:contain;flex:0 0 auto}
 .dicon small{display:block;color:#888;font-size:.64rem}
-@media (prefers-reduced-motion: reduce){.dscene{animation:none;opacity:0}.dscene.s1{opacity:1}.vhl,.vhand,.vcirc.hot .ic,.vaddbtn.gold,.dhl,.dadd-top .add{animation:none}}@keyframes tapmove{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@media (prefers-reduced-motion: reduce){.dscene{animation:none;opacity:0}.dscene.s1{opacity:1}.vhl,.vhand,.vcirc.hot .ic,.vaddbtn.gold,.dhl,.dadd-top .add{animation:none}}
+.bpick{display:grid;grid-template-columns:repeat(4,1fr);gap:.7rem;margin-top:1.2rem}
+.btile{background:#101014;border:1px solid #26262e;border-radius:16px;padding:.9rem .3rem .7rem;display:grid;justify-items:center;gap:.45rem;cursor:pointer;color:#f2ead8;font:inherit;position:relative}
+.btile:active{transform:scale(.97)}
+.btile .bicon{font-size:1.7rem;line-height:1}
+.btile .bname{font-size:.72rem;font-weight:600;text-align:center}
+.btile.here{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.bhere{position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:linear-gradient(180deg,#e8c766,#d4af37);color:#141414;font-size:.58rem;font-weight:800;padding:.12rem .45rem;border-radius:999px;white-space:nowrap}
+.bback{margin-top:1.3rem;background:none;border:none;color:var(--gold);font:inherit;font-weight:700;cursor:pointer;padding:.4rem}
+@media (max-width:380px){.bpick{grid-template-columns:repeat(3,1fr)}}@keyframes tapmove{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 .steps li{display:flex;gap:.8rem;align-items:flex-start;background:rgba(212,175,55,.06);border:1px solid rgba(212,175,55,.16);border-radius:14px;padding:.8rem .9rem;opacity:0;animation:stepin .55s ease forwards}
 .steps li:nth-child(2){animation-delay:.35s}.steps li:nth-child(3){animation-delay:.7s}
 @keyframes stepin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
@@ -141,6 +150,27 @@
             shFavRow: 'Añadir a Favoritos',
             shReadRow: 'Añadir a Lista de lectura',
             addBtn: 'Añadir',
+            pickT: '¿En qué navegador estás?',
+            pickS: 'Toca tu navegador y te damos el paso a paso exacto para ese navegador.',
+            youHere: 'Estás aquí',
+            changeB: 'Cambiar navegador',
+            otherB: 'Otra app',
+            chromeIosC1: 'Toca <strong>Compartir</strong> en la barra de Chrome',
+            chromeIosC2: 'Baja en el menú y toca <strong>Añadir a pantalla de inicio</strong>',
+            chromeIosC3: 'Confirma con <strong>Añadir</strong>',
+            ifNoS: '¿No ves esa opción? Abre esta página en <strong>Safari</strong> y sigue los pasos de Safari.',
+            samsungC1: 'Toca el menú <strong>☰</strong> abajo a la derecha',
+            samsungC2: 'Toca <strong>Añadir página a</strong>',
+            samsungC3: 'Elige <strong>Pantalla de inicio</strong> y confirma con <strong>Añadir</strong>',
+            samAddPage: 'Añadir página a',
+            samHome: 'Pantalla de inicio',
+            edgeC1: 'Toca el menú <strong>⋯</strong> de la barra de abajo',
+            edgeC2: 'Toca <strong>Agregar al teléfono</strong>',
+            edgeC3: 'Confirma con <strong>Instalar</strong>',
+            edgeAddPhone: 'Agregar al teléfono',
+            firefoxC1: 'Toca el menú <strong>⋮</strong> arriba a la derecha',
+            firefoxC2: 'Toca <strong>Instalar</strong>',
+            firefoxC3: 'Confirma con <strong>Añadir</strong>',
             iosT: 'Cómo instalar en iPhone 🍎',
             iosB: 'Solo toma tres toques en Safari:',
             iosS1: 'Toca el botón <strong>Compartir</strong> <i class="fa-solid fa-arrow-up-from-bracket"></i> en la barra de abajo.',
@@ -206,6 +236,27 @@
             shFavRow: 'Add to Favorites',
             shReadRow: 'Add to Reading List',
             addBtn: 'Add',
+            pickT: 'Which browser are you using?',
+            pickS: 'Tap your browser and we will show you the exact steps for it.',
+            youHere: 'You are here',
+            changeB: 'Change browser',
+            otherB: 'Another app',
+            chromeIosC1: 'Tap <strong>Share</strong> in the Chrome bar',
+            chromeIosC2: 'Scroll down and tap <strong>Add to Home Screen</strong>',
+            chromeIosC3: 'Confirm with <strong>Add</strong>',
+            ifNoS: 'Don\'t see that option? Open this page in <strong>Safari</strong> and follow the Safari steps.',
+            samsungC1: 'Tap the <strong>☰</strong> menu at the bottom right',
+            samsungC2: 'Tap <strong>Add page to</strong>',
+            samsungC3: 'Choose <strong>Home screen</strong> and confirm with <strong>Add</strong>',
+            samAddPage: 'Add page to',
+            samHome: 'Home screen',
+            edgeC1: 'Tap the <strong>⋯</strong> menu in the bottom bar',
+            edgeC2: 'Tap <strong>Add to phone</strong>',
+            edgeC3: 'Confirm with <strong>Install</strong>',
+            edgeAddPhone: 'Add to phone',
+            firefoxC1: 'Tap the <strong>⋮</strong> menu at the top right',
+            firefoxC2: 'Tap <strong>Install</strong>',
+            firefoxC3: 'Confirm with <strong>Add</strong>',
             iosT: 'How to install on iPhone 🍎',
             iosB: 'Just three taps in Safari:',
             iosS1: 'Tap the <strong>Share</strong> button <i class="fa-solid fa-arrow-up-from-bracket"></i> in the bottom bar.',
@@ -269,6 +320,30 @@
                 { cap: t('andMenuS2'), ill: '<div class="vlist">' + lrow(t('andNewTab'), 'fa-solid fa-plus') + lrowHL(t('andInstallRow'), 'fa-solid fa-download') + lrow(t('andBook'), 'fa-regular fa-bookmark') + lrow(t('shShare'), 'fa-solid fa-share-nodes') + '</div>' },
                 { cap: t('andMenuS3'), ill: '<div class="vdlg"><img src="' + LOGO + '" alt="GOAT"><strong>Goat Style Salón</strong><small style="color:#777">' + t('andDlgB') + '</small><div class="row"><span>' + t('cancel') + '</span><span class="vaddbtn gold">' + t('install') + '</span></div></div>' }
             ];
+        } else if (kind === 'chrome-ios') {
+            slides = [
+                { cap: t('chromeIosC1'), ill: '<div style="width:100%"><div class="vurl"><i class="fa-solid fa-lock" style="color:#999"></i><span class="vpill">goatstylesalon.com</span><span class="vhl"><i class="fa-solid fa-arrow-up-from-bracket"></i></span></div><i class="fa-solid fa-hand-pointer vhand" style="right:30px;top:40px"></i></div>' },
+                { cap: t('chromeIosC2'), ill: '<div class="vlist">' + lrow(t('shCopyRow'), 'fa-solid fa-link') + lrow(t('shFavRow'), 'fa-regular fa-star') + lrow(t('shReadRow'), 'fa-solid fa-glasses') + lrowHL(t('addHome'), 'fa-solid fa-square-plus') + '</div>' },
+                { cap: t('chromeIosC3'), ill: '<div class="vdlg"><img src="' + LOGO + '" alt="GOAT"><strong>Goat Style Salón</strong><small style="color:#777">goatstylesalon.com</small><div class="row"><span>' + t('cancel') + '</span><span class="vaddbtn gold">' + t('addBtn') + '</span></div></div>' }
+            ];
+        } else if (kind === 'samsung') {
+            slides = [
+                { cap: t('samsungC1'), ill: '<div style="width:100%"><div style="display:flex;justify-content:space-between;align-items:center;background:#f0f0f3;border-radius:14px;padding:.6rem .8rem;color:#8a8f98;font-size:1.05rem"><i class="fa-solid fa-house"></i><i class="fa-regular fa-bookmark"></i><i class="fa-regular fa-copy"></i><span class="vhl"><i class="fa-solid fa-bars"></i></span></div><i class="fa-solid fa-hand-pointer vhand" style="right:30px;top:46px"></i></div>' },
+                { cap: t('samsungC2'), ill: '<div class="vlist">' + lrowHL(t('samAddPage'), 'fa-solid fa-plus') + lrow(t('shShare'), 'fa-solid fa-share-nodes') + lrow(t('andBook'), 'fa-regular fa-bookmark') + '</div>' },
+                { cap: t('samsungC3'), ill: '<div class="vdlg"><div class="vlist" style="text-align:left">' + lrowHL(t('samHome'), 'fa-solid fa-house') + '</div><span class="vaddbtn gold">' + t('addBtn') + '</span></div>' }
+            ];
+        } else if (kind === 'edge') {
+            slides = [
+                { cap: t('edgeC1'), ill: '<div style="width:100%"><div style="display:flex;justify-content:space-between;align-items:center;background:#f0f0f3;border-radius:14px;padding:.6rem .8rem;color:#8a8f98;font-size:1.05rem"><i class="fa-solid fa-arrow-left"></i><i class="fa-regular fa-star"></i><span class="vhl"><i class="fa-solid fa-ellipsis"></i></span><i class="fa-regular fa-copy"></i></div><i class="fa-solid fa-hand-pointer vhand" style="right:47%;top:46px"></i></div>' },
+                { cap: t('edgeC2'), ill: '<div class="vlist">' + lrowHL(t('edgeAddPhone'), 'fa-solid fa-mobile-screen') + lrow(t('shShare'), 'fa-solid fa-share-nodes') + lrow(t('shFavRow'), 'fa-regular fa-star') + '</div>' },
+                { cap: t('edgeC3'), ill: '<div class="vdlg"><img src="' + LOGO + '" alt="GOAT"><strong>Goat Style Salón</strong><small style="color:#777">' + t('andDlgB') + '</small><div class="row"><span>' + t('cancel') + '</span><span class="vaddbtn gold">' + t('install') + '</span></div></div>' }
+            ];
+        } else if (kind === 'firefox') {
+            slides = [
+                { cap: t('firefoxC1'), ill: '<div style="width:100%"><div class="vurl"><i class="fa-solid fa-lock" style="color:#999"></i><span class="vpill">goatstylesalon.com</span><span class="vhl"><i class="fa-solid fa-ellipsis-vertical"></i></span></div><i class="fa-solid fa-hand-pointer vhand" style="right:30px;top:40px"></i></div>' },
+                { cap: t('firefoxC2'), ill: '<div class="vlist">' + lrowHL(t('install'), 'fa-solid fa-download') + lrow(t('andBook'), 'fa-regular fa-bookmark') + lrow(t('shShare'), 'fa-solid fa-share-nodes') + '</div>' },
+                { cap: t('firefoxC3'), ill: '<div class="vdlg"><img src="' + LOGO + '" alt="GOAT"><strong>Goat Style Salón</strong><small style="color:#777">' + t('andDlgB') + '</small><div class="row"><span>' + t('cancel') + '</span><span class="vaddbtn gold">' + t('addBtn') + '</span></div></div>' }
+            ];
         } else {
             var iosEsc = kind === 'escape-ios';
             slides = [
@@ -292,6 +367,56 @@
             + '</div></div>';
     }
     function steps(items) { return '<ol class="steps">' + items.map(function (s, i) { return '<li><span class="num">' + (i + 1) + '</span><span>' + s + '</span></li>'; }).join('') + '</ol>'; }
+    var view = null;
+    var BROWSERS = [
+        { id: 'safari', name: 'Safari', icon: 'fa-brands fa-safari', color: '#3f8cff' },
+        { id: 'chrome', name: 'Chrome', icon: 'fa-brands fa-chrome', color: '#e8715f' },
+        { id: 'google', name: 'Google', icon: 'fa-brands fa-google', color: '#5b93f5' },
+        { id: 'edge', name: 'Edge', icon: 'fa-brands fa-edge', color: '#37c6d9' },
+        { id: 'firefox', name: 'Firefox', icon: 'fa-brands fa-firefox', color: '#ff7139' },
+        { id: 'samsung', name: 'Samsung', icon: 'fa-solid fa-globe', color: '#9d7bff' },
+        { id: 'opera', name: 'Opera', icon: 'fa-brands fa-opera', color: '#ff4b5e' },
+        { id: 'other', name: '', icon: 'fa-solid fa-ellipsis', color: '#b9bcc4' }
+    ];
+    function currentBrowser() {
+        var ua = navigator.userAgent || '';
+        if (/SamsungBrowser/i.test(ua)) return 'samsung';
+        if (/EdgiOS|EdgA|Edg\//i.test(ua)) return 'edge';
+        if (/OPiOS|OPR\//i.test(ua)) return 'opera';
+        if (/FxiOS|Firefox/i.test(ua)) return 'firefox';
+        if (/GSA\//i.test(ua)) return 'google';
+        if (/CriOS|Chrome\//i.test(ua)) return 'chrome';
+        var mode = detect();
+        if (mode === 'ios') return 'safari';
+        if (mode === 'android-prompt' || mode === 'android-manual') return 'chrome';
+        return 'other';
+    }
+    function pickerHTML() {
+        var cur = currentBrowser();
+        var tiles = BROWSERS.map(function (b) {
+            return '<button type="button" class="btile' + (b.id === cur ? ' here' : '') + '" data-browser="' + b.id + '"><span class="bicon" style="color:' + b.color + '"><i class="' + b.icon + '"></i></span><span class="bname">' + (b.name || t('otherB')) + '</span>' + (b.id === cur ? '<span class="bhere">' + t('youHere') + '</span>' : '') + '</button>';
+        }).join('');
+        return '<div class="card"><h2>' + t('pickT') + '</h2><p class="muted">' + t('pickS') + '</p><div class="bpick">' + tiles + '</div></div>';
+    }
+    function guideHTML(id) {
+        var iosPlat = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+        var back = '<button type="button" class="bback" data-back><i class="fa-solid fa-arrow-left"></i> ' + t('changeB') + '</button>';
+        var found = BROWSERS.filter(function (b) { return b.id === id; })[0];
+        var name = found ? (found.name || t('otherB')) : '';
+        var head = '<div class="card"><h2>' + name + '</h2>';
+        if (id === 'safari') return head + '<p class="muted">' + t('vsB') + '</p>' + vsteps('ios') + demoHTML() + back + '</div>';
+        if (id === 'chrome' && iosPlat) return head + '<p class="muted">' + t('vsB') + '</p>' + vsteps('chrome-ios') + '<p class="muted" style="margin-top:1rem">' + t('ifNoS') + '</p>' + back + '</div>';
+        if (id === 'chrome') {
+            var canPrompt = !!window.__gabyInstallPrompt;
+            return head + (canPrompt ? '<p class="muted">' + t('andB') + '</p><button class="btn" type="button" id="btn-install">' + t('installBtn') + '</button><p class="status" id="install-status"></p><p class="muted" style="margin-top:1.2rem">' + t('andNote') + '</p>' : '<p class="muted">' + t('vsB') + '</p>') + vsteps('android') + back + '</div>';
+        }
+        if (id === 'samsung' && !iosPlat) return head + '<p class="muted">' + t('vsB') + '</p>' + vsteps('samsung') + back + '</div>';
+        if (id === 'edge' && !iosPlat) return head + '<p class="muted">' + t('vsB') + '</p>' + vsteps('edge') + back + '</div>';
+        if (id === 'firefox' && !iosPlat) return head + '<p class="muted">' + t('vsB') + '</p>' + vsteps('firefox') + back + '</div>';
+        if (id === 'opera' && !iosPlat) return head + '<p class="muted">' + t('vsB') + '</p>' + vsteps('android') + back + '</div>';
+        return '<div class="card"><div class="warn"><i class="fa-solid fa-triangle-exclamation"></i></div><h2>' + t('wrongT') + '</h2><p class="muted">' + (iosPlat ? t('wrongIosB') : t('wrongAndB')) + '</p>' + vsteps(iosPlat ? 'escape-ios' : 'escape-android') + '<button class="btn secondary" type="button" id="btn-copy">' + t('copyBtn') + '</button><p class="status" id="copy-status"></p>' + back + '</div>';
+    }
+
     function render() {
         var heroImg = document.getElementById('heroImg'); if (heroImg) heroImg.alt = t('imgAlt');
         var root = document.getElementById('install-root');
@@ -305,14 +430,8 @@
             html = '<div class="card"><img class="logo" src="' + LOGO + '" alt="GOAT Style Salon"><h2>' + t('deskT') + '</h2><p class="muted">' + t('deskB') + '</p><img class="qr" src="' + qr + '" alt="QR" onerror="this.style.display=\'none\'"><div class="url">' + window.location.href + '</div>'
                 + (mode === 'desktop-prompt' ? '<p style="margin-top:1.4rem">' + t('deskPc') + '</p><button class="btn" type="button" id="btn-install">' + t('installBtn') + '</button><p class="status" id="install-status"></p>' : '')
                 + '</div>';
-        } else if (mode === 'ios') {
-            html = '<div class="card"><h2>' + t('vsT') + '</h2><p class="muted">' + t('vsB') + '</p>' + vsteps('ios') + demoHTML() + '</div>';
-        } else if (mode === 'wrong-ios' || mode === 'wrong-android') {
-            html = '<div class="card"><div class="warn"><i class="fa-solid fa-triangle-exclamation"></i></div><h2>' + t('wrongT') + '</h2><p class="muted">' + (mode === 'wrong-ios' ? t('wrongIosB') : t('wrongAndB')) + '</p>' + vsteps(mode === 'wrong-ios' ? 'escape-ios' : 'escape-android') + '<button class="btn secondary" type="button" id="btn-copy">' + t('copyBtn') + '</button><p class="status" id="copy-status"></p><div class="url">' + window.location.href + '</div></div>';
-        } else if (mode === 'android-prompt') {
-            html = '<div class="card"><img class="logo" src="' + LOGO + '" alt="GOAT Style Salon"><h2>' + t('andT') + '</h2><p class="muted">' + t('andB') + '</p><button class="btn" type="button" id="btn-install">' + t('installBtn') + '</button><p class="status" id="install-status"></p><p class="muted" style="margin-top:1.2rem">' + t('andNote') + '</p>' + vsteps('android') + '</div>';
         } else {
-            html = '<div class="card"><h2>' + t('vsT') + '</h2><p class="muted">' + t('vsB') + '</p>' + vsteps('android') + '</div>';
+            html = view ? guideHTML(view) : pickerHTML();
         }
         root.innerHTML = html;
         var vsEl = root.querySelector('[data-vsteps]');
@@ -323,6 +442,8 @@
                 dots.forEach(function (d, j) { d.classList.toggle('on', i === j); });
             }, { passive: true });
         }
+        root.querySelectorAll('[data-browser]').forEach(function (el) { el.addEventListener('click', function () { view = el.getAttribute('data-browser'); render(); }); });
+        root.querySelectorAll('[data-back]').forEach(function (el) { el.addEventListener('click', function () { view = null; render(); }); });
         var btn = document.getElementById('btn-install');
         if (btn) btn.addEventListener('click', async function () {
             var status = document.getElementById('install-status');
