@@ -1961,7 +1961,7 @@
             if (isStandalone()) return 'installed';
             var ios = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
             var android = /android/i.test(ua);
-            var inApp = /FBAN|FBAV|Instagram|Line\/|Twitter|; wv\)|WhatsApp/i.test(ua);
+            var inApp = /FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|Twitter|; wv\)|WhatsApp|Snapchat|TikTok|musical_ly|BytedanceWebview/i.test(ua);
             if (!ios && !android) return window.__gabyInstallPrompt ? 'desktop-prompt' : 'desktop';
             if (inApp) return ios ? 'wrong-ios' : 'wrong-android';
             if (ios) {
