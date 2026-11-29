@@ -118,7 +118,7 @@
             .site-header-cta { display: inline-flex; align-items: center; gap: .5rem; padding: .7rem 1.4rem; border-radius: 999px; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; text-decoration: none; color: #111; background: linear-gradient(135deg, #f6dfa0 0%, #d4af37 62%, #87640f 100%); }
             .site-header-cta:hover { filter: brightness(1.06); color: #111; }
             .site-header a:focus-visible { outline: 2px solid #d4af37; outline-offset: 3px; }
-            @media (max-width: 1100px) { .site-header { padding: 1rem 1.5rem; } .site-header-links { gap: .8rem; } }
+            @media (max-width: 1100px) { .site-header { padding: 1rem 1.5rem; } .site-header-links { gap: .8rem; } .site-header-logo { font-size: 1.02rem; letter-spacing: 2px; } }
             @media (max-width: 968px) { .site-header { display: none; } }
             [data-mobile-topbar] { display: none !important; }
             /* Que la barra fija de arriba no tape lo que se muestra al desplazarse (enlaces #, campos con error). */
@@ -411,7 +411,7 @@
         // Campana, recordatorios y push (notifications.js). Las páginas de avisos ya lo cargan directo.
         if (!window.GabyNotifications && !document.querySelector('script[data-gaby-notifications]')) {
             const script = document.createElement('script');
-            script.src = `${SCRIPT_BASE}notifications.js?v=20261124c`;
+            script.src = `${SCRIPT_BASE}notifications.js?v=20261201c`;
             script.defer = true;
             script.dataset.gabyNotifications = '1';
             document.head.appendChild(script);

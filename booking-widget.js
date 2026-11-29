@@ -79,6 +79,13 @@
             doneKeepCodeAfter: ' para consultar el estado de tu cita. Para cambiarla o cancelarla, comunícate con la barbería.',
             doneEmailTo: 'Te enviaremos la confirmación a {email}.',
             donePayLabel: 'Pago:', donePayText: 'presencial en la barbería.',
+            doneNotifyTitle: 'Activa las notificaciones de tu cita',
+            doneNotifyText: 'Te avisamos en este teléfono cuando el barbero confirme tu cita y te recordamos antes de la hora. Instala la app en tu pantalla de inicio para que los avisos te lleguen aunque no tengas la página abierta.',
+            doneNotifyBtn: 'Activar notificaciones', doneInstallBtn: 'Instalar la app',
+            doneNotifyOn: '✅ Ya tienes las notificaciones activas en este teléfono.',
+            doneNotifyDenied: 'Quedaron apagadas. Puedes activarlas luego en Configuración → Notificaciones.',
+            doneNotifyUnsupported: 'En iPhone primero instala la app en tu pantalla de inicio y ábrela desde ahí: ahí sí puedes activar las notificaciones.',
+            doneNotifyError: 'No se pudieron activar ahora. Inténtalo desde Configuración → Notificaciones.',
             backHome: 'Volver al inicio', bookAnother: 'Reservar otra cita'
         },
         en: {
@@ -146,6 +153,13 @@
             doneKeepCodeAfter: ' to check the status of your appointment. To change or cancel it, contact the barbershop.',
             doneEmailTo: 'We will send the confirmation to {email}.',
             donePayLabel: 'Payment:', donePayText: 'in person at the barbershop.',
+            doneNotifyTitle: 'Turn on notifications for your appointment',
+            doneNotifyText: 'We will notify this phone when the barber confirms your appointment and remind you before it starts. Install the app on your home screen so notices reach you even when the page is closed.',
+            doneNotifyBtn: 'Turn on notifications', doneInstallBtn: 'Install the app',
+            doneNotifyOn: '✅ Notifications are already on for this phone.',
+            doneNotifyDenied: 'They stayed off. You can turn them on later in Settings → Notifications.',
+            doneNotifyUnsupported: 'On iPhone, first install the app on your home screen and open it from there: that is where notifications can be turned on.',
+            doneNotifyError: 'Could not turn them on right now. Try from Settings → Notifications.',
             backHome: 'Back to home', bookAnother: 'Book another appointment'
         }
     };
@@ -275,6 +289,12 @@
             .bw-summary dd { margin: 0; font-weight: 600; }
             .bw-pay { display: flex; gap: .6rem; align-items: center; padding: .75rem 1rem; border-radius: 14px; background: rgba(63,185,80,.1); border: 1px solid rgba(63,185,80,.3); font-size: .86rem; }
             .bw-pay i { color: #3fb950; }
+            .bw-notify { width: 100%; text-align: left; display: grid; gap: .55rem; padding: 1rem 1.1rem; border-radius: 14px; background: rgba(212,175,55,.08); border: 1px solid rgba(212,175,55,.45); font-size: .9rem; }
+            .bw-notify-title { color: var(--bw-gold); font-size: 1rem; }
+            .bw-notify p { margin: 0; line-height: 1.5; }
+            .bw-notify-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+            .bw-notify-status { font-weight: 600; color: var(--bw-gold); }
+            .bw-notify-status:empty { display: none; }
             .bw-field { display: grid; gap: .35rem; font-size: .85rem; font-weight: 600; }
             .bw-field input, .bw-field select, .bw-field textarea { width: 100%; border-radius: 12px; border: 1px solid var(--bw-line); background: var(--bw-card); color: inherit; padding: .75rem .9rem; font: inherit; font-weight: 400; }
             body:not(.light-mode) .bw-field select option { background: #161616; color: #f5f1e8; }
@@ -780,12 +800,62 @@
                     ${appointment.clientEmail ? `<p class="bw-sub">${t('doneEmailTo').replace('{email}', escapeHtml(appointment.clientEmail))}</p>` : ''}
                     ${summaryRows(appointment)}
                     <div class="bw-pay" style="width:100%;"><i class="fas fa-store"></i><span><strong>${t('donePayLabel')}</strong> ${t('donePayText')}</span></div>
+                    <div class="bw-notify" data-notify-card>
+                        <strong class="bw-notify-title"><i class="fas fa-bell"></i> ${t('doneNotifyTitle')}</strong>
+                        <p>${t('doneNotifyText')}</p>
+                        <div class="bw-notify-actions">
+                            <button class="bw-btn primary" type="button" data-activate-notify><i class="fas fa-bell"></i> ${t('doneNotifyBtn')}</button>
+                            <a class="bw-btn" href="instalar.html" data-install-app><i class="fas fa-mobile-screen-button"></i> ${t('doneInstallBtn')}</a>
+                        </div>
+                        <p class="bw-notify-status" data-notify-status></p>
+                    </div>
                     <div class="bw-actions" style="justify-content:center;">
                         <a class="bw-btn primary" href="index.html"><i class="fas fa-house"></i> ${t('backHome')}</a>
                     </div>
                     <button class="bw-btn" type="button" data-again style="border:0;">${t('bookAnother')}</button>
                 </div>
             `;
+
+            // Tarjeta de avisos de la confirmación: activar notificaciones e
+            // instalar la app, sin salir de la pantalla de la cita creada.
+            const notifyCard = root.querySelector('[data-notify-card]');
+            if (notifyCard) {
+                const statusEl = notifyCard.querySelector('[data-notify-status]');
+                const activateBtn = notifyCard.querySelector('[data-activate-notify]');
+                const installBtn = notifyCard.querySelector('[data-install-app]');
+                const N = window.GabyNotifications;
+                if (installBtn && N && typeof N.isStandalone === 'function' && N.isStandalone()) installBtn.hidden = true;
+                if (!N || typeof N.pushStatus !== 'function') {
+                    if (activateBtn) activateBtn.hidden = true;
+                } else {
+                    const st = N.pushStatus();
+                    if (st.enabled || st.permission === 'granted') {
+                        statusEl.textContent = t('doneNotifyOn');
+                        if (activateBtn) activateBtn.hidden = true;
+                    } else if (!st.supported) {
+                        statusEl.textContent = t('doneNotifyUnsupported');
+                        if (activateBtn) activateBtn.hidden = true;
+                    }
+                }
+                if (activateBtn) activateBtn.addEventListener('click', async () => {
+                    if (!N || typeof N.enablePush !== 'function') return;
+                    activateBtn.disabled = true;
+                    const result = await N.enablePush();
+                    if (result && result.ok) {
+                        statusEl.textContent = t('doneNotifyOn');
+                        activateBtn.hidden = true;
+                    } else if (result && result.reason === 'denied') {
+                        statusEl.textContent = t('doneNotifyDenied');
+                        activateBtn.disabled = false;
+                    } else if (result && result.reason === 'unsupported') {
+                        statusEl.textContent = t('doneNotifyUnsupported');
+                        activateBtn.hidden = true;
+                    } else {
+                        statusEl.textContent = t('doneNotifyError');
+                        activateBtn.disabled = false;
+                    }
+                });
+            }
             root.querySelector('[data-again]').addEventListener('click', () => {
                 Object.assign(view, { step: 1, services: [], barberId: null, date: null, time: null, result: null, notes: '', referencePhoto: '', email: '' });
                 go(1);
