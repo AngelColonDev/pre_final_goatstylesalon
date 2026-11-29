@@ -19,7 +19,7 @@
 .arrow-down{color:var(--gold);font-size:1.3rem;animation:bob 1.6s ease-in-out infinite;margin-top:.4rem}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(7px)}}
 /* Pasos */
-.steps{list-style:none;text-align:left;max-width:520px;margin:1.3rem auto 0;display:grid;gap:.7rem}
+.steps{list-style:none;text-align:left;max-width:520px;margin:1.3rem auto 0;display:grid;gap:.7rem}.vsteps{display:flex;gap:.8rem;overflow-x:auto;scroll-snap-type:x mandatory;padding:.4rem .1rem .6rem;margin-top:1.1rem;scrollbar-width:none}.vsteps::-webkit-scrollbar{display:none}.vcard{flex:0 0 86%;scroll-snap-align:center;background:rgba(255,255,255,.03);border:1px solid rgba(212,175,55,.20);border-radius:16px;padding:.9rem}.vill{position:relative;background:#101014;border:1px solid rgba(255,255,255,.08);border-radius:12px;min-height:118px;display:flex;align-items:center;justify-content:center;padding:.7rem;overflow:hidden}.vbar{display:flex;align-items:center;gap:.55rem;background:#1c1c22;border:1px solid rgba(255,255,255,.10);border-radius:999px;padding:.45rem .7rem;width:100%;font-size:.8rem}.vpill{flex:1;text-align:center;color:#cfd3da;font-size:.72rem;white-space:nowrap;overflow:hidden}.vdim{opacity:.45}.vdim2{opacity:.55}.vhl{position:relative;width:30px;height:30px;flex:0 0 auto;border-radius:50%;background:rgba(212,175,55,.18);color:var(--gold);display:flex;align-items:center;justify-content:center;animation:pulse 1.6s infinite}.vhand{position:absolute;color:#fff;font-size:1.15rem;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));animation:tapmove 1.6s infinite}.vsheet{width:100%;display:grid;gap:.35rem}.vrow{display:flex;align-items:center;gap:.6rem;background:#1c1c22;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:.45rem .6rem;font-size:.8rem;text-align:left}.vrow i{width:16px;text-align:center}.vhlrow{border-color:var(--gold);background:rgba(212,175,55,.14);color:#fff;font-weight:600}.vadd{width:100%;display:grid;gap:.6rem}.vaddtop{display:flex;align-items:center;justify-content:space-between;gap:.5rem;font-size:.78rem}.vaddbtn{background:#2f6fed;color:#fff;border-radius:8px;padding:.28rem .7rem;font-weight:700;font-size:.78rem}.vaddbtn.gold{background:linear-gradient(180deg,#e8c766,#d4af37);color:#141414}.vaddbody{display:flex;align-items:center;gap:.7rem;background:#1c1c22;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:.55rem .6rem;text-align:left}.vaddbody img{width:40px;height:40px;border-radius:9px;object-fit:contain;background:#000}.vaddbody small{display:block;color:var(--muted);font-size:.7rem}.vaddrow{display:flex;justify-content:flex-end;gap:1rem;align-items:center;font-size:.8rem;padding-right:.2rem}.vtext{display:flex;gap:.7rem;align-items:flex-start;text-align:left;margin-top:.8rem;line-height:1.5;font-size:.95rem}.vdots{display:flex;gap:.4rem;justify-content:center;margin-top:.2rem}.vdots span{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.25)}.vdots span.on{background:var(--gold)}@keyframes tapmove{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 .steps li{display:flex;gap:.8rem;align-items:flex-start;background:rgba(212,175,55,.06);border:1px solid rgba(212,175,55,.16);border-radius:14px;padding:.8rem .9rem;opacity:0;animation:stepin .55s ease forwards}
 .steps li:nth-child(2){animation-delay:.35s}.steps li:nth-child(3){animation-delay:.7s}
 @keyframes stepin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
@@ -52,6 +52,21 @@
             installBtn: 'Instalar app',
             accepted: '¡Listo! La app quedó instalada. 🎉',
             dismissed: 'No se instaló. Toca el botón cuando quieras intentarlo de nuevo.',
+            vsT: 'Instala la app con 3 toques',
+            vsB: 'Sin pasar por la tienda de apps.',
+            wrongS1: 'Abre el menú <strong>⋯</strong> de arriba a la derecha.',
+            wrongS2: 'Elige <strong>«Abrir en navegador externo»</strong>.',
+            wrongS3: 'Ya en tu navegador, toca <strong>«Instalar la app»</strong>.',
+            shMsg: 'Mensajes',
+            shMail: 'Correo',
+            addHome: 'Añadir a pantalla de inicio',
+            cancelW: 'Cancelar',
+            addW: 'Añadir',
+            andNewTab: 'Nueva pestaña',
+            andBook: 'Marcadores',
+            andInstallRow: 'Instalar app',
+            installW: 'Instalar',
+            andDlgB: 'Instalar esta app en tu teléfono',
             iosT: 'Cómo instalar en iPhone 🍎',
             iosB: 'Solo toma tres toques en Safari:',
             iosS1: 'Toca el botón <strong>Compartir</strong> <i class="fa-solid fa-arrow-up-from-bracket"></i> en la barra de abajo.',
@@ -84,6 +99,21 @@
             installBtn: 'Install app',
             accepted: 'Done! The app is installed. 🎉',
             dismissed: 'It was not installed. Tap the button whenever you want to try again.',
+            vsT: 'Get the app with 3 simple taps',
+            vsB: 'Without visiting the app store.',
+            wrongS1: 'Open the <strong>⋯</strong> menu, top right.',
+            wrongS2: 'Select <strong>“Open in external browser”</strong>.',
+            wrongS3: 'Once in your browser, tap <strong>“Install the app”</strong>.',
+            shMsg: 'Messages',
+            shMail: 'Mail',
+            addHome: 'Add to Home Screen',
+            cancelW: 'Cancel',
+            addW: 'Add',
+            andNewTab: 'New tab',
+            andBook: 'Bookmarks',
+            andInstallRow: 'Install app',
+            installW: 'Install',
+            andDlgB: 'Install this app on your phone',
             iosT: 'How to install on iPhone 🍎',
             iosB: 'Just three taps in Safari:',
             iosS1: 'Tap the <strong>Share</strong> button <i class="fa-solid fa-arrow-up-from-bracket"></i> in the bottom bar.',
@@ -114,7 +144,7 @@
         if (isStandalone()) return 'installed';
         var ios = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
         var android = /android/i.test(ua);
-        var inApp = /FBAN|FBAV|Instagram|Line\/|Twitter|; wv\)/i.test(ua);
+        var inApp = /FBAN|FBAV|Instagram|Line\/|Twitter|; wv\)|WhatsApp/i.test(ua);
         if (!ios && !android) return window.__gabyInstallPrompt ? 'desktop-prompt' : 'desktop';
         if (inApp) return ios ? 'wrong-ios' : 'wrong-android';
         if (ios) {
@@ -126,6 +156,29 @@
     function phone(kind) {
         if (kind === 'ios') return '<div class="phone"><div class="notch"></div><div class="screen"><img src="' + LOGO + '" alt=""><strong>GOAT Style Salon</strong><small>goatstylesalon.com</small></div><div class="tap" style="right:52px;bottom:34px"></div><div class="bar bottom"><i class="fa-solid fa-chevron-left"></i><i class="fa-solid fa-arrow-up-from-bracket hot"></i><i class="fa-regular fa-book-open"></i><i class="fa-regular fa-copy"></i></div></div><div class="arrow-down"><i class="fa-solid fa-arrow-down"></i></div>';
         return '<div class="phone"><div class="notch"></div><div class="bar topbar"><i class="fa-solid fa-lock"></i><i class="fa-solid fa-ellipsis-vertical hot"></i></div><div class="screen"><img src="' + LOGO + '" alt=""><strong>GOAT Style Salon</strong><small>goatstylesalon.com</small></div><div class="tap" style="right:16px;top:64px"></div></div>';
+    }
+
+    function vsteps(kind) {
+        var ills, texts;
+        if (kind === 'ios') {
+            ills = [
+                '<div class="vbar"><i class="fa-solid fa-chevron-left vdim"></i><i class="fa-solid fa-chevron-right vdim"></i><span class="vpill"><i class="fa-solid fa-lock"></i> goatstylesalon.com</span><span class="vhl"><i class="fa-solid fa-arrow-up-from-bracket"></i></span><i class="fa-regular fa-copy vdim"></i></div><i class="fa-solid fa-hand-pointer vhand" style="right:42px;bottom:8px"></i>',
+                '<div class="vsheet"><div class="vrow vdim2"><i class="fa-solid fa-tower-broadcast"></i><span>AirDrop</span></div><div class="vrow vdim2"><i class="fa-solid fa-message"></i><span>' + t('shMsg') + '</span></div><div class="vrow vhlrow"><i class="fa-solid fa-square-plus"></i><span>' + t('addHome') + '</span></div><div class="vrow vdim2"><i class="fa-solid fa-envelope"></i><span>' + t('shMail') + '</span></div></div>',
+                '<div class="vadd"><div class="vaddtop"><span class="vdim2">' + t('cancelW') + '</span><strong>' + t('addHome') + '</strong><span class="vaddbtn">' + t('addW') + '</span></div><div class="vaddbody"><img src="' + LOGO + '" alt=""><span><strong>GOAT Style</strong><small>goatstylesalon.com</small></span></div></div>'
+            ];
+            texts = [t('iosS1'), t('iosS2'), t('iosS3')];
+        } else {
+            ills = [
+                '<div class="vbar"><i class="fa-solid fa-lock vdim"></i><span class="vpill">goatstylesalon.com</span><span class="vhl"><i class="fa-solid fa-ellipsis-vertical"></i></span></div><i class="fa-solid fa-hand-pointer vhand" style="right:16px;top:46px"></i>',
+                '<div class="vsheet"><div class="vrow vdim2"><i class="fa-solid fa-plus"></i><span>' + t('andNewTab') + '</span></div><div class="vrow vhlrow"><i class="fa-solid fa-download"></i><span>' + t('andInstallRow') + '</span></div><div class="vrow vdim2"><i class="fa-regular fa-bookmark"></i><span>' + t('andBook') + '</span></div></div>',
+                '<div class="vadd"><div class="vaddbody"><img src="' + LOGO + '" alt=""><span><strong>GOAT Style Salon</strong><small>' + t('andDlgB') + '</small></span></div><div class="vaddrow"><span class="vdim2">' + t('cancelW') + '</span><span class="vaddbtn gold">' + t('installW') + '</span></div></div>'
+            ];
+            texts = [t('andMenuS1'), t('andMenuS2'), t('andMenuS3')];
+        }
+        var cards = ills.map(function (ill, i) {
+            return '<div class="vcard"><div class="vill">' + ill + '</div><div class="vtext"><span class="num">' + (i + 1) + '</span><span>' + texts[i] + '</span></div></div>';
+        }).join('');
+        return '<div class="vsteps" data-vsteps>' + cards + '</div><div class="vdots"><span class="on"></span><span></span><span></span></div>';
     }
     function steps(items) { return '<ol class="steps">' + items.map(function (s, i) { return '<li><span class="num">' + (i + 1) + '</span><span>' + s + '</span></li>'; }).join('') + '</ol>'; }
     function render() {
@@ -142,15 +195,23 @@
                 + (mode === 'desktop-prompt' ? '<p style="margin-top:1.4rem">' + t('deskPc') + '</p><button class="btn" type="button" id="btn-install">' + t('installBtn') + '</button><p class="status" id="install-status"></p>' : '')
                 + '</div>';
         } else if (mode === 'ios') {
-            html = '<div class="card"><h2>' + t('iosT') + '</h2><p class="muted">' + t('iosB') + '</p>' + phone('ios') + steps([t('iosS1'), t('iosS2'), t('iosS3')]) + '</div>';
+            html = '<div class="card"><h2>' + t('vsT') + '</h2><p class="muted">' + t('vsB') + '</p>' + vsteps('ios') + '</div>';
         } else if (mode === 'wrong-ios' || mode === 'wrong-android') {
-            html = '<div class="card"><div class="warn"><i class="fa-solid fa-triangle-exclamation"></i></div><h2>' + t('wrongT') + '</h2><p class="muted">' + (mode === 'wrong-ios' ? t('wrongIosB') : t('wrongAndB')) + '</p>' + steps(['<button class="btn secondary" type="button" id="btn-copy" style="margin-top:0;padding:.55rem 1.2rem;font-size:.9rem">' + t('copyBtn') + '</button>', t('copyS2'), t('copyS3')]) + '<p class="status" id="copy-status"></p><div class="url">' + window.location.href + '</div></div>';
+            html = '<div class="card"><div class="warn"><i class="fa-solid fa-triangle-exclamation"></i></div><h2>' + t('wrongT') + '</h2><p class="muted">' + (mode === 'wrong-ios' ? t('wrongIosB') : t('wrongAndB')) + '</p>' + steps([t('wrongS1'), t('wrongS2'), t('wrongS3')]) + '<button class="btn secondary" type="button" id="btn-copy">' + t('copyBtn') + '</button><p class="status" id="copy-status"></p><div class="url">' + window.location.href + '</div></div>';
         } else if (mode === 'android-prompt') {
-            html = '<div class="card"><img class="logo" src="' + LOGO + '" alt="GOAT Style Salon"><h2>' + t('andT') + '</h2><p class="muted">' + t('andB') + '</p><button class="btn" type="button" id="btn-install">' + t('installBtn') + '</button><p class="status" id="install-status"></p><p class="muted" style="margin-top:1.2rem">' + t('andNote') + '</p>' + steps([t('andMenuS1'), t('andMenuS2'), t('andMenuS3')]) + '</div>';
+            html = '<div class="card"><img class="logo" src="' + LOGO + '" alt="GOAT Style Salon"><h2>' + t('andT') + '</h2><p class="muted">' + t('andB') + '</p><button class="btn" type="button" id="btn-install">' + t('installBtn') + '</button><p class="status" id="install-status"></p><p class="muted" style="margin-top:1.2rem">' + t('andNote') + '</p>' + vsteps('android') + '</div>';
         } else {
-            html = '<div class="card"><h2>' + t('andManualT') + '</h2><p class="muted">' + t('andManualB') + '</p>' + phone('android') + steps([t('andMenuS1'), t('andMenuS2'), t('andMenuS3')]) + '</div>';
+            html = '<div class="card"><h2>' + t('vsT') + '</h2><p class="muted">' + t('vsB') + '</p>' + vsteps('android') + '</div>';
         }
         root.innerHTML = html;
+        var vsEl = root.querySelector('[data-vsteps]');
+        if (vsEl) {
+            var dots = root.querySelectorAll('.vdots span');
+            vsEl.addEventListener('scroll', function () {
+                var i = Math.round(vsEl.scrollLeft / Math.max(1, vsEl.clientWidth));
+                dots.forEach(function (d, j) { d.classList.toggle('on', i === j); });
+            }, { passive: true });
+        }
         var btn = document.getElementById('btn-install');
         if (btn) btn.addEventListener('click', async function () {
             var status = document.getElementById('install-status');

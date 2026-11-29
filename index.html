@@ -723,6 +723,28 @@
         }
         .app-install-card img { width: 92px; height: 92px; object-fit: contain; flex: none; }
         .app-install-card img.app-photo { width: 200px; height: auto; object-fit: cover; border-radius: 12px; border: 1px solid rgba(212,175,55,.35); }
+        .app-sheet-bk { position: fixed; inset: 0; background: rgba(0,0,0,.62); z-index: 4000; opacity: 0; transition: opacity .25s ease; }
+        .app-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4001; background: #101014; color: #f3f1ea; border-top: 1px solid rgba(212,175,55,.35); border-radius: 22px 22px 0 0; padding: .9rem 1.1rem calc(1.2rem + env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .3s ease; max-height: 88vh; overflow-y: auto; box-shadow: 0 -18px 44px rgba(0,0,0,.5); }
+        .app-sheet.open { transform: translateY(0); }
+        .app-sheet-bk.open { opacity: 1; }
+        .app-sheet .grip { width: 44px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.25); margin: 0 auto .7rem; }
+        .app-sheet .sx { position: absolute; top: .55rem; right: .8rem; background: none; border: none; color: inherit; font-size: 1.6rem; cursor: pointer; line-height: 1; padding: .3rem; }
+        .app-sheet h3 { font-family: 'Cinzel', serif; font-size: 1.3rem; margin: .1rem 0 .35rem; text-align: center; }
+        .app-sheet .sub { text-align: center; color: #a7a396; margin: 0 0 .4rem; line-height: 1.5; }
+        .app-sheet .center { text-align: center; }
+        .app-sheet .qr { display: block; margin: .8rem auto; border-radius: 12px; max-width: 200px; }
+        .app-sheet .logo-c { width: 76px; height: 76px; object-fit: contain; display: block; margin: .3rem auto; }
+        .app-sheet .url { text-align: center; color: #d4af37; word-break: break-all; font-size: .85rem; margin-top: .5rem; }
+        .app-sheet .status { text-align: center; min-height: 1.2em; font-weight: 600; color: #d4af37; margin-top: .7rem; }
+        .app-sheet .warn { text-align: center; font-size: 2rem; color: #d4af37; }
+        .app-sheet .big-check { text-align: center; font-size: 2.4rem; color: #d4af37; }
+        .app-sheet .btn { display: inline-block; margin-top: 1rem; background: linear-gradient(180deg,#e8c766,#d4af37); color: #141414; font-weight: 700; border: none; border-radius: 999px; padding: .8rem 1.8rem; font-size: 1rem; cursor: pointer; }
+        .app-sheet .btn.secondary { background: transparent; color: #d4af37; border: 1px solid rgba(212,175,55,.55); }
+        .app-sheet .steps { list-style: none; text-align: left; max-width: 520px; margin: 1.1rem auto 0; display: grid; gap: .7rem; padding: 0; }
+        .app-sheet .steps li { display: flex; gap: .8rem; align-items: flex-start; background: rgba(212,175,55,.06); border: 1px solid rgba(212,175,55,.16); border-radius: 14px; padding: .8rem .9rem; }
+        .app-sheet .num { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; background: #d4af37; color: #141414; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: .85rem; }
+        .vsteps{display:flex;gap:.8rem;overflow-x:auto;scroll-snap-type:x mandatory;padding:.4rem .1rem .6rem;margin-top:1.1rem;scrollbar-width:none}.vsteps::-webkit-scrollbar{display:none}.vcard{flex:0 0 86%;scroll-snap-align:center;background:rgba(255,255,255,.03);border:1px solid rgba(212,175,55,.20);border-radius:16px;padding:.9rem}.vill{position:relative;background:#101014;border:1px solid rgba(255,255,255,.08);border-radius:12px;min-height:118px;display:flex;align-items:center;justify-content:center;padding:.7rem;overflow:hidden}.vbar{display:flex;align-items:center;gap:.55rem;background:#1c1c22;border:1px solid rgba(255,255,255,.10);border-radius:999px;padding:.45rem .7rem;width:100%;font-size:.8rem}.vpill{flex:1;text-align:center;color:#cfd3da;font-size:.72rem;white-space:nowrap;overflow:hidden}.vdim{opacity:.45}.vdim2{opacity:.55}.vhl{position:relative;width:30px;height:30px;flex:0 0 auto;border-radius:50%;background:rgba(212,175,55,.18);color:var(--gold);display:flex;align-items:center;justify-content:center;animation:pulse 1.6s infinite}.vhand{position:absolute;color:#fff;font-size:1.15rem;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));animation:tapmove 1.6s infinite}.vsheet{width:100%;display:grid;gap:.35rem}.vrow{display:flex;align-items:center;gap:.6rem;background:#1c1c22;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:.45rem .6rem;font-size:.8rem;text-align:left}.vrow i{width:16px;text-align:center}.vhlrow{border-color:var(--gold);background:rgba(212,175,55,.14);color:#fff;font-weight:600}.vadd{width:100%;display:grid;gap:.6rem}.vaddtop{display:flex;align-items:center;justify-content:space-between;gap:.5rem;font-size:.78rem}.vaddbtn{background:#2f6fed;color:#fff;border-radius:8px;padding:.28rem .7rem;font-weight:700;font-size:.78rem}.vaddbtn.gold{background:linear-gradient(180deg,#e8c766,#d4af37);color:#141414}.vaddbody{display:flex;align-items:center;gap:.7rem;background:#1c1c22;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:.55rem .6rem;text-align:left}.vaddbody img{width:40px;height:40px;border-radius:9px;object-fit:contain;background:#000}.vaddbody small{display:block;color:var(--muted);font-size:.7rem}.vaddrow{display:flex;justify-content:flex-end;gap:1rem;align-items:center;font-size:.8rem;padding-right:.2rem}.vtext{display:flex;gap:.7rem;align-items:flex-start;text-align:left;margin-top:.8rem;line-height:1.5;font-size:.95rem}.vdots{display:flex;gap:.4rem;justify-content:center;margin-top:.2rem}.vdots span{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.25)}.vdots span.on{background:var(--gold)}@keyframes tapmove{0%,100%{transform:translateY(0)}
+
         .app-install-card h2 { font-size: 1.7rem; margin: 0 0 0.5rem; }
         .app-install-card p { margin: 0 0 1.2rem; opacity: 0.85; line-height: 1.55; }
         @media (max-width: 640px) {
@@ -1040,7 +1062,7 @@
                 <div>
                     <h2><span data-i18n="appCardTitle">Instala nuestra app</span></h2>
                     <p data-i18n="appCardText">Reserva, reprograma o cancela tus citas directo desde tu teléfono y recibe los avisos al momento.</p>
-                    <a class="btn btn-primary" href="instalar.html" data-i18n="appCardBtn">Instalar la app</a>
+                    <button class="btn btn-primary" type="button" id="appCardBtn" data-i18n="appCardBtn">Instalar la app</button>
                 </div>
             </div>
         </section>
@@ -1919,6 +1941,116 @@
         });
 
         syncIndexFromSharedState();
+    </script>
+
+    <div class="app-sheet-bk" id="appSheetBk" hidden></div>
+    <div class="app-sheet" id="appSheet" hidden role="dialog" aria-modal="true">
+        <div class="grip"></div>
+        <button class="sx" type="button" id="appSheetX" aria-label="Cerrar">×</button>
+        <div id="appSheetBody"></div>
+    </div>
+    <script>
+    (function () {
+        var STR = {"es": {"installedT": "Ya tienes la app instalada ✅", "installedB": "GOAT Style Salon ya está en tu pantalla de inicio. Ábrela desde ahí para reservar más rápido y recibir tus avisos.", "goHome": "Ir al inicio", "deskT": "Instala la app en tu teléfono 📱", "deskB": "La instalación solo es posible en un teléfono o una tablet. Escanea este código QR con la cámara de tu teléfono y sigue los pasos que verás allí:", "deskPc": "¿Prefieres instalarla en esta computadora?", "installBtn": "Instalar app", "accepted": "¡Listo! La app quedó instalada. 🎉", "dismissed": "No se instaló. Toca el botón cuando quieras intentarlo de nuevo.", "vsT": "Instala la app con 3 toques", "vsB": "Sin pasar por la tienda de apps.", "wrongT": "Este navegador no permite instalar la app ⚠️", "wrongIosB": "Estás viendo la página dentro de otra app o en un navegador sin esa opción. Para instalarla, abre esta misma página en <strong>Safari</strong>:", "wrongAndB": "Estás viendo la página dentro de otra app o en un navegador sin esa opción. Para instalarla, abre esta misma página en <strong>Chrome</strong>:", "wrongS1": "Abre el menú <strong>⋯</strong> de arriba a la derecha.", "wrongS2": "Elige <strong>«Abrir en navegador externo»</strong>.", "wrongS3": "Ya en tu navegador, toca <strong>«Instalar la app»</strong>.", "copyBtn": "Copiar el enlace de esta página", "copied": "¡Enlace copiado! Ahora pégalo en el navegador indicado. ✅", "andT": "Instala GOAT Style Salon 📲", "andB": "Reserva tu cita, recibe los avisos de tu barbero y entra directo desde tu pantalla de inicio, sin buscar la página.", "andNote": "Si el botón no abre el aviso de instalación, hazlo desde el menú del navegador:", "iosS1": "Toca el botón <strong>Compartir</strong> <i class=\"fa-solid fa-arrow-up-from-bracket\"></i> en la barra de abajo.", "iosS2": "Desliza la lista y toca <strong>«Añadir a pantalla de inicio»</strong> <i class=\"fa-regular fa-square-plus\"></i>.", "iosS3": "Toca <strong>«Añadir»</strong> arriba a la derecha… ¡y listo! La app queda en tu pantalla de inicio.", "andMenuS1": "Toca el menú <strong>(⋮)</strong> arriba a la derecha.", "andMenuS2": "Toca <strong>«Instalar app»</strong> o <strong>«Añadir a pantalla de inicio»</strong>.", "andMenuS3": "Confirma con <strong>«Instalar»</strong>… ¡y listo!", "shMsg": "Mensajes", "shMail": "Correo", "addHome": "Añadir a pantalla de inicio", "cancelW": "Cancelar", "addW": "Añadir", "andNewTab": "Nueva pestaña", "andBook": "Marcadores", "andInstallRow": "Instalar app", "installW": "Instalar", "andDlgB": "Instalar esta app en tu teléfono"}, "en": {"installedT": "The app is already installed ✅", "installedB": "GOAT Style Salon is already on your home screen. Open it from there to book faster and get your alerts.", "goHome": "Go to home", "deskT": "Install the app on your phone 📱", "deskB": "Installation is only possible on a phone or tablet. Scan this QR code with your phone camera and follow the steps you will see there:", "deskPc": "Prefer to install it on this computer?", "installBtn": "Install app", "accepted": "Done! The app is installed. 🎉", "dismissed": "It was not installed. Tap the button whenever you want to try again.", "vsT": "Get the app with 3 simple taps", "vsB": "Without visiting the app store.", "wrongT": "This browser cannot install the app ⚠️", "wrongIosB": "You are viewing this page inside another app or in a browser without that option. To install it, open this same page in <strong>Safari</strong>:", "wrongAndB": "You are viewing this page inside another app or in a browser without that option. To install it, open this same page in <strong>Chrome</strong>:", "wrongS1": "Open the <strong>⋯</strong> menu, top right.", "wrongS2": "Select <strong>“Open in external browser”</strong>.", "wrongS3": "Once in your browser, tap <strong>“Install the app”</strong>.", "copyBtn": "Copy this page link", "copied": "Link copied! Now paste it in the browser shown. ✅", "andT": "Install GOAT Style Salon 📲", "andB": "Book your appointment, get your barber alerts and open it straight from your home screen, without searching for the page.", "andNote": "If the button does not open the install prompt, do it from the browser menu:", "iosS1": "Tap the <strong>Share</strong> button <i class=\"fa-solid fa-arrow-up-from-bracket\"></i> in the bottom bar.", "iosS2": "Scroll the list and tap <strong>“Add to Home Screen”</strong> <i class=\"fa-regular fa-square-plus\"></i>.", "iosS3": "Tap <strong>“Add”</strong> at the top right… and you are done! The app lands on your home screen.", "andMenuS1": "Tap the menu <strong>(⋮)</strong> at the top right.", "andMenuS2": "Tap <strong>“Install app”</strong> or <strong>“Add to Home screen”</strong>.", "andMenuS3": "Confirm with <strong>“Install”</strong>… and you are done!", "shMsg": "Messages", "shMail": "Mail", "addHome": "Add to Home Screen", "cancelW": "Cancel", "addW": "Add", "andNewTab": "New tab", "andBook": "Bookmarks", "andInstallRow": "Install app", "installW": "Install", "andDlgB": "Install this app on your phone"}};
+        var LOGO = 'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png';
+        function lang() { try { return localStorage.getItem('gs_language_chosen') === 'en' ? 'en' : 'es'; } catch (e) { return 'es'; } }
+        function t(k) { return STR[lang()][k] || STR.es[k] || k; }
+        function isStandalone() { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; }
+        function detect() {
+            var ua = navigator.userAgent || '';
+            if (isStandalone()) return 'installed';
+            var ios = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+            var android = /android/i.test(ua);
+            var inApp = /FBAN|FBAV|Instagram|Line\/|Twitter|; wv\)|WhatsApp/i.test(ua);
+            if (!ios && !android) return window.__gabyInstallPrompt ? 'desktop-prompt' : 'desktop';
+            if (inApp) return ios ? 'wrong-ios' : 'wrong-android';
+            if (ios) {
+                var safari = /Version\//i.test(ua) && /Safari\//i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+                return safari ? 'ios' : 'wrong-ios';
+            }
+            return window.__gabyInstallPrompt ? 'android-prompt' : 'android-manual';
+        }
+        function steps(items) { return '<ol class="steps">' + items.map(function (s, i) { return '<li><span class="num">' + (i + 1) + '</span><span>' + s + '</span></li>'; }).join('') + '</ol>'; }
+        function vsteps(kind) {
+            var ills, texts;
+            if (kind === 'ios') {
+                ills = [
+                    '<div class="vbar"><i class="fa-solid fa-chevron-left vdim"></i><i class="fa-solid fa-chevron-right vdim"></i><span class="vpill"><i class="fa-solid fa-lock"></i> goatstylesalon.com</span><span class="vhl"><i class="fa-solid fa-arrow-up-from-bracket"></i></span><i class="fa-regular fa-copy vdim"></i></div><i class="fa-solid fa-hand-pointer vhand" style="right:42px;bottom:8px"></i>',
+                    '<div class="vsheet"><div class="vrow vdim2"><i class="fa-solid fa-tower-broadcast"></i><span>AirDrop</span></div><div class="vrow vdim2"><i class="fa-solid fa-message"></i><span>' + t('shMsg') + '</span></div><div class="vrow vhlrow"><i class="fa-solid fa-square-plus"></i><span>' + t('addHome') + '</span></div><div class="vrow vdim2"><i class="fa-solid fa-envelope"></i><span>' + t('shMail') + '</span></div></div>',
+                    '<div class="vadd"><div class="vaddtop"><span class="vdim2">' + t('cancelW') + '</span><strong>' + t('addHome') + '</strong><span class="vaddbtn">' + t('addW') + '</span></div><div class="vaddbody"><img src="' + LOGO + '" alt=""><span><strong>GOAT Style</strong><small>goatstylesalon.com</small></span></div></div>'
+                ];
+                texts = [t('iosS1'), t('iosS2'), t('iosS3')];
+            } else {
+                ills = [
+                    '<div class="vbar"><i class="fa-solid fa-lock vdim"></i><span class="vpill">goatstylesalon.com</span><span class="vhl"><i class="fa-solid fa-ellipsis-vertical"></i></span></div><i class="fa-solid fa-hand-pointer vhand" style="right:16px;top:46px"></i>',
+                    '<div class="vsheet"><div class="vrow vdim2"><i class="fa-solid fa-plus"></i><span>' + t('andNewTab') + '</span></div><div class="vrow vhlrow"><i class="fa-solid fa-download"></i><span>' + t('andInstallRow') + '</span></div><div class="vrow vdim2"><i class="fa-regular fa-bookmark"></i><span>' + t('andBook') + '</span></div></div>',
+                    '<div class="vadd"><div class="vaddbody"><img src="' + LOGO + '" alt=""><span><strong>GOAT Style Salon</strong><small>' + t('andDlgB') + '</small></span></div><div class="vaddrow"><span class="vdim2">' + t('cancelW') + '</span><span class="vaddbtn gold">' + t('installW') + '</span></div></div>'
+                ];
+                texts = [t('andMenuS1'), t('andMenuS2'), t('andMenuS3')];
+            }
+            var cards = ills.map(function (ill, i) {
+                return '<div class="vcard"><div class="vill">' + ill + '</div><div class="vtext"><span class="num">' + (i + 1) + '</span><span>' + texts[i] + '</span></div></div>';
+            }).join('');
+            return '<div class="vsteps" data-vsteps>' + cards + '</div><div class="vdots"><span class="on"></span><span></span><span></span></div>';
+        }
+        function bodyHTML() {
+            var mode = detect();
+            if (mode === 'installed') return '<div class="big-check"><i class="fa-solid fa-circle-check"></i></div><h3>' + t('installedT') + '</h3><p class="sub">' + t('installedB') + '</p>';
+            if (mode === 'desktop' || mode === 'desktop-prompt') {
+                var url = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
+                var qr = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=8&data=' + encodeURIComponent(url);
+                return '<img class="logo-c" src="' + LOGO + '" alt="GOAT Style Salon"><h3>' + t('deskT') + '</h3><p class="sub">' + t('deskB') + '</p><img class="qr" src="' + qr + '" alt="QR" onerror="this.style.display=\'none\'"><div class="url">' + url + '</div>'
+                    + (mode === 'desktop-prompt' ? '<p class="sub" style="margin-top:1rem">' + t('deskPc') + '</p><div class="center"><button class="btn" type="button" id="sh-install">' + t('installBtn') + '</button></div><p class="status" id="sh-status"></p>' : '');
+            }
+            if (mode === 'ios') return '<h3>' + t('vsT') + '</h3><p class="sub">' + t('vsB') + '</p>' + vsteps('ios');
+            if (mode === 'wrong-ios' || mode === 'wrong-android') return '<div class="warn"><i class="fa-solid fa-triangle-exclamation"></i></div><h3>' + t('wrongT') + '</h3><p class="sub">' + (mode === 'wrong-ios' ? t('wrongIosB') : t('wrongAndB')) + '</p>' + steps([t('wrongS1'), t('wrongS2'), t('wrongS3')]) + '<div class="center"><button class="btn secondary" type="button" id="sh-copy">' + t('copyBtn') + '</button></div><p class="status" id="sh-copy-status"></p>';
+            if (mode === 'android-prompt') return '<img class="logo-c" src="' + LOGO + '" alt="GOAT Style Salon"><h3>' + t('andT') + '</h3><p class="sub">' + t('andB') + '</p><div class="center"><button class="btn" type="button" id="sh-install">' + t('installBtn') + '</button></div><p class="status" id="sh-status"></p><p class="sub" style="margin-top:1rem">' + t('andNote') + '</p>' + vsteps('android');
+            return '<h3>' + t('vsT') + '</h3><p class="sub">' + t('vsB') + '</p>' + vsteps('android');
+        }
+        var bk = document.getElementById('appSheetBk'), sheet = document.getElementById('appSheet'), body = document.getElementById('appSheetBody');
+        function wire() {
+            var vsEl = body.querySelector('[data-vsteps]');
+            if (vsEl) {
+                var dots = body.querySelectorAll('.vdots span');
+                vsEl.addEventListener('scroll', function () {
+                    var i = Math.round(vsEl.scrollLeft / Math.max(1, vsEl.clientWidth));
+                    dots.forEach(function (d, j) { d.classList.toggle('on', i === j); });
+                }, { passive: true });
+            }
+            var bi = document.getElementById('sh-install');
+            if (bi) bi.addEventListener('click', async function () {
+                var status = document.getElementById('sh-status');
+                var prompt = window.__gabyInstallPrompt;
+                if (!prompt) { body.innerHTML = bodyHTML(); wire(); return; }
+                prompt.prompt();
+                var choice = await prompt.userChoice;
+                window.__gabyInstallPrompt = null;
+                if (status) status.textContent = choice && choice.outcome === 'accepted' ? t('accepted') : t('dismissed');
+            });
+            var bc = document.getElementById('sh-copy');
+            if (bc) bc.addEventListener('click', async function () {
+                var st = document.getElementById('sh-copy-status');
+                var url = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
+                try { await navigator.clipboard.writeText(url); if (st) st.textContent = t('copied'); }
+                catch (_) { window.prompt('Copia este enlace:', url); }
+            });
+        }
+        function openSheet() {
+            body.innerHTML = bodyHTML();
+            wire();
+            bk.hidden = false; sheet.hidden = false;
+            window.requestAnimationFrame(function () { bk.classList.add('open'); sheet.classList.add('open'); });
+        }
+        function closeSheet() {
+            bk.classList.remove('open'); sheet.classList.remove('open');
+            window.setTimeout(function () { bk.hidden = true; sheet.hidden = true; }, 320);
+        }
+        var btn = document.getElementById('appCardBtn');
+        if (btn) btn.addEventListener('click', openSheet);
+        bk.addEventListener('click', closeSheet);
+        document.getElementById('appSheetX').addEventListener('click', closeSheet);
+        window.addEventListener('appinstalled', function () { if (!sheet.hidden) { body.innerHTML = bodyHTML(); wire(); } });
+    })();
     </script>
 </body>
 </html>
