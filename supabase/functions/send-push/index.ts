@@ -110,6 +110,12 @@ async function tokensForNotification(
       .contains('appointment_codes', [note.appointment_code]);
     return data || [];
   }
+  if (note.audience === 'client') {
+    // Aviso de cliente SIN código de cita: no hay forma de saber de quién es.
+    // Antes caía en la rama del personal y el push le llegaba a los barberos;
+    // un aviso de cliente sin código no se envía a nadie.
+    return [];
+  }
   // Aviso del personal: al barbero asignado, o a todo el personal si no tiene.
   let query = supabase.from('push_tokens').select('id, endpoint').not('barber_id', 'is', null);
   if (note.barber_id) query = query.eq('barber_id', note.barber_id);

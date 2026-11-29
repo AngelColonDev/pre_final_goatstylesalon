@@ -503,6 +503,24 @@
       }
     } catch (e) {}
   }
+  // Aviso a clientes por su código de cita: la RPC send_mass_notification
+  // busca en la base de datos el código de cita de cada cliente y guarda el
+  // aviso con ese código, que es la única llave que la app y el teléfono del
+  // cliente reconocen como suya (antes el aviso se guardaba solo con el id
+  // de la ficha y no le llegaba a ese cliente). Después se buscan los avisos
+  // recién creados para disparar el push de cada uno, como con el personal.
+  async function enviarAClientes(api, titulo, cuerpo, ids) {
+    if (!ids.length) return;
+    var desde = new Date(Date.now() - 5000).toISOString();
+    var res = await api.rpc('send_mass_notification', { p_title: titulo, p_body: cuerpo, p_audience: 'client', p_client_ids: ids, p_barber_ids: [] });
+    var n = (res && res.inserted) ? res.inserted : 0;
+    var saltados = (res && res.skipped) ? res.skipped : 0;
+    if (n > 0) {
+      var filas = await api.select('notifications', { columns: 'id', eq: [['audience', 'client'], ['type', 'masiva'], ['title', titulo]], gte: [['created_at', desde]], order: 'created_at', ascending: false, limit: n });
+      for (var i = 0; i < filas.length; i++) await pushNtf(api, filas[i].id);
+    }
+    if (saltados > 0 && api.toast) api.toast('⚠️ ' + saltados + ' cliente(s) sin ninguna cita registrada no pueden recibir avisos en la app: sin código de cita no hay cómo identificar su teléfono.', 'warning');
+  }
   async function enviarPushMasivo(api, titulo, cuerpo, audiencia, persona) {
     // audiencia: 'barberos' | 'clientes' | 'todos' | 'persona' | 'app'
     // persona: {tipo:'barber'|'client'|'profile', id, nombre}
@@ -519,11 +537,7 @@
     }
     if (audiencia === 'clientes' || audiencia === 'todos') {
       var clientes = await api.select('clients', { columns: 'id', limit: 1000 });
-      for (var i = 0; i < clientes.length; i++) {
-        var nid = uid('nt');
-        await api.insert('notifications', { id: nid, audience: 'client', client_id: clientes[i].id, type: 'masiva', title: titulo, body: cuerpo });
-        await pushNtf(api, nid);
-      }
+      await enviarAClientes(api, titulo, cuerpo, clientes.map(function (c) { return c.id; }));
     }
     if (audiencia === 'app') {
       var idApp = uid('nt');
@@ -531,11 +545,13 @@
       await pushNtf(api, idApp);
     }
     if (audiencia === 'persona' && persona) {
-      var id2 = uid('nt');
-      var fila = { id: id2, audience: persona.tipo === 'barber' ? 'staff' : 'client', type: 'masiva', title: titulo, body: cuerpo };
-      if (persona.tipo === 'barber') fila.barber_id = persona.id; else fila.client_id = persona.id;
-      await api.insert('notifications', fila);
-      await pushNtf(api, id2);
+      if (persona.tipo === 'barber') {
+        var id2 = uid('nt');
+        await api.insert('notifications', { id: id2, audience: 'staff', barber_id: persona.id, type: 'masiva', title: titulo, body: cuerpo });
+        await pushNtf(api, id2);
+      } else {
+        await enviarAClientes(api, titulo, cuerpo, [persona.id]);
+      }
     }
   }
 
