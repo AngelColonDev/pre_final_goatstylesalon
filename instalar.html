@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Instalar la app | Goat Style Salon</title>
+    <link rel="icon" type="image/png" href="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png">
+    <link rel="apple-touch-icon" href="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"><link rel="stylesheet" href="shared-theme.css"><style>:root{--bg:var(--theme-bg);--panel:var(--theme-panel);--text:var(--theme-text);--muted:var(--theme-muted);--gold:var(--theme-gold);--border:var(--theme-line)}*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Inter',sans-serif;background:radial-gradient(circle at top right, rgba(212,175,55,.12), transparent 22%), linear-gradient(180deg,#090909 0%,#040404 100%);color:var(--text);min-height:100vh;padding:0 0 92px}body.light-mode{background:var(--bg)}a{text-decoration:none;color:inherit}h1{font-family:'Cinzel',serif}.top{position:sticky;top:0;background:rgba(8,8,8,.88);backdrop-filter:blur(18px);padding:1rem;border-bottom:1px solid rgba(212,175,55,.10);z-index:50}body.light-mode .top{background:rgba(245,245,247,.92);border-bottom-color:rgba(0,0,0,.06)}.wrap{max-width:860px;margin:0 auto;padding:1.2rem 1rem 3rem}.card{background:linear-gradient(180deg, rgba(18,18,18,.98), rgba(11,11,11,.98));border:1px solid var(--border);border-radius:20px;padding:1.6rem 1.2rem;box-shadow:0 12px 28px rgba(0,0,0,.24);margin-top:1rem;text-align:center}body.light-mode .card{background:var(--panel);box-shadow:0 10px 24px rgba(16,24,40,.08)}.muted{color:var(--muted)}.logo{width:92px;height:92px;object-fit:contain;border-radius:22px;filter:drop-shadow(0 0 18px rgba(212,175,55,.30))}.card h2{font-family:'Cinzel',serif;font-size:1.55rem;margin:.9rem 0 .5rem}.card p{line-height:1.6}.btn{display:inline-block;margin-top:1.1rem;background:linear-gradient(180deg,#e8c766,#d4af37);color:#141414;font-weight:700;border:none;border-radius:999px;padding:.85rem 1.9rem;font-size:1rem;cursor:pointer;box-shadow:0 10px 22px rgba(212,175,55,.25)}.btn:active{transform:scale(.98)}.btn.secondary{background:transparent;color:var(--gold);border:1px solid rgba(212,175,55,.55);box-shadow:none}.status{margin-top:.9rem;min-height:1.2em;font-weight:600;color:var(--gold)}
+/* Teléfono de la guía animada */
+.phone{width:210px;height:380px;margin:1.2rem auto 0;border:2px solid rgba(212,175,55,.35);border-radius:30px;background:#0b0b0d;position:relative;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.phone .notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:74px;height:16px;border-radius:999px;background:#1c1c1f}
+.phone .screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding-top:52px;gap:.45rem}
+.phone .screen img{width:56px;height:56px;border-radius:14px;object-fit:contain}
+.phone .screen strong{font-family:'Cinzel',serif;font-size:.82rem;letter-spacing:.04em}
+.phone .screen small{color:#9a9a9a;font-size:.66rem}
+.phone .bar{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:space-around;padding:.55rem .4rem;background:rgba(24,24,27,.97);border-top:1px solid rgba(255,255,255,.07)}
+.phone .bar.bottom{bottom:0}.phone .bar.topbar{top:0;border-top:none;border-bottom:1px solid rgba(255,255,255,.07);padding-top:1.9rem}
+.phone .bar i{color:#c9c9c9;font-size:1.05rem;padding:.3rem}
+.phone .bar .hot{color:var(--gold);border-radius:10px;position:relative;animation:hotpulse 1.6s ease-in-out infinite}
+@keyframes hotpulse{0%,100%{box-shadow:0 0 0 0 rgba(212,175,55,.55)}50%{box-shadow:0 0 0 9px rgba(212,175,55,0)}}
+.tap{position:absolute;width:30px;height:30px;border-radius:50%;border:2px solid var(--gold);opacity:0;animation:tapmove 2.4s ease-in-out infinite;pointer-events:none}
+@keyframes tapmove{0%{opacity:0;transform:scale(.6)}25%{opacity:1}55%{opacity:1;transform:scale(1.15)}80%,100%{opacity:0;transform:scale(1.3)}}
+.arrow-down{color:var(--gold);font-size:1.3rem;animation:bob 1.6s ease-in-out infinite;margin-top:.4rem}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(7px)}}
+/* Pasos */
+.steps{list-style:none;text-align:left;max-width:520px;margin:1.3rem auto 0;display:grid;gap:.7rem}
+.steps li{display:flex;gap:.8rem;align-items:flex-start;background:rgba(212,175,55,.06);border:1px solid rgba(212,175,55,.16);border-radius:14px;padding:.8rem .9rem;opacity:0;animation:stepin .55s ease forwards}
+.steps li:nth-child(2){animation-delay:.35s}.steps li:nth-child(3){animation-delay:.7s}
+@keyframes stepin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.steps .num{flex:0 0 auto;width:26px;height:26px;border-radius:50%;background:var(--gold);color:#141414;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:.85rem}
+.steps i{color:var(--gold)}
+.qr{width:200px;height:200px;border-radius:14px;background:#fff;padding:8px;margin-top:1rem}
+.url{word-break:break-all;font-size:.85rem;color:var(--gold);margin-top:.7rem}
+.big-check{font-size:3rem;color:var(--gold)}
+.warn{font-size:2.4rem;color:#e8c766}
+.mobile-bottom-nav{display:none}.mobile-bottom-nav a,.mobile-bottom-nav button{background:transparent;border:none;color:#d8d2c3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3rem;font-size:.68rem;font-weight:600;letter-spacing:.02em;min-width:0;cursor:pointer}.mobile-bottom-nav i{font-size:1.05rem;color:#d4af37}.mobile-bottom-nav .active{color:#d4af37}body.light-mode .mobile-bottom-nav{background:rgba(255,255,255,.96);border-top-color:rgba(0,0,0,.08);box-shadow:0 -12px 30px rgba(0,0,0,.12)}body.light-mode .mobile-bottom-nav a{color:#6b7280}body.light-mode .mobile-bottom-nav .active{color:var(--gold)}@media (max-width: 968px){body{padding-bottom:92px}.mobile-bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:2500;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.25rem;padding:.8rem .7rem calc(.8rem + env(safe-area-inset-bottom));background:rgba(8,8,8,.96);backdrop-filter:blur(16px);border-top:1px solid rgba(212,175,55,.15);box-shadow:0 -12px 30px rgba(0,0,0,.3)}}@media(min-width:969px){body{padding-bottom:0}.mobile-bottom-nav{display:none}}</style></head><body><div class="top" data-mobile-topbar><div style="max-width:860px; margin:0 auto; display:flex; justify-content:space-between; align-items:center; gap:1rem;"><a href="index.html" data-i18n="back">← Volver</a><a href="index.html" data-i18n="homeTab">Inicio</a></div></div><main class="wrap"><h1 data-i18n="title">Instalar la app</h1><div id="install-root"><div class="card"><img class="logo" src="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png" alt="GOAT Style Salon"><h2 data-i18n="loadingTitle">Revisando tu equipo…</h2><p class="muted" data-i18n="loadingText">Estamos viendo cómo se instala la app en tu teléfono o computadora.</p></div></div><noscript><div class="card"><h2>Cómo instalar</h2><p>En tu teléfono: abre el menú del navegador y toca «Instalar app» o «Añadir a pantalla de inicio». En iPhone (Safari): toca Compartir y luego «Añadir a pantalla de inicio».</p></div></noscript></main>
+    <footer data-site-footer></footer>
+
+    <div class="mobile-bottom-nav"><a href="index.html"><i class="fas fa-house"></i><span data-i18n="homeTab">Inicio</span></a><a href="services.html"><i class="fas fa-scissors"></i><span data-i18n="servicesTab">Servicios</span></a><a href="booking.html"><i class="fas fa-calendar-check"></i><span data-i18n="bookingTab">Cita</span></a><a href="news.html"><i class="fas fa-newspaper"></i><span data-i18n="newsTab">Noticias</span></a><a class="active" href="settings.html"><i class="fas fa-gear"></i><span data-i18n="configTab">Config</span></a></div><script src="supabase-config.js?v=20261124b"></script>
+    <script src="shared-data.js?v=20261124e"></script>
+    <script src="supabase-sync.js?v=20261129b"></script>
+    <script src="site-guard.js?v=20261124b"></script><script src="shared-preferences.js?v=20261124b"></script>
+    <script src="legal.js?v=20261201a"></script>
+    <script src="site-chrome.js?v=20261201a"></script><script>
+(function () {
+    var LOGO = 'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png';
+    var T = {
+        es: {
+            installedT: 'Ya tienes la app instalada ✅',
+            installedB: 'GOAT Style Salon ya está en tu pantalla de inicio. Ábrela desde ahí para reservar más rápido y recibir tus avisos.',
+            goHome: 'Ir al inicio',
+            deskT: 'Instala la app en tu teléfono 📱',
+            deskB: 'La instalación solo es posible en un teléfono o una tablet. Escanea este código QR con la cámara de tu teléfono y sigue los pasos que verás allí:',
+            deskPc: '¿Prefieres instalarla en esta computadora?',
+            installBtn: 'Instalar app',
+            accepted: '¡Listo! La app quedó instalada. 🎉',
+            dismissed: 'No se instaló. Toca el botón cuando quieras intentarlo de nuevo.',
+            iosT: 'Cómo instalar en iPhone 🍎',
+            iosB: 'Solo toma tres toques en Safari:',
+            iosS1: 'Toca el botón <strong>Compartir</strong> <i class="fa-solid fa-arrow-up-from-bracket"></i> en la barra de abajo.',
+            iosS2: 'Desliza la lista y toca <strong>«Añadir a pantalla de inicio»</strong> <i class="fa-regular fa-square-plus"></i>.',
+            iosS3: 'Toca <strong>«Añadir»</strong> arriba a la derecha… ¡y listo! La app queda en tu pantalla de inicio.',
+            wrongT: 'Este navegador no permite instalar la app ⚠️',
+            wrongIosB: 'Estás viendo la página dentro de otra app o en un navegador sin esa opción. Para instalarla, abre esta misma página en <strong>Safari</strong>:',
+            wrongAndB: 'Estás viendo la página dentro de otra app o en un navegador sin esa opción. Para instalarla, abre esta misma página en <strong>Chrome</strong>:',
+            copyBtn: 'Copiar el enlace de esta página',
+            copied: '¡Enlace copiado! Ahora pégalo en el navegador indicado. ✅',
+            copyS2: 'Abre el navegador indicado en tu teléfono.',
+            copyS3: 'Pega el enlace en la barra de direcciones y sigue los pasos de instalación.',
+            andT: 'Instala GOAT Style Salon 📲',
+            andB: 'Reserva tu cita, recibe los avisos de tu barbero y entra directo desde tu pantalla de inicio, sin buscar la página.',
+            andNote: 'Si el botón no abre el aviso de instalación, hazlo desde el menú del navegador:',
+            andMenuS1: 'Toca el menú <strong>(⋮)</strong> arriba a la derecha.',
+            andMenuS2: 'Toca <strong>«Instalar app»</strong> o <strong>«Añadir a pantalla de inicio»</strong>.',
+            andMenuS3: 'Confirma con <strong>«Instalar»</strong>… ¡y listo!',
+            andManualT: 'Cómo instalar en Android 🤖',
+            andManualB: 'Desde el menú del navegador, en tres pasos:'
+        },
+        en: {
+            installedT: 'The app is already installed ✅',
+            installedB: 'GOAT Style Salon is already on your home screen. Open it from there to book faster and get your alerts.',
+            goHome: 'Go to home',
+            deskT: 'Install the app on your phone 📱',
+            deskB: 'Installation is only possible on a phone or tablet. Scan this QR code with your phone camera and follow the steps you will see there:',
+            deskPc: 'Prefer to install it on this computer?',
+            installBtn: 'Install app',
+            accepted: 'Done! The app is installed. 🎉',
+            dismissed: 'It was not installed. Tap the button whenever you want to try again.',
+            iosT: 'How to install on iPhone 🍎',
+            iosB: 'Just three taps in Safari:',
+            iosS1: 'Tap the <strong>Share</strong> button <i class="fa-solid fa-arrow-up-from-bracket"></i> in the bottom bar.',
+            iosS2: 'Scroll the list and tap <strong>“Add to Home Screen”</strong> <i class="fa-regular fa-square-plus"></i>.',
+            iosS3: 'Tap <strong>“Add”</strong> at the top right… and you are done! The app lands on your home screen.',
+            wrongT: 'This browser cannot install the app ⚠️',
+            wrongIosB: 'You are viewing this page inside another app or in a browser without that option. To install it, open this same page in <strong>Safari</strong>:',
+            wrongAndB: 'You are viewing this page inside another app or in a browser without that option. To install it, open this same page in <strong>Chrome</strong>:',
+            copyBtn: 'Copy this page link',
+            copied: 'Link copied! Now paste it in the browser shown. ✅',
+            copyS2: 'Open the browser shown on your phone.',
+            copyS3: 'Paste the link in the address bar and follow the install steps.',
+            andT: 'Install GOAT Style Salon 📲',
+            andB: 'Book your appointment, get your barber alerts and open it straight from your home screen, without searching for the page.',
+            andNote: 'If the button does not open the install prompt, do it from the browser menu:',
+            andMenuS1: 'Tap the menu <strong>(⋮)</strong> at the top right.',
+            andMenuS2: 'Tap <strong>“Install app”</strong> or <strong>“Add to Home screen”</strong>.',
+            andMenuS3: 'Confirm with <strong>“Install”</strong>… and you are done!',
+            andManualT: 'How to install on Android 🤖',
+            andManualB: 'From the browser menu, in three steps:'
+        }
+    };
+    var lang = 'es';
+    function t(k) { return (T[lang] && T[lang][k]) || T.es[k] || k; }
+    function isStandalone() { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; }
+    function detect() {
+        var ua = navigator.userAgent || '';
+        if (isStandalone()) return 'installed';
+        var ios = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+        var android = /android/i.test(ua);
+        var inApp = /FBAN|FBAV|Instagram|Line\/|Twitter|; wv\)/i.test(ua);
+        if (!ios && !android) return window.__gabyInstallPrompt ? 'desktop-prompt' : 'desktop';
+        if (inApp) return ios ? 'wrong-ios' : 'wrong-android';
+        if (ios) {
+            var safari = /Version\//i.test(ua) && /Safari\//i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+            return safari ? 'ios' : 'wrong-ios';
+        }
+        return window.__gabyInstallPrompt ? 'android-prompt' : 'android-manual';
+    }
+    function phone(kind) {
+        if (kind === 'ios') return '<div class="phone"><div class="notch"></div><div class="screen"><img src="' + LOGO + '" alt=""><strong>GOAT Style Salon</strong><small>goatstylesalon.com</small></div><div class="tap" style="right:52px;bottom:34px"></div><div class="bar bottom"><i class="fa-solid fa-chevron-left"></i><i class="fa-solid fa-arrow-up-from-bracket hot"></i><i class="fa-regular fa-book-open"></i><i class="fa-regular fa-copy"></i></div></div><div class="arrow-down"><i class="fa-solid fa-arrow-down"></i></div>';
+        return '<div class="phone"><div class="notch"></div><div class="bar topbar"><i class="fa-solid fa-lock"></i><i class="fa-solid fa-ellipsis-vertical hot"></i></div><div class="screen"><img src="' + LOGO + '" alt=""><strong>GOAT Style Salon</strong><small>goatstylesalon.com</small></div><div class="tap" style="right:16px;top:64px"></div></div>';
+    }
+    function steps(items) { return '<ol class="steps">' + items.map(function (s, i) { return '<li><span class="num">' + (i + 1) + '</span><span>' + s + '</span></li>'; }).join('') + '</ol>'; }
+    function render() {
+        var root = document.getElementById('install-root');
+        if (!root) return;
+        var mode = detect();
+        var html = '';
+        if (mode === 'installed') {
+            html = '<div class="card"><div class="big-check"><i class="fa-solid fa-circle-check"></i></div><h2>' + t('installedT') + '</h2><p class="muted">' + t('installedB') + '</p><a class="btn" href="index.html">' + t('goHome') + '</a></div>';
+        } else if (mode === 'desktop' || mode === 'desktop-prompt') {
+            var qr = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=8&data=' + encodeURIComponent(window.location.href);
+            html = '<div class="card"><img class="logo" src="' + LOGO + '" alt="GOAT Style Salon"><h2>' + t('deskT') + '</h2><p class="muted">' + t('deskB') + '</p><img class="qr" src="' + qr + '" alt="QR" onerror="this.style.display=\'none\'"><div class="url">' + window.location.href + '</div>'
+                + (mode === 'desktop-prompt' ? '<p style="margin-top:1.4rem">' + t('deskPc') + '</p><button class="btn" type="button" id="btn-install">' + t('installBtn') + '</button><p class="status" id="install-status"></p>' : '')
+                + '</div>';
+        } else if (mode === 'ios') {
+            html = '<div class="card"><h2>' + t('iosT') + '</h2><p class="muted">' + t('iosB') + '</p>' + phone('ios') + steps([t('iosS1'), t('iosS2'), t('iosS3')]) + '</div>';
+        } else if (mode === 'wrong-ios' || mode === 'wrong-android') {
+            html = '<div class="card"><div class="warn"><i class="fa-solid fa-triangle-exclamation"></i></div><h2>' + t('wrongT') + '</h2><p class="muted">' + (mode === 'wrong-ios' ? t('wrongIosB') : t('wrongAndB')) + '</p>' + steps(['<button class="btn secondary" type="button" id="btn-copy" style="margin-top:0;padding:.55rem 1.2rem;font-size:.9rem">' + t('copyBtn') + '</button>', t('copyS2'), t('copyS3')]) + '<p class="status" id="copy-status"></p><div class="url">' + window.location.href + '</div></div>';
+        } else if (mode === 'android-prompt') {
+            html = '<div class="card"><img class="logo" src="' + LOGO + '" alt="GOAT Style Salon"><h2>' + t('andT') + '</h2><p class="muted">' + t('andB') + '</p><button class="btn" type="button" id="btn-install">' + t('installBtn') + '</button><p class="status" id="install-status"></p><p class="muted" style="margin-top:1.2rem">' + t('andNote') + '</p>' + steps([t('andMenuS1'), t('andMenuS2'), t('andMenuS3')]) + '</div>';
+        } else {
+            html = '<div class="card"><h2>' + t('andManualT') + '</h2><p class="muted">' + t('andManualB') + '</p>' + phone('android') + steps([t('andMenuS1'), t('andMenuS2'), t('andMenuS3')]) + '</div>';
+        }
+        root.innerHTML = html;
+        var btn = document.getElementById('btn-install');
+        if (btn) btn.addEventListener('click', async function () {
+            var status = document.getElementById('install-status');
+            var prompt = window.__gabyInstallPrompt;
+            if (!prompt) { render(); return; }
+            prompt.prompt();
+            var choice = await prompt.userChoice;
+            window.__gabyInstallPrompt = null;
+            if (status) status.textContent = choice && choice.outcome === 'accepted' ? t('accepted') : t('dismissed');
+            if (choice && choice.outcome === 'accepted') window.setTimeout(render, 1200);
+        });
+        var copy = document.getElementById('btn-copy');
+        if (copy) copy.addEventListener('click', async function () {
+            var st = document.getElementById('copy-status');
+            try { await navigator.clipboard.writeText(window.location.href); if (st) st.textContent = t('copied'); }
+            catch (_) { window.prompt('Copia este enlace:', window.location.href); }
+        });
+    }
+    window.addEventListener('beforeinstallprompt', function () { window.setTimeout(render, 50); });
+    window.addEventListener('appinstalled', render);
+    window.GabyPreferences.initPreferences({
+        translations: { es: { back: '← Volver', title: 'Instalar la app', loadingTitle: 'Revisando tu equipo…', loadingText: 'Estamos viendo cómo se instala la app en tu teléfono o computadora.', homeTab: 'Inicio', servicesTab: 'Servicios', bookingTab: 'Cita', newsTab: 'Noticias', configTab: 'Config' }, en: { back: '← Back', title: 'Install the app', loadingTitle: 'Checking your device…', loadingText: 'We are checking how the app installs on your phone or computer.', homeTab: 'Home', servicesTab: 'Services', bookingTab: 'Booking', newsTab: 'News', configTab: 'Settings' } },
+        onApplied: function (applied) { lang = applied.lang || 'es'; render(); }
+    });
+    render();
+})();
+</script></body></html>

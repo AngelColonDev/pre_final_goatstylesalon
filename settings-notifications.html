@@ -234,26 +234,11 @@
             }
         }
 
-        installBtn.addEventListener('click', async () => {
-            const result = await N().installApp();
-            if (result.reason === 'installed') {
-                installBtn.disabled = true;
-                installStatus.innerHTML = '<strong>' + t('installInstalled') + '</strong>';
-            } else if (result.reason === 'accepted') {
-                installStatus.innerHTML = '<strong>' + t('installAccepted') + '</strong>';
-            } else if (result.reason === 'ios-manual') {
-                // En iPhone el botón no instala solo: lleva a la guía y la resalta,
-                // para que el toque haga algo visible.
-                const guide = document.getElementById('ios-guide');
-                guide.hidden = false;
-                guide.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                guide.classList.add('highlight');
-                window.setTimeout(() => guide.classList.remove('highlight'), 2500);
-            } else if (result.reason === 'dismissed') {
-                installStatus.textContent = t('installDismissed');
-            } else {
-                document.getElementById('generic-guide').hidden = false;
-            }
+        installBtn.addEventListener('click', () => {
+            // La experiencia de instalación vive en su propia página: detecta si
+            // es computadora o teléfono, si el navegador permite instalar y
+            // muestra la guía visual que corresponde a cada caso.
+            window.location.href = 'instalar.html';
         });
 
         document.getElementById('save-btn').addEventListener('click', async () => {
