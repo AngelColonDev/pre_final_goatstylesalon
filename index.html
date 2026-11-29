@@ -722,10 +722,12 @@
             box-shadow: 0 18px 40px rgba(0,0,0,0.35);
         }
         .app-install-card img { width: 92px; height: 92px; object-fit: contain; flex: none; }
+        .app-install-card img.app-photo { width: 200px; height: auto; object-fit: cover; border-radius: 12px; border: 1px solid rgba(212,175,55,.35); }
         .app-install-card h2 { font-size: 1.7rem; margin: 0 0 0.5rem; }
         .app-install-card p { margin: 0 0 1.2rem; opacity: 0.85; line-height: 1.55; }
         @media (max-width: 640px) {
             .app-install-card { flex-direction: column; text-align: center; padding: 2rem 1.4rem; gap: 1.2rem; }
+            .app-install-card img.app-photo { width: min(280px, 85vw); }
         }
     </style>
 </head>
@@ -1034,7 +1036,7 @@
 
         <section class="app-install">
             <div class="app-install-card reveal">
-                <img src="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png" alt="GOAT Style Salon">
+                <img class="app-photo" src="app-instalar.jpg" alt="GOAT Style Salon">
                 <div>
                     <h2><span data-i18n="appCardTitle">Instala nuestra app</span></h2>
                     <p data-i18n="appCardText">Reserva, reprograma o cancela tus citas directo desde tu teléfono y recibe los avisos al momento.</p>
