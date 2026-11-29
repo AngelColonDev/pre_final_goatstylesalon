@@ -349,6 +349,28 @@
         window.dispatchEvent(new CustomEvent('gabycloudready', { detail: { userId, staffRole } }));
     }
 
+    // Refresca SOLO la ocupación pública (busySlots) desde el servidor, sin
+    // descargar todo el estado. El widget de reservas lo llama al mostrar los
+    // horarios y justo antes de confirmar: pull() solo corre al abrir la
+    // página, y una cita creada por otro cliente mientras tanto no se veía,
+    // así que el horario ocupado se ofrecía como libre y el servidor
+    // rechazaba la reserva al guardar (appointments_no_overlap).
+    async function refreshBusySlots() {
+        const client = await getClient();
+        if (!client) return false;
+        const { data, error } = await client.rpc('booking_busy_slots');
+        if (error) {
+            console.warn('[GabyCloud] No se pudo actualizar la disponibilidad:', error.message);
+            return false;
+        }
+        if (!window.GabyData) return false;
+        const state = window.GabyData.getState();
+        state.busySlots = (data || []).map(row => ({ barber: row.barber_id, dateTime: toLocalDateTime(row.date_time), duration: row.duration, code: row.own_code }));
+        window.GabyData.saveState(state);
+        window.dispatchEvent(new CustomEvent('gabybusyslots'));
+        return true;
+    }
+
     // -------------------------------------------------------------------------
     // Subir cambios (push): se ejecuta después de cada updateState
     // -------------------------------------------------------------------------
@@ -806,6 +828,7 @@
         get superAdmin() { return superAdmin; },
         getClient,
         pull,
+        refreshBusySlots,
         signIn,
         signOut,
         updatePassword,

@@ -375,6 +375,31 @@
             return B().totalMinutes(selectedServices());
         }
 
+        // Disponibilidad fresca: la ocupación del servidor (busySlots) solo
+        // se descarga al abrir la página. Al mostrar los horarios y justo
+        // antes de confirmar se vuelve a pedir; si un horario se ocupó
+        // mientras tanto, la lista se repinta sin él en vez de ofrecerlo
+        // como libre y perder la reserva al guardar.
+        let slotsRefreshAt = 0;
+        let slotsRefreshPromise = null;
+        function refreshSlots(force) {
+            if (!window.GabyCloud || typeof window.GabyCloud.refreshBusySlots !== 'function') return Promise.resolve(false);
+            if (!force && Date.now() - slotsRefreshAt < 15000) return Promise.resolve(false);
+            if (slotsRefreshPromise) return slotsRefreshPromise;
+            slotsRefreshAt = Date.now();
+            slotsRefreshPromise = window.GabyCloud.refreshBusySlots()
+                .catch(() => false)
+                .then(ok => { slotsRefreshPromise = null; return ok; });
+            return slotsRefreshPromise;
+        }
+        function slotsSignature() {
+            if (!view.barberId) return '';
+            const db = Data().getState();
+            const days = B().availableDates(view.barberId, duration(), db).map(d => `${d.key}:${d.count}`).join('|');
+            const times = view.date ? B().getSlots(view.barberId, view.date, duration()).join(',') : '';
+            return `${days}#${times}`;
+        }
+
         function stepsBar() {
             const labels = [t('stepService'), t('stepBarber'), t('stepDateTime'), t('stepReview')];
             const current = view.step - 1;
@@ -532,6 +557,14 @@
             root.querySelector('[data-back]').addEventListener('click', () => go(2));
             root.querySelector('[data-next]').addEventListener('click', () => go(4));
             root.querySelector('.bw-date.selected')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+            // Si la ocupación cambió desde que se pintó esta lista, se
+            // repinta sin los horarios ya ocupados.
+            const paintedSignature = slotsSignature();
+            refreshSlots(false).then(ok => {
+                if (!ok || view.step !== 3 || slotsSignature() === paintedSignature) return;
+                if (view.time && view.date && !B().getSlots(view.barberId, view.date, duration()).includes(view.time)) view.time = null;
+                renderDateTime();
+            });
         }
 
         // ---------------- Paso 4: revisar
@@ -643,6 +676,10 @@
             const button = root.querySelector('[data-confirm]');
             button.disabled = true;
             button.textContent = t('confirmingBtn');
+            // Verificación final con la ocupación recién traída del servidor:
+            // si el horario se ocupó mientras el cliente llenaba sus datos, la
+            // validación al crear la cita lo detecta y no se pierde la reserva.
+            await refreshSlots(true);
             let created = null;
             let failure = '';
             const ok = await Data().commit(state => {
