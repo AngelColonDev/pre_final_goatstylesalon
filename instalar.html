@@ -84,7 +84,20 @@
 .btile.here{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
 .bhere{position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:linear-gradient(180deg,#e8c766,#d4af37);color:#141414;font-size:.58rem;font-weight:800;padding:.12rem .45rem;border-radius:999px;white-space:nowrap}
 .bback{margin-top:1.3rem;background:none;border:none;color:var(--gold);font:inherit;font-weight:700;cursor:pointer;padding:.4rem}
-@media (max-width:380px){.bpick{grid-template-columns:repeat(3,1fr)}}@keyframes tapmove{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@media (max-width:380px){.bpick{grid-template-columns:repeat(3,1fr)}}
+.vscr{width:100%;border:1px solid #e3e3e8;border-radius:14px;overflow:hidden;background:#fafafa;text-align:left}
+.vscr .pg{padding:.75rem .85rem;display:grid;gap:.5rem}
+.vscr .tb{display:flex;align-items:center;gap:.55rem;background:#f0f0f3;padding:.5rem .6rem;border-top:1px solid #e3e3e8}
+.vscr .tb .pill{flex:1;background:#fff;border-radius:8px;text-align:center;font-size:.72rem;padding:.3rem .4rem;color:#333;border:1px solid #e3e3e8;white-space:nowrap;overflow:hidden}
+.skl{height:9px;border-radius:5px;background:#e6e6eb}
+.vmenu{width:82%;background:#fff;border:1px solid #e6e6eb;border-radius:12px;box-shadow:0 10px 22px rgba(0,0,0,.14);padding:.25rem .5rem}
+.vpanel{width:100%;background:#fff;border:1px solid #e6e6eb;border-radius:14px;box-shadow:0 10px 22px rgba(0,0,0,.12);padding:.85rem .6rem}
+.vgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:.55rem;text-align:center}
+.vtile{display:grid;justify-items:center;gap:.35rem;font-size:.64rem;color:#555}
+.vtile .ic{width:48px;height:48px;border-radius:50%;background:#f0f0f3;display:flex;align-items:center;justify-content:center;font-size:1.05rem;color:#8a8f98}
+.vtile.hot{color:#141414;font-weight:700}
+.vtile.hot .ic{border:2px solid var(--gold);color:#8a6d1f;background:#fff;animation:pulseGold 1.6s ease-out infinite}
+.vO{width:34px;height:34px;flex:0 0 auto;border-radius:50%;background:#ff1b2d;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:1rem;animation:pulseGold 1.6s ease-out infinite}@keyframes tapmove{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 .steps li{display:flex;gap:.8rem;align-items:flex-start;background:rgba(212,175,55,.06);border:1px solid rgba(212,175,55,.16);border-radius:14px;padding:.8rem .9rem;opacity:0;animation:stepin .55s ease forwards}
 .steps li:nth-child(2){animation-delay:.35s}.steps li:nth-child(3){animation-delay:.7s}
 @keyframes stepin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
@@ -171,6 +184,11 @@
             firefoxC1: 'Toca el menú <strong>⋮</strong> arriba a la derecha',
             firefoxC2: 'Toca <strong>Instalar</strong>',
             firefoxC3: 'Confirma con <strong>Añadir</strong>',
+            operaC1: 'Toca el botón de <strong>Opera</strong> (la O roja) abajo a la derecha',
+            operaC2: 'Toca <strong>Añadir a pantalla de inicio</strong>',
+            operaC3: 'Confirma con <strong>Añadir</strong>',
+            mHistory: 'Historial',
+            mSettings: 'Ajustes',
             iosT: 'Cómo instalar en iPhone 🍎',
             iosB: 'Solo toma tres toques en Safari:',
             iosS1: 'Toca el botón <strong>Compartir</strong> <i class="fa-solid fa-arrow-up-from-bracket"></i> en la barra de abajo.',
@@ -257,6 +275,11 @@
             firefoxC1: 'Tap the <strong>⋮</strong> menu at the top right',
             firefoxC2: 'Tap <strong>Install</strong>',
             firefoxC3: 'Confirm with <strong>Add</strong>',
+            operaC1: 'Tap the <strong>Opera</strong> button (the red O) at the bottom right',
+            operaC2: 'Tap <strong>Add to Home Screen</strong>',
+            operaC3: 'Confirm with <strong>Add</strong>',
+            mHistory: 'History',
+            mSettings: 'Settings',
             iosT: 'How to install on iPhone 🍎',
             iosB: 'Just three taps in Safari:',
             iosS1: 'Tap the <strong>Share</strong> button <i class="fa-solid fa-arrow-up-from-bracket"></i> in the bottom bar.',
@@ -303,51 +326,60 @@
 
     function vsteps(kind) {
         var LOGO = 'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png';
+        var SKEL = '<div class="skl" style="width:55%"></div><div class="skl" style="width:85%"></div><div class="skl" style="width:40%"></div>';
         function circ(icon, label) { return '<div class="vcirc"><span class="ic"><i class="' + icon + '"></i></span><span>' + label + '</span></div>'; }
         function circHot(icon, label) { return '<div class="vcirc hot"><span class="ic"><i class="' + icon + '"></i></span><span>' + label + '</span></div>'; }
         function lrow(label, icon) { return '<div class="vlrow"><span>' + label + '</span><i class="' + icon + '"></i></div>'; }
         function lrowHL(label, icon) { return '<div class="vlrow hl"><span>' + label + '</span><i class="' + icon + '"></i></div>'; }
+        function tile(icon, label, hot) { return '<div class="vtile' + (hot ? ' hot' : '') + '"><span class="ic"><i class="' + icon + '"></i></span><span>' + label + '</span></div>'; }
+        function dlgAdd(btn) { return '<div class="vdlg"><img src="' + LOGO + '" alt="GOAT"><strong>Goat Style Salón</strong><small style="color:#777">goatstylesalon.com</small><div class="row"><span>' + t('cancel') + '</span><span class="vaddbtn gold">' + btn + '</span></div></div>'; }
         var slides;
         if (kind === 'ios') {
             slides = [
-                { cap: t('iosC1'), ill: '<div style="width:100%"><div class="vurl"><i class="fa-solid fa-lock" style="color:#999"></i><span class="vpill">goatstylesalon.com</span><span class="vhl"><i class="fa-solid fa-arrow-up-from-bracket"></i></span></div><div class="vtoolrow"><i class="fa-solid fa-chevron-left"></i><i class="fa-solid fa-chevron-right"></i><i class="fa-solid fa-plus"></i><i class="fa-regular fa-copy"></i><i class="fa-solid fa-ellipsis"></i></div><i class="fa-solid fa-hand-pointer vhand" style="right:30px;top:46px"></i></div>' },
+                { cap: t('iosC1'), ill: '<div class="vscr"><div class="pg">' + SKEL + '</div><div class="tb"><i class="fa-solid fa-chevron-left" style="color:#b9bcc4"></i><i class="fa-solid fa-chevron-right" style="color:#d5d7dc"></i><span class="pill"><i class="fa-solid fa-lock" style="color:#999;font-size:.6rem"></i> goatstylesalon.com</span><span class="vhl"><i class="fa-solid fa-arrow-up-from-bracket"></i></span><i class="fa-regular fa-copy" style="color:#b9bcc4"></i></div><i class="fa-solid fa-hand-pointer vhand" style="right:52px;bottom:44px;top:auto"></i></div>' },
                 { cap: t('iosC2'), ill: '<div class="vcircles">' + circ('fa-regular fa-copy', t('shCopyRow')) + circ('fa-regular fa-star', t('shFav')) + circ('fa-solid fa-glasses', t('shRead')) + circHot('fa-solid fa-chevron-down', t('shMore')) + '</div>' },
                 { cap: t('iosC3'), ill: '<div class="vlist">' + lrow(t('shCopyRow'), 'fa-regular fa-copy') + lrow(t('shReadRow'), 'fa-solid fa-glasses') + lrow(t('shBookmark'), 'fa-regular fa-book-open') + lrow(t('shFavRow'), 'fa-regular fa-star') + lrow(t('shFind'), 'fa-solid fa-magnifying-glass') + lrowHL(t('addHome'), 'fa-solid fa-square-plus') + lrow(t('shMarkup'), 'fa-solid fa-pen') + '</div>' }
             ];
-        } else if (kind === 'android') {
-            slides = [
-                { cap: t('andMenuS1'), ill: '<div style="width:100%"><div class="vurl"><i class="fa-solid fa-lock" style="color:#999"></i><span class="vpill">goatstylesalon.com</span><span class="vhl"><i class="fa-solid fa-ellipsis-vertical"></i></span></div><div class="vtoolrow"><i class="fa-solid fa-house"></i><i class="fa-solid fa-plus"></i><i class="fa-regular fa-copy"></i><i class="fa-solid fa-arrow-rotate-right"></i></div><i class="fa-solid fa-hand-pointer vhand" style="right:30px;top:46px"></i></div>' },
-                { cap: t('andMenuS2'), ill: '<div class="vlist">' + lrow(t('andNewTab'), 'fa-solid fa-plus') + lrowHL(t('andInstallRow'), 'fa-solid fa-download') + lrow(t('andBook'), 'fa-regular fa-bookmark') + lrow(t('shShare'), 'fa-solid fa-share-nodes') + '</div>' },
-                { cap: t('andMenuS3'), ill: '<div class="vdlg"><img src="' + LOGO + '" alt="GOAT"><strong>Goat Style Salón</strong><small style="color:#777">' + t('andDlgB') + '</small><div class="row"><span>' + t('cancel') + '</span><span class="vaddbtn gold">' + t('install') + '</span></div></div>' }
-            ];
         } else if (kind === 'chrome-ios') {
             slides = [
-                { cap: t('chromeIosC1'), ill: '<div style="width:100%"><div class="vurl"><i class="fa-solid fa-lock" style="color:#999"></i><span class="vpill">goatstylesalon.com</span><span class="vhl"><i class="fa-solid fa-arrow-up-from-bracket"></i></span></div><i class="fa-solid fa-hand-pointer vhand" style="right:30px;top:40px"></i></div>' },
+                { cap: t('chromeIosC1'), ill: '<div class="vscr"><div class="tb" style="border-top:none;border-bottom:1px solid #e3e3e8"><span class="pill" style="text-align:left;padding-left:.55rem"><i class="fa-solid fa-lock" style="color:#999;font-size:.6rem"></i> goatstylesalon.com</span><span class="vhl"><i class="fa-solid fa-arrow-up-from-bracket"></i></span><i class="fa-solid fa-ellipsis" style="color:#8a8f98"></i></div><div class="pg">' + SKEL + '</div><i class="fa-solid fa-hand-pointer vhand" style="right:56px;top:52px"></i></div>' },
                 { cap: t('chromeIosC2'), ill: '<div class="vlist">' + lrow(t('shCopyRow'), 'fa-solid fa-link') + lrow(t('shFavRow'), 'fa-regular fa-star') + lrow(t('shReadRow'), 'fa-solid fa-glasses') + lrowHL(t('addHome'), 'fa-solid fa-square-plus') + '</div>' },
-                { cap: t('chromeIosC3'), ill: '<div class="vdlg"><img src="' + LOGO + '" alt="GOAT"><strong>Goat Style Salón</strong><small style="color:#777">goatstylesalon.com</small><div class="row"><span>' + t('cancel') + '</span><span class="vaddbtn gold">' + t('addBtn') + '</span></div></div>' }
+                { cap: t('chromeIosC3'), ill: dlgAdd(t('addBtn')) }
+            ];
+        } else if (kind === 'android') {
+            slides = [
+                { cap: t('andMenuS1'), ill: '<div class="vscr"><div class="tb" style="border-top:none;border-bottom:1px solid #e3e3e8"><i class="fa-solid fa-house" style="color:#8a8f98"></i><span class="pill" style="text-align:left;padding-left:.55rem"><i class="fa-solid fa-lock" style="color:#999;font-size:.6rem"></i> goatstylesalon.com</span><i class="fa-solid fa-plus" style="color:#8a8f98"></i><span class="vhl"><i class="fa-solid fa-ellipsis-vertical"></i></span></div><div class="pg">' + SKEL + '</div><i class="fa-solid fa-hand-pointer vhand" style="right:24px;top:52px"></i></div>' },
+                { cap: t('andMenuS2'), ill: '<div style="width:100%;display:flex;justify-content:flex-end"><div class="vmenu">' + lrow(t('andNewTab'), 'fa-solid fa-plus') + lrow(t('mHistory'), 'fa-solid fa-clock-rotate-left') + lrowHL(t('andInstallRow'), 'fa-solid fa-download') + lrow(t('shShare'), 'fa-solid fa-share-nodes') + '</div></div>' },
+                { cap: t('andMenuS3'), ill: '<div class="vdlg"><img src="' + LOGO + '" alt="GOAT"><strong>Goat Style Salón</strong><small style="color:#777">' + t('andDlgB') + '</small><div class="row"><span>' + t('cancel') + '</span><span class="vaddbtn gold">' + t('install') + '</span></div></div>' }
+            ];
+        } else if (kind === 'firefox') {
+            slides = [
+                { cap: t('firefoxC1'), ill: '<div class="vscr"><div class="tb" style="border-top:none;border-bottom:1px solid #e3e3e8"><i class="fa-solid fa-shield-halved" style="color:#8a8f98"></i><span class="pill" style="text-align:left;padding-left:.55rem"><i class="fa-solid fa-lock" style="color:#999;font-size:.6rem"></i> goatstylesalon.com</span><span class="vhl"><i class="fa-solid fa-ellipsis-vertical"></i></span></div><div class="pg">' + SKEL + '</div><i class="fa-solid fa-hand-pointer vhand" style="right:24px;top:52px"></i></div>' },
+                { cap: t('firefoxC2'), ill: '<div style="width:100%;display:flex;justify-content:flex-end"><div class="vmenu">' + lrow(t('andNewTab'), 'fa-solid fa-plus') + lrow(t('andBook'), 'fa-regular fa-bookmark') + lrowHL(t('install'), 'fa-solid fa-download') + lrow(t('mSettings'), 'fa-solid fa-gear') + '</div></div>' },
+                { cap: t('firefoxC3'), ill: dlgAdd(t('addBtn')) }
             ];
         } else if (kind === 'samsung') {
             slides = [
-                { cap: t('samsungC1'), ill: '<div style="width:100%"><div style="display:flex;justify-content:space-between;align-items:center;background:#f0f0f3;border-radius:14px;padding:.6rem .8rem;color:#8a8f98;font-size:1.05rem"><i class="fa-solid fa-house"></i><i class="fa-regular fa-bookmark"></i><i class="fa-regular fa-copy"></i><span class="vhl"><i class="fa-solid fa-bars"></i></span></div><i class="fa-solid fa-hand-pointer vhand" style="right:30px;top:46px"></i></div>' },
-                { cap: t('samsungC2'), ill: '<div class="vlist">' + lrowHL(t('samAddPage'), 'fa-solid fa-plus') + lrow(t('shShare'), 'fa-solid fa-share-nodes') + lrow(t('andBook'), 'fa-regular fa-bookmark') + '</div>' },
+                { cap: t('samsungC1'), ill: '<div class="vscr"><div class="pg">' + SKEL + '</div><div class="tb"><i class="fa-solid fa-chevron-left" style="color:#8a8f98"></i><i class="fa-solid fa-chevron-right" style="color:#d5d7dc"></i><i class="fa-solid fa-house" style="color:#8a8f98"></i><i class="fa-regular fa-bookmark" style="color:#8a8f98"></i><i class="fa-regular fa-copy" style="color:#8a8f98"></i><span class="vhl"><i class="fa-solid fa-bars"></i></span></div><i class="fa-solid fa-hand-pointer vhand" style="right:22px;bottom:44px;top:auto"></i></div>' },
+                { cap: t('samsungC2'), ill: '<div class="vpanel"><div class="vgrid">' + tile('fa-solid fa-plus', t('samAddPage'), true) + tile('fa-solid fa-share-nodes', t('shShare')) + tile('fa-regular fa-bookmark', t('andBook')) + tile('fa-solid fa-gear', t('mSettings')) + '</div></div>' },
                 { cap: t('samsungC3'), ill: '<div class="vdlg"><div class="vlist" style="text-align:left">' + lrowHL(t('samHome'), 'fa-solid fa-house') + '</div><span class="vaddbtn gold">' + t('addBtn') + '</span></div>' }
             ];
         } else if (kind === 'edge') {
             slides = [
-                { cap: t('edgeC1'), ill: '<div style="width:100%"><div style="display:flex;justify-content:space-between;align-items:center;background:#f0f0f3;border-radius:14px;padding:.6rem .8rem;color:#8a8f98;font-size:1.05rem"><i class="fa-solid fa-arrow-left"></i><i class="fa-regular fa-star"></i><span class="vhl"><i class="fa-solid fa-ellipsis"></i></span><i class="fa-regular fa-copy"></i></div><i class="fa-solid fa-hand-pointer vhand" style="right:47%;top:46px"></i></div>' },
-                { cap: t('edgeC2'), ill: '<div class="vlist">' + lrowHL(t('edgeAddPhone'), 'fa-solid fa-mobile-screen') + lrow(t('shShare'), 'fa-solid fa-share-nodes') + lrow(t('shFavRow'), 'fa-regular fa-star') + '</div>' },
+                { cap: t('edgeC1'), ill: '<div class="vscr"><div class="pg">' + SKEL + '</div><div class="tb"><i class="fa-solid fa-chevron-left" style="color:#8a8f98"></i><i class="fa-solid fa-chevron-right" style="color:#d5d7dc"></i><span class="vhl"><i class="fa-solid fa-ellipsis"></i></span><i class="fa-regular fa-copy" style="color:#8a8f98"></i><i class="fa-solid fa-arrow-up-from-bracket" style="color:#8a8f98"></i></div><i class="fa-solid fa-hand-pointer vhand" style="right:47%;bottom:44px;top:auto"></i></div>' },
+                { cap: t('edgeC2'), ill: '<div class="vpanel"><div class="vgrid">' + tile('fa-solid fa-mobile-screen', t('edgeAddPhone'), true) + tile('fa-solid fa-share-nodes', t('shShare')) + tile('fa-regular fa-star', t('shFav')) + tile('fa-solid fa-gear', t('mSettings')) + '</div></div>' },
                 { cap: t('edgeC3'), ill: '<div class="vdlg"><img src="' + LOGO + '" alt="GOAT"><strong>Goat Style Salón</strong><small style="color:#777">' + t('andDlgB') + '</small><div class="row"><span>' + t('cancel') + '</span><span class="vaddbtn gold">' + t('install') + '</span></div></div>' }
             ];
-        } else if (kind === 'firefox') {
+        } else if (kind === 'opera') {
             slides = [
-                { cap: t('firefoxC1'), ill: '<div style="width:100%"><div class="vurl"><i class="fa-solid fa-lock" style="color:#999"></i><span class="vpill">goatstylesalon.com</span><span class="vhl"><i class="fa-solid fa-ellipsis-vertical"></i></span></div><i class="fa-solid fa-hand-pointer vhand" style="right:30px;top:40px"></i></div>' },
-                { cap: t('firefoxC2'), ill: '<div class="vlist">' + lrowHL(t('install'), 'fa-solid fa-download') + lrow(t('andBook'), 'fa-regular fa-bookmark') + lrow(t('shShare'), 'fa-solid fa-share-nodes') + '</div>' },
-                { cap: t('firefoxC3'), ill: '<div class="vdlg"><img src="' + LOGO + '" alt="GOAT"><strong>Goat Style Salón</strong><small style="color:#777">' + t('andDlgB') + '</small><div class="row"><span>' + t('cancel') + '</span><span class="vaddbtn gold">' + t('addBtn') + '</span></div></div>' }
+                { cap: t('operaC1'), ill: '<div class="vscr"><div class="pg">' + SKEL + '</div><div class="tb"><i class="fa-solid fa-house" style="color:#8a8f98"></i><i class="fa-regular fa-copy" style="color:#8a8f98"></i><i class="fa-solid fa-magnifying-glass" style="color:#8a8f98"></i><span class="vO">O</span></div><i class="fa-solid fa-hand-pointer vhand" style="right:22px;bottom:46px;top:auto"></i></div>' },
+                { cap: t('operaC2'), ill: '<div style="width:100%;display:flex;justify-content:flex-end"><div class="vmenu">' + lrowHL(t('addHome'), 'fa-solid fa-square-plus') + lrow(t('andBook'), 'fa-regular fa-bookmark') + lrow(t('mSettings'), 'fa-solid fa-gear') + '</div></div>' },
+                { cap: t('operaC3'), ill: dlgAdd(t('addBtn')) }
             ];
         } else {
             var iosEsc = kind === 'escape-ios';
             slides = [
-                { cap: t('wrongS1'), ill: '<div style="width:100%"><div class="vurl"><i class="fa-solid fa-lock" style="color:#999"></i><span class="vpill">goatstylesalon.com</span><span class="vhl"><i class="fa-solid fa-ellipsis"></i></span></div><i class="fa-solid fa-hand-pointer vhand" style="right:30px;top:40px"></i></div>' },
+                { cap: t('wrongS1'), ill: '<div class="vscr"><div class="tb" style="border-top:none;border-bottom:1px solid #e3e3e8"><i class="fa-solid fa-xmark" style="color:#8a8f98"></i><span class="pill">goatstylesalon.com</span><span class="vhl"><i class="fa-solid fa-ellipsis"></i></span></div><div class="pg">' + SKEL + '</div><i class="fa-solid fa-hand-pointer vhand" style="right:24px;top:52px"></i></div>' },
                 { cap: t('wrongS2'), ill: '<div class="vlist">' + lrow(t('shShare'), 'fa-solid fa-arrow-up-from-bracket') + lrowHL(t('escOpen'), 'fa-solid fa-arrow-up-right-from-square') + lrow(t('shCopy'), 'fa-solid fa-link') + '</div>' },
                 { cap: t('wrongS3'), ill: '<div class="vdlg"><span class="vbrowser"><i class="' + (iosEsc ? 'fa-regular fa-compass' : 'fa-brands fa-chrome') + '"></i></span><strong>' + (iosEsc ? 'Safari' : 'Chrome') + '</strong><small style="color:#777">' + t('escIn') + '</small></div>' }
             ];
@@ -413,7 +445,7 @@
         if (id === 'samsung' && !iosPlat) return head + '<p class="muted">' + t('vsB') + '</p>' + vsteps('samsung') + back + '</div>';
         if (id === 'edge' && !iosPlat) return head + '<p class="muted">' + t('vsB') + '</p>' + vsteps('edge') + back + '</div>';
         if (id === 'firefox' && !iosPlat) return head + '<p class="muted">' + t('vsB') + '</p>' + vsteps('firefox') + back + '</div>';
-        if (id === 'opera' && !iosPlat) return head + '<p class="muted">' + t('vsB') + '</p>' + vsteps('android') + back + '</div>';
+        if (id === 'opera' && !iosPlat) return head + '<p class="muted">' + t('vsB') + '</p>' + vsteps('opera') + back + '</div>';
         return '<div class="card"><div class="warn"><i class="fa-solid fa-triangle-exclamation"></i></div><h2>' + t('wrongT') + '</h2><p class="muted">' + (iosPlat ? t('wrongIosB') : t('wrongAndB')) + '</p>' + vsteps(iosPlat ? 'escape-ios' : 'escape-android') + '<button class="btn secondary" type="button" id="btn-copy">' + t('copyBtn') + '</button><p class="status" id="copy-status"></p>' + back + '</div>';
     }
 
