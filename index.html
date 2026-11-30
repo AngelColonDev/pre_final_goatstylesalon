@@ -125,6 +125,11 @@
         .icon-btn.site-header-bell { position: relative; }
         .icon-btn.site-header-bell:hover { transform: none; }
         .icon-btn.flag-btn:hover, .icon-btn.flag-btn:active { transform: none; }
+        /* Auditoría pre-lanzamiento (2026-11-30): ningún botón de icono (redes
+           sociales de las tarjetas, campana, idioma, tema) puede girar ni
+           moverse al pasarlo o presionarlo: el icono se queda derecho. */
+        .icon-btn:hover, .icon-btn:active, .icon-btn:focus-visible { transform: none; }
+        .icon-btn i { display: block; line-height: 1; }
         .barber-view-btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.65rem 1.3rem; border-radius: 50px; border: 1px solid rgba(212,175,55,0.4); color: var(--gold-2); background: transparent; font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; text-decoration: none; transition: all 0.3s ease; white-space: nowrap; }
         .barber-view-btn:hover { background: var(--gold-2); color: #000; }
         .flag-btn { padding: 0; overflow: hidden; }
@@ -394,7 +399,18 @@
            5. GENERIC SECTIONS (Video, About, etc.)
            ========================================= */
         #video-section { height: 70vh; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 0; }
-        #video-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; filter: brightness(0.4) contrast(1.2); }
+        /* Auditoría pre-lanzamiento (2026-11-30): el video de fondo salía de
+           cdn.coverr.co, que dejó de servir el archivo (responde con un
+           redireccionamiento a su portada) y el navegador enseñaba
+           «Unable to play media». Se sustituye por las fotos reales del local
+           con un fundido lento: son archivos del propio sitio, cargan en
+           iPhone, Android y escritorio y no dependen de ningún CDN externo. */
+        .video-media { position: absolute; inset: 0; z-index: 0; overflow: hidden; background: #0a0a0a; }
+        .video-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; filter: brightness(0.45) contrast(1.15); animation: video-photo-fade 24s ease-in-out infinite; }
+        .video-photo:nth-child(2) { animation-delay: 8s; }
+        .video-photo:nth-child(3) { animation-delay: 16s; }
+        @keyframes video-photo-fade { 0% { opacity: 0; transform: scale(1); } 6% { opacity: 1; } 33% { opacity: 1; } 42% { opacity: 0; transform: scale(1.06); } 100% { opacity: 0; transform: scale(1.06); } }
+        @media (prefers-reduced-motion: reduce) { .video-photo { animation: none; } .video-photo:first-child { opacity: 1; } }
         .video-overlay { position: absolute; inset: 0; z-index: 1; background: linear-gradient(to bottom, var(--black-1), transparent 50%, var(--black-1)); }
         .video-content { z-index: 2; text-align: center; padding: 2rem; }
         .video-content h2 { font-size: clamp(2rem, 6vw, 5rem); font-family: var(--font-display); margin-bottom: 1rem; }
@@ -528,11 +544,30 @@
         .barber-name { font-size: 2.2rem; margin-bottom: 0.2rem; font-family: var(--font-display); }
         .barber-alias { color: var(--gold-2); text-transform: uppercase; letter-spacing: 4px; font-size: 0.9rem; margin-bottom: 2rem; display: block; }
         .barber-specialties { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 2rem; }
-        .specialty-tag { background: rgba(212, 175, 55, 0.15); color: #221a04; padding: 0.5rem 1rem; border-radius: 50px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; border: 1px solid rgba(212, 175, 55, 0.3); }
+        /* Auditoría pre-lanzamiento (2026-11-30): la etiqueta llevaba texto
+           casi negro (#221a04) sobre dorado translúcido, y como la tarjeta es
+           una foto oscura con velo, no se leía en ninguno de los dos modos.
+           Pasa a pastilla oscura con texto dorado claro, como las etiquetas
+           del perfil del barbero, que sí se leen sobre la foto. */
+        .specialty-tag { background: rgba(0, 0, 0, 0.55); color: #f6dfa0; padding: 0.5rem 1rem; border-radius: 50px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; border: 1px solid rgba(212, 175, 55, 0.5); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
         .barber-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 2rem; }
         .stat-pill { background: rgba(255,255,255,0.05); padding: 1rem; border-radius: 12px; backdrop-filter: blur(10px); }
         .stat-pill h4 { color: var(--gold-1); font-size: 1.5rem; margin-bottom: 0.2rem; font-family: var(--font-body); }
         .stat-pill p { font-size: 0.7rem; color: #aaa; text-transform: uppercase; }
+        /* Auditoría pre-lanzamiento (2026-11-30): la tarjeta del barbero es una
+           foto oscura con velo en AMBOS modos, pero las reglas de modo claro
+           del PR #42 (pensadas para fondos blancos) le cambiaban el nombre a
+           casi negro, el alias y las pastillas a dorado/gris oscuros, y no se
+           leía nada sobre la foto. Dentro de .barber-card manda siempre la
+           paleta oscura, con más especificidad que las reglas generales de
+           modo claro. */
+        .barber-card .barber-name { color: #fff; }
+        body.light-mode .barber-card .barber-name { color: #fff; }
+        body.light-mode .barber-card .barber-alias { color: #f3d68a; }
+        body.light-mode .barber-card .stat-pill { background: rgba(255,255,255,0.08); backdrop-filter: blur(10px); }
+        body.light-mode .barber-card .stat-pill h4 { color: var(--gold-1); }
+        body.light-mode .barber-card .stat-pill p { color: #d8d8d8; }
+        body.light-mode .barber-card .barber-view-btn { color: #f3d68a; border-color: rgba(212,175,55,0.55); }
 
         /* =========================================
            9. PRODUCTS, TESTIMONIALS, FAQ, MAP
@@ -989,9 +1024,11 @@
 
         <!-- VIDEO SECTION -->
         <section id="video-section" aria-label="Experiencia visual de la barbería">
-            <video autoplay muted loop id="video-bg" poster="https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=1920&q=80">
-                <source src="https://cdn.coverr.co/videos/coverr-a-barber-cutting-hair-2633/1080p.mp4" type="video/mp4">
-            </video>
+            <div class="video-media" aria-hidden="true">
+                <img class="video-photo" src="historia-2.jpg" alt="" loading="lazy">
+                <img class="video-photo" src="historia-4.jpg" alt="" loading="lazy">
+                <img class="video-photo" src="historia-3.jpg" alt="" loading="lazy">
+            </div>
             <div class="video-overlay"></div>
             <div class="video-content reveal">
                 <h2><span data-i18n="videoTitle">La Experiencia</span> <span class="text-gold">GOAT STYLE</span></h2>

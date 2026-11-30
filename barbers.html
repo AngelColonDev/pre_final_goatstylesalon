@@ -686,10 +686,6 @@
                                 <strong>${Number(barber.vipClients || 0).toLocaleString(locale())}+ ${t('servedSuffix')}</strong>
                             </div>
                             <div class="meta-card meta-card-wide">
-                                <small>${t('email')}</small>
-                                <strong>${barber.email || t('notAvailable')}</strong>
-                            </div>
-                            <div class="meta-card meta-card-wide">
                                 <small>${t('reviewsLabel')}</small>
                                 <strong><i class="fas fa-star" style="color:#d4af37"></i> ${stats.avg.toFixed(1)} · ${stats.total} ${t('reviewsWord')}</strong>
                             </div>

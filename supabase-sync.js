@@ -508,11 +508,28 @@
         if (error) raise(error);
         const state = window.GabyData.getState();
         const record = state.clients.find(item => item.id === clientId);
+        // Desde la auditoría pre-lanzamiento (2026-11-30) la RPC devuelve
+        // jsonb { modified_at, notification }: el aviso al barbero que recibe
+        // lo crea el servidor (antes no se creaba: el panel con nube solo
+        // llamaba a la RPC y el aviso del motor local nunca se generaba).
+        // Se refleja en local con saveState (sin commit, para no reinsertarlo
+        // por sync) y se le envía el push al teléfono del receptor, igual que
+        // en requestTransfer. Si la base de datos aún tiene la RPC anterior
+        // (devuelve el timestamp), se usa tal cual y sin aviso.
+        const modifiedAt = data && typeof data === 'object' ? data.modified_at : data;
+        const serverNotice = data && typeof data === 'object' ? data.notification : null;
         if (record) {
             record.preferredBarber = toBarberId;
-            record.lastModifiedAt = data;
-            window.GabyData.saveState(state);
+            record.lastModifiedAt = modifiedAt;
         }
+        if (serverNotice && serverNotice.id) {
+            state.notifications = state.notifications || [];
+            if (!state.notifications.some(item => item.id === serverNotice.id)) {
+                state.notifications.unshift(tables.notifications.fromRow(serverNotice));
+            }
+        }
+        if (record || serverNotice) window.GabyData.saveState(state);
+        if (serverNotice && serverNotice.id) sendPushForNotification(serverNotice.id);
     }
 
     // Transfiere UNA cita a otro barbero (RPC SECURITY DEFINER: el personal no
@@ -693,6 +710,28 @@
         }
     }
 
+    // Corrige el aviso del cliente de "Cita recibida" a "Cita confirmada"
+    // cuando el servidor aprobó la cita solo (RPC SECURITY DEFINER
+    // correct_my_booking_notice). Sustituye al UPDATE directo del navegador
+    // sobre notifications: el guard de la tabla volvió a ser estricto (sin
+    // sesión del personal solo cambia read_at), así ninguna redacción de un
+    // aviso depende ya de escribir la tabla desde el cliente. Devuelve true
+    // si el servidor corrigió el aviso. Nunca lanza: si la RPC aún no existe
+    // o falla, devuelve false y quien llama conserva su camino anterior.
+    async function correctBookingNotice(code) {
+        try {
+            const target = String(code || '').trim().toUpperCase();
+            if (!target) return false;
+            const client = await getClient();
+            if (!client) return false;
+            const { data, error } = await client.rpc('correct_my_booking_notice', { p_code: target });
+            if (error) return false;
+            return data === true;
+        } catch (_) {
+            return false;
+        }
+    }
+
     // Registra o renueva el token push de este dispositivo (RPC SECURITY
     // DEFINER: el visitante no puede mantener sus códigos al día con el sync
     // normal — pull() vacía pushTokens para anon, así que el UPDATE directo
@@ -841,6 +880,7 @@
         setMyNotificationPreference,
         saveBarberPreference,
         markNotificationsRead,
+        correctBookingNotice,
         registerPushToken,
         registerClientForAppointment,
         myAppointmentCodes,

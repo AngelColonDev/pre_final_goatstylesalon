@@ -747,7 +747,14 @@
             // servidor ya aprobó la cita, se corrige a la redacción de confirmada
             // (las mismas palabras que createAppointment usa para APROBADA).
             if (localStatus === 'PENDIENTE' && created.status === 'APROBADA') {
-                await Data().commit(state => {
+                // La corrección la hace el servidor (RPC correct_my_booking_notice,
+                // auditoría pre-lanzamiento 2026-11-30): el guard de notifications
+                // ya no permite que el navegador reescriba el aviso con un UPDATE
+                // directo. Si la RPC corrigió, la misma redacción se refleja en
+                // local con saveState (sin commit, para no reenviar el aviso por
+                // sync). Si la RPC no está disponible (base de datos sin
+                // actualizar), se conserva el camino anterior por commit.
+                const fixLocalNotice = state => {
                     const notice = (state.notifications || []).find(n => n.audience === 'client' && n.appointmentCode === created.code);
                     if (!notice) return;
                     const lang = notice.title === 'Cita recibida' ? 'es' : (notice.title === 'Appointment received' ? 'en' : null);
@@ -756,7 +763,20 @@
                     notice.type = 'aprobada';
                     const suffix = lang === 'es' ? ' Te avisaremos cuando el barbero la confirme.' : ' We will let you know when the barber confirms it.';
                     if (notice.body && notice.body.endsWith(suffix)) notice.body = notice.body.slice(0, -suffix.length);
-                }, { success: null, error: t('noticeUpdateError') });
+                };
+                let corrected = false;
+                try {
+                    if (window.GabyCloud && typeof window.GabyCloud.correctBookingNotice === 'function') {
+                        corrected = await window.GabyCloud.correctBookingNotice(created.code);
+                    }
+                } catch (_) { corrected = false; }
+                if (corrected) {
+                    const state = Data().getState();
+                    fixLocalNotice(state);
+                    Data().saveState(state);
+                } else {
+                    await Data().commit(fixLocalNotice, { success: null, error: t('noticeUpdateError') });
+                }
             }
             // Primero se muestra la confirmación (paso 5) y después se guarda la
             // cita en este dispositivo: guardar dispara 'gabymyappointments' y
