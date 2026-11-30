@@ -237,6 +237,12 @@
         body.light-mode .ath-copy { color: #8a6d1f; border-color: rgba(138,109,31,0.55); }
         .ath-copy:hover { background: rgba(212,175,55,0.12); }
         .ath-warning { margin: 0; padding: 0.85rem 1rem; border-radius: 12px; border: 1px solid rgba(212,175,55,0.35); background: rgba(212,175,55,0.08); line-height: 1.55; font-size: 0.95rem; }
+        .ath-pay-btn { display: flex; align-items: center; justify-content: center; gap: 0.7rem; width: 100%; padding: 0.85rem 1.2rem; border: none; border-radius: 999px; background: linear-gradient(180deg, #e8c766, #d4af37); color: #141414; font-family: 'Cinzel', serif; font-size: 1.05rem; font-weight: 700; letter-spacing: 0.03em; cursor: pointer; box-shadow: 0 10px 24px rgba(212,175,55,0.25); }
+        .ath-pay-btn:active { transform: translateY(1px); }
+        .ath-pay-btn .ath-logo-badge { box-shadow: none; padding: 0.28rem 0.55rem; }
+        .ath-pay-btn .ath-logo-badge img { height: 20px; }
+        .ath-status { margin: 0.85rem 0 0; padding: 0.75rem 0.95rem; border-radius: 12px; background: rgba(83,214,123,0.10); border: 1px solid rgba(83,214,123,0.35); line-height: 1.55; font-size: 0.95rem; }
+        .ath-number-line { margin: 0.7rem 0 0; text-align: center; color: var(--muted); font-size: 0.92rem; letter-spacing: 0.03em; }
 
         .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 1rem; margin-top: 1.25rem; }
         .product-card { border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: rgba(255,255,255,0.03); }
@@ -355,7 +361,7 @@
                 aboutHeading: 'Sobre {name}',
                 bioFallback: 'Perfil profesional en actualización.',
                 yearsExperience: 'Años de experiencia', clientsServed: 'Clientes atendidos',
-                clientReviews: 'Reseñas de clientes', avgRating: 'Calificación promedio', payAthTitle: 'Paga con ATH Móvil', payAthText: 'Puedes pagarle a {name} directamente con ATH Móvil, a este número:', payAthCopy: 'Copiar número', payAthCopied: '¡Copiado!', payAthWarningLabel: 'Importante:', payAthWarning: 'antes de enviar el pago, asegúrate de que el nombre que muestra ATH Móvil diga «{name}». Si dice otro nombre, no envíes el dinero y verifica el número.',
+                clientReviews: 'Reseñas de clientes', avgRating: 'Calificación promedio', payAthTitle: 'Paga con ATH Móvil', payAthText: 'Toca el botón para pagarle a {name} con ATH Móvil: su número se copia solo y la aplicación se abre en tu teléfono. Tú solo escribes la cantidad.', payAthCopy: 'Copiar número', payAthCopied: '¡Copiado!', payAthWarningLabel: 'Importante:', payAthWarning: 'antes de enviar el pago, asegúrate de que el nombre que muestra ATH Móvil diga «{name}». Si dice otro nombre, no envíes el dinero y verifica el número.', payAthStatus: '✓ Número de {name} copiado ({number}). Abre ATH Móvil, toca «Enviar dinero», pega el número y escribe la cantidad.', payAthNumberLine: 'Número de {name}: {number}',
                 professionalCerts: 'Certificaciones profesionales',
                 contactInfo: 'Información de contacto', phone: 'Teléfono', email: 'Correo', schedule: 'Horario',
                 notAvailable: 'No disponible',
@@ -387,7 +393,7 @@
                 aboutHeading: 'About {name}',
                 bioFallback: 'Professional profile being updated.',
                 yearsExperience: 'Years of experience', clientsServed: 'Clients served',
-                clientReviews: 'Client reviews', avgRating: 'Average rating', payAthTitle: 'Pay with ATH Móvil', payAthText: 'You can pay {name} directly with ATH Móvil at this number:', payAthCopy: 'Copy number', payAthCopied: 'Copied!', payAthWarningLabel: 'Important:', payAthWarning: 'before sending the payment, make sure the name shown by ATH Móvil reads “{name}”. If it shows a different name, do not send the money and double-check the number.',
+                clientReviews: 'Client reviews', avgRating: 'Average rating', payAthTitle: 'Pay with ATH Móvil', payAthText: 'Tap the button to pay {name} with ATH Móvil: the number copies itself and the app opens on your phone. You just enter the amount.', payAthCopy: 'Copy number', payAthCopied: 'Copied!', payAthWarningLabel: 'Important:', payAthWarning: 'before sending the payment, make sure the name shown by ATH Móvil reads “{name}”. If it shows a different name, do not send the money and double-check the number.', payAthStatus: '✓ {name} number copied ({number}). Open ATH Móvil, tap “Send money”, paste the number and enter the amount.', payAthNumberLine: '{name} number: {number}',
                 professionalCerts: 'Professional certifications',
                 contactInfo: 'Contact information', phone: 'Phone', email: 'Email', schedule: 'Schedule',
                 notAvailable: 'Not available',
@@ -460,20 +466,27 @@
             const key = `${barber.name || ''} ${barber.alias || ''}`.toLowerCase();
             const match = key.includes('gaby') || key.includes('gabriel') ? 'gaby' : key.includes('darialex') || key.includes('tazmania') ? 'darialex' : key.includes('wilo') ? 'wilo' : '';
             const booksyReviews = match ? (window.BOOKSY_REVIEWS || []).filter(review => String(review.barber || '').toLowerCase().includes(match)).map(review => ({ ...review, createdAt: review.publishedAt })) : [];
-            const reviews = systemReviews.concat(booksyReviews).sort((a, b) => (Date.parse(b.publishedAt || b.createdAt || '') || 0) - (Date.parse(a.publishedAt || a.createdAt || '') || 0));
+            const reviews = systemReviews.concat(booksyReviews).sort((a, b) => (Number(!!b.text) - Number(!!a.text)) || ((Date.parse(b.publishedAt || b.createdAt || '') || 0) - (Date.parse(a.publishedAt || a.createdAt || '') || 0)));
             const total = reviews.length;
             const avg = total ? reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / total : 0;
             return { total, avg, reviews };
         }
 
         document.addEventListener('click', event => {
-            const btn = event.target.closest('[data-ath-copy]');
+            const btn = event.target.closest('[data-ath-pay]');
             if (!btn) return;
-            const number = btn.getAttribute('data-ath-copy');
-            if (navigator.clipboard && number) navigator.clipboard.writeText(number).catch(() => {});
-            const original = btn.textContent;
-            btn.textContent = t('payAthCopied');
-            setTimeout(() => { btn.textContent = original; }, 1800);
+            const digits = btn.getAttribute('data-ath-pay');
+            if (navigator.clipboard && digits) navigator.clipboard.writeText(digits).catch(() => {});
+            const card = btn.closest('section');
+            const status = card ? card.querySelector('[data-ath-status]') : null;
+            if (status) {
+                status.textContent = t('payAthStatus').replace('{name}', btn.getAttribute('data-ath-name') || '').replace('{number}', btn.getAttribute('data-ath-number') || '');
+                status.hidden = false;
+            }
+            // En Android el botón abre la aplicación de ATH Móvil directamente.
+            if (/Android/i.test(navigator.userAgent)) {
+                window.location.href = 'intent://#Intent;package=com.evertec.athmovil.android;S.browser_fallback_url=' + encodeURIComponent(window.location.href) + ';end';
+            }
         });
 
         function renderNotFound() {
@@ -596,10 +609,12 @@
                         <h3 style="margin:0;">${t('payAthTitle')}</h3>
                     </div>
                     <p class="bio-text">${t('payAthText').replace('{name}', escapeReview(barber.alias || barber.name))}</p>
-                    <div class="ath-number-row">
-                        <span class="ath-number">${escapeReview(barber.phone || '')}</span>
-                        <button class="ath-copy" type="button" data-ath-copy="${escapeReview(String(barber.phone || '').replace(/\D/g, ''))}">${t('payAthCopy')}</button>
-                    </div>
+                    <button class="ath-pay-btn" type="button" data-ath-pay="${escapeReview(String(barber.phone || '').replace(/\D/g, ''))}" data-ath-name="${escapeReview(barber.alias || barber.name)}" data-ath-number="${escapeReview(barber.phone || '')}">
+                        <span class="ath-logo-badge"><img src="ath-movil.svg" alt=""></span>
+                        <span>${t('payAthTitle')}</span>
+                    </button>
+                    <p class="ath-status" data-ath-status hidden></p>
+                    <p class="ath-number-line">${t('payAthNumberLine').replace('{name}', escapeReview(barber.alias || barber.name)).replace('{number}', escapeReview(barber.phone || ''))}</p>
                     <p class="ath-warning"><strong>${t('payAthWarningLabel')}</strong> ${t('payAthWarning').replace('{name}', escapeReview(barber.name))}</p>
                 </section>
 
