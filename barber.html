@@ -219,6 +219,24 @@
         body.light-mode .src-badge { color: #8a6d1f; border-color: rgba(138,109,31,0.45); }
 
         .stat-card-wide { grid-column: 1 / -1; }
+        .profile-marquee { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
+        .profile-marquee-inner { display: flex; width: max-content; animation: profileMarquee linear infinite; }
+        .profile-marquee-track { display: flex; gap: 1rem; padding-right: 1rem; align-items: stretch; }
+        .profile-marquee:hover .profile-marquee-inner, .profile-marquee:focus-within .profile-marquee-inner { animation-play-state: paused; }
+        .profile-marquee .card { width: min(320px, 82vw); flex: none; margin: 0; }
+        .profile-marquee article.card > p.bio-text:first-of-type { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+        @keyframes profileMarquee { to { transform: translateX(-50%); } }
+        @media (prefers-reduced-motion: reduce) { .profile-marquee { overflow-x: auto; } .profile-marquee-inner { animation: none; } }
+        .ath-head { display: flex; align-items: center; gap: 0.9rem; margin-bottom: 0.8rem; }
+        .ath-logo-badge { background: #fff; border-radius: 10px; padding: 0.4rem 0.7rem; display: inline-flex; flex: none; box-shadow: 0 2px 10px rgba(0,0,0,0.25); }
+        .ath-logo-badge img { height: 26px; width: auto; display: block; }
+        .ath-number-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; margin: 0.9rem 0; }
+        .ath-number { font-family: 'Cinzel', serif; font-size: 1.55rem; letter-spacing: 0.04em; color: var(--gold-soft); }
+        body.light-mode .ath-number { color: #8a6d1f; }
+        .ath-copy { background: transparent; border: 1px solid rgba(212,175,55,0.55); color: var(--gold-soft); border-radius: 999px; padding: 0.5rem 1rem; font-weight: 700; cursor: pointer; font-size: 0.9rem; }
+        body.light-mode .ath-copy { color: #8a6d1f; border-color: rgba(138,109,31,0.55); }
+        .ath-copy:hover { background: rgba(212,175,55,0.12); }
+        .ath-warning { margin: 0; padding: 0.85rem 1rem; border-radius: 12px; border: 1px solid rgba(212,175,55,0.35); background: rgba(212,175,55,0.08); line-height: 1.55; font-size: 0.95rem; }
 
         .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 1rem; margin-top: 1.25rem; }
         .product-card { border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: rgba(255,255,255,0.03); }
@@ -337,7 +355,7 @@
                 aboutHeading: 'Sobre {name}',
                 bioFallback: 'Perfil profesional en actualización.',
                 yearsExperience: 'Años de experiencia', clientsServed: 'Clientes atendidos',
-                clientReviews: 'Reseñas de clientes', avgRating: 'Calificación promedio',
+                clientReviews: 'Reseñas de clientes', avgRating: 'Calificación promedio', payAthTitle: 'Paga con ATH Móvil', payAthText: 'Puedes pagarle a {name} directamente con ATH Móvil, a este número:', payAthCopy: 'Copiar número', payAthCopied: '¡Copiado!', payAthWarningLabel: 'Importante:', payAthWarning: 'antes de enviar el pago, asegúrate de que el nombre que muestra ATH Móvil diga «{name}». Si dice otro nombre, no envíes el dinero y verifica el número.',
                 professionalCerts: 'Certificaciones profesionales',
                 contactInfo: 'Información de contacto', phone: 'Teléfono', email: 'Correo', schedule: 'Horario',
                 notAvailable: 'No disponible',
@@ -369,7 +387,7 @@
                 aboutHeading: 'About {name}',
                 bioFallback: 'Professional profile being updated.',
                 yearsExperience: 'Years of experience', clientsServed: 'Clients served',
-                clientReviews: 'Client reviews', avgRating: 'Average rating',
+                clientReviews: 'Client reviews', avgRating: 'Average rating', payAthTitle: 'Pay with ATH Móvil', payAthText: 'You can pay {name} directly with ATH Móvil at this number:', payAthCopy: 'Copy number', payAthCopied: 'Copied!', payAthWarningLabel: 'Important:', payAthWarning: 'before sending the payment, make sure the name shown by ATH Móvil reads “{name}”. If it shows a different name, do not send the money and double-check the number.',
                 professionalCerts: 'Professional certifications',
                 contactInfo: 'Contact information', phone: 'Phone', email: 'Email', schedule: 'Schedule',
                 notAvailable: 'Not available',
@@ -448,6 +466,16 @@
             return { total, avg, reviews };
         }
 
+        document.addEventListener('click', event => {
+            const btn = event.target.closest('[data-ath-copy]');
+            if (!btn) return;
+            const number = btn.getAttribute('data-ath-copy');
+            if (navigator.clipboard && number) navigator.clipboard.writeText(number).catch(() => {});
+            const original = btn.textContent;
+            btn.textContent = t('payAthCopied');
+            setTimeout(() => { btn.textContent = original; }, 1800);
+        });
+
         function renderNotFound() {
             document.getElementById('profile-page').innerHTML = `
                 <div class="not-found">
@@ -478,6 +506,27 @@
             const callHref = whatsappNumber ? `tel:+${whatsappNumber}` : null;
             const cover = barber.avatar || barber.gallery?.[0] || '';
             const reviewStats = getBarberReviewStats(db, barber);
+            const reviewCardsHtml = reviewStats.reviews.map(review => {
+                            const photo = review.clientPhoto || '';
+                            const safePhoto = /^(https?:\/\/|data:image\/(png|jpe?g|webp|gif);base64,)/i.test(photo) ? photo : '';
+                            const serviceLabel = String(review.service || '').split(' + ').map(name => name.trim()).filter(name => name && name !== 'No sé cómo se llama el recorte').join(' + ');
+                            const sent = review.createdAt ? new Date(review.createdAt) : null;
+                            const when = sent && !Number.isNaN(sent.getTime()) ? sent.toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })
+                                : review.serviceDate ? new Date(`${review.serviceDate}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }) : t('dateNotRecorded');
+                            return `
+                            <article class="card">
+                                <div class="stars" aria-label="${Number(review.rating)} ${t('starsOf')}">${'★'.repeat(Math.max(0, Math.min(5, Number(review.rating) || 0)))}</div>${review.source === 'booksy' ? '<span class="src-badge">★ Booksy</span>' : ''}
+                                <p class="bio-text">${escapeReview(review.text) || t('noComment')}</p>
+                                <div style="display:flex;align-items:center;gap:1rem;">
+                                    <div style="position:relative;overflow:hidden;display:grid;place-items:center;width:48px;height:48px;flex-shrink:0;border-radius:50%;background:rgba(212,175,55,.12);color:var(--gold);">
+                                        <span aria-hidden="true">${escapeReview(String(review.clientName || 'C').slice(0, 1).toUpperCase())}</span>
+                                        ${safePhoto ? `<img src="${escapeReview(safePhoto)}" alt="${t('photoOf')} ${escapeReview(review.clientName)}" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" onerror="this.remove()">` : ''}
+                                    </div>
+                                    <strong>${escapeReview(review.clientName)}</strong>
+                                </div>
+                                <p class="bio-text" style="margin-bottom:0;">${serviceLabel ? `${t('serviceLabel')}: ${escapeReview(serviceLabel)}<br>` : ''}${t('barberLabel')}: ${escapeReview(barber.alias || barber.name)}<br>${t('dateLabel')}: ${escapeReview(when)}</p>
+                            </article>
+                        `; }).join('');
             const certifications = barber.certifications || [];
             const products = (db.products || []).filter(product => product.active && product.barberId === barber.id);
             const socialEntries = [
@@ -541,32 +590,23 @@
                     </div>
                 </section>
 
+                <section class="card" style="margin-top:1.5rem;" aria-label="${t('payAthTitle')}">
+                    <div class="ath-head">
+                        <span class="ath-logo-badge"><img src="ath-movil.svg" alt="ATH Móvil"></span>
+                        <h3 style="margin:0;">${t('payAthTitle')}</h3>
+                    </div>
+                    <p class="bio-text">${t('payAthText').replace('{name}', escapeReview(barber.alias || barber.name))}</p>
+                    <div class="ath-number-row">
+                        <span class="ath-number">${escapeReview(barber.phone || '')}</span>
+                        <button class="ath-copy" type="button" data-ath-copy="${escapeReview(String(barber.phone || '').replace(/\D/g, ''))}">${t('payAthCopy')}</button>
+                    </div>
+                    <p class="ath-warning"><strong>${t('payAthWarningLabel')}</strong> ${t('payAthWarning').replace('{name}', escapeReview(barber.name))}</p>
+                </section>
+
                 <section class="card" style="margin-top:1.5rem;" aria-label="${t('reviewsHeading')}">
                     <h3>${t('reviewsHeading')}</h3>
                     <p class="bio-text">${t('reviewsIntro')}</p>
-                    <div class="grid-2">
-                        ${reviewStats.reviews.map(review => {
-                            const photo = review.clientPhoto || '';
-                            const safePhoto = /^(https?:\/\/|data:image\/(png|jpe?g|webp|gif);base64,)/i.test(photo) ? photo : '';
-                            const serviceLabel = String(review.service || '').split(' + ').map(name => name.trim()).filter(name => name && name !== 'No sé cómo se llama el recorte').join(' + ');
-                            const sent = review.createdAt ? new Date(review.createdAt) : null;
-                            const when = sent && !Number.isNaN(sent.getTime()) ? sent.toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })
-                                : review.serviceDate ? new Date(`${review.serviceDate}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }) : t('dateNotRecorded');
-                            return `
-                            <article class="card">
-                                <div class="stars" aria-label="${Number(review.rating)} ${t('starsOf')}">${'★'.repeat(Math.max(0, Math.min(5, Number(review.rating) || 0)))}</div>${review.source === 'booksy' ? '<span class="src-badge">★ Booksy</span>' : ''}
-                                <p class="bio-text">${escapeReview(review.text) || t('noComment')}</p>
-                                <div style="display:flex;align-items:center;gap:1rem;">
-                                    <div style="position:relative;overflow:hidden;display:grid;place-items:center;width:48px;height:48px;flex-shrink:0;border-radius:50%;background:rgba(212,175,55,.12);color:var(--gold);">
-                                        <span aria-hidden="true">${escapeReview(String(review.clientName || 'C').slice(0, 1).toUpperCase())}</span>
-                                        ${safePhoto ? `<img src="${escapeReview(safePhoto)}" alt="${t('photoOf')} ${escapeReview(review.clientName)}" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" onerror="this.remove()">` : ''}
-                                    </div>
-                                    <strong>${escapeReview(review.clientName)}</strong>
-                                </div>
-                                <p class="bio-text" style="margin-bottom:0;">${serviceLabel ? `${t('serviceLabel')}: ${escapeReview(serviceLabel)}<br>` : ''}${t('barberLabel')}: ${escapeReview(barber.alias || barber.name)}<br>${t('dateLabel')}: ${escapeReview(when)}</p>
-                            </article>
-                        `; }).join('') || `<p class="bio-text">${t('noReviews')}</p>`}
-                    </div>
+                    ${reviewCardsHtml ? (reviewStats.reviews.length > 1 ? `<div class="profile-marquee"><div class="profile-marquee-inner" style="animation-duration: ${Math.max(30, reviewStats.reviews.length * 5)}s"><div class="profile-marquee-track">${reviewCardsHtml}</div><div class="profile-marquee-track" aria-hidden="true">${reviewCardsHtml}</div></div></div>` : reviewCardsHtml) : `<p class="bio-text">${t('noReviews')}</p>`}
                 </section>
 
                 ${products.length ? `

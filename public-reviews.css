@@ -15,6 +15,7 @@
 .vip-review-rating { display: flex; align-items: baseline; gap: .65rem; font-size: .875rem; margin-bottom: .75rem; }
 .vip-review-rating span:first-child { color: var(--theme-gold, var(--gold-2)); font-size: 1.125rem; letter-spacing: .1em; }
 .vip-review-text { margin: 0 0 1rem; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-line; }
+.review-no-text { opacity: .55; font-style: italic; }
 .vip-review-details { display: grid; gap: .5rem; margin: auto 0 0; padding-top: .875rem; border-top: 1px solid rgba(212, 175, 55, .25); font-size: .875rem; }
 .vip-review-details div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: .5rem; }
 .vip-review-details dt { font-weight: 700; }
