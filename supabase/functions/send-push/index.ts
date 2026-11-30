@@ -61,13 +61,17 @@ function messaging() {
 }
 
 // Envía a un token y dice si sigue válido (FCM rechaza los viejos con 404/410).
+// Auditoría pre-lanzamiento (2026-11-30): también devuelve el código de error
+// de FCM cuando el envío falla por otra causa, para que el fallo no quede
+// silencioso (antes un error de configuración devolvía sent: 0 igual que si
+// no hubiera dispositivos, y nadie se enteraba).
 async function sendToToken(token: string, title: string, body: string, data: Record<string, string>) {
   try {
     await messaging().send({ token, notification: { title, body }, data });
-    return { ok: true, invalid: false };
+    return { ok: true, invalid: false, errorCode: '' };
   } catch (error) {
     const code = (error as { code?: string })?.code || '';
-    return { ok: false, invalid: code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token' };
+    return { ok: false, invalid: code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token', errorCode: code || 'unknown' };
   }
 }
 
@@ -79,16 +83,22 @@ async function sendToTokens(
   data: Record<string, string>,
 ) {
   let sent = 0;
+  let failed = 0;
+  let firstError = '';
   const invalidIds: string[] = [];
   for (const token of tokens) {
     const result = await sendToToken(token.endpoint, title, body, data);
     if (result.ok) sent += 1;
     else if (result.invalid) invalidIds.push(token.id);
+    else {
+      failed += 1;
+      if (!firstError) firstError = result.errorCode;
+    }
   }
   if (invalidIds.length) {
     await supabase.from('push_tokens').delete().in('id', invalidIds);
   }
-  return { sent, invalid: invalidIds.length };
+  return { sent, invalid: invalidIds.length, failed, firstError };
 }
 
 async function tokensForNotification(
@@ -175,7 +185,12 @@ async function sendOne(supabase: ReturnType<typeof createClient>, body: Record<s
     url: 'notificaciones.html',
     tag: `goat-${note.id}`,
   });
-  return json({ sent: result.sent, invalid: result.invalid });
+  // Si había dispositivos y todos los envíos fallaron, la respuesta lo dice
+  // con el código de error de FCM: ya no se confunde con «sin dispositivos».
+  if (result.sent === 0 && result.failed > 0) {
+    return json({ sent: 0, invalid: result.invalid, failed: result.failed, error: `FCM rechazó el envío (${result.firstError || 'sin código'}).` });
+  }
+  return json({ sent: result.sent, invalid: result.invalid, failed: result.failed });
 }
 
 async function sendReminders(supabase: ReturnType<typeof createClient>) {
@@ -191,6 +206,7 @@ async function sendReminders(supabase: ReturnType<typeof createClient>) {
   if (error) return json({ error: error.message }, 500);
   let created = 0;
   let sent = 0;
+  let failed = 0;
   for (const appt of appointments || []) {
     // La cita pudo cancelarse o rechazarse después de la selección: se vuelve
     // a comprobar su estado justo antes de crear el recordatorio, para que una
@@ -252,9 +268,10 @@ async function sendReminders(supabase: ReturnType<typeof createClient>) {
         tag: `goat-${note.id}`,
       });
       sent += result.sent;
+      failed += result.failed;
     }
   }
-  return json({ created, sent });
+  return json({ created, sent, failed });
 }
 
 Deno.serve(async (req) => {
