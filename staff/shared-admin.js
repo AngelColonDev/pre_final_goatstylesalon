@@ -1252,7 +1252,7 @@
         document.getElementById('admin-section-content').innerHTML = `
             <div class="two-col">
                 <section class="card">
-                    <div class="section-title">Citas</div>
+                    <div class="section-title-row"><div class="section-title">Citas</div><button class="btn btn-ghost" type="button" data-panel-refresh><i class="fas fa-arrows-rotate"></i> Actualizar</button></div>
                     <div class="table-wrap">
                         <table>
                             <thead><tr><th>Código</th><th>Cliente</th><th>Servicio</th><th>Fecha</th><th>Estado</th><th>Acciones</th></tr></thead>
@@ -1908,6 +1908,52 @@
     window.addEventListener('gabydatachange', handleRealtimeAdminUpdate);
     window.addEventListener('gabysuperadminpermissions', applyPermissionVisibility);
     window.addEventListener('focus', () => window.setTimeout(showCancellationAlertPopup, 80));
+
+    // Actualizar desde la nube (botón «Actualizar» de las secciones): el panel
+    // solo descargaba los datos al abrirse, así que una cita que entraba con
+    // el panel abierto no aparecía hasta recargar la página a mano. El botón
+    // fuerza un pull() nuevo y repinta la sección; también se vuelve a
+    // descargar al recuperar el foco (con margen de 20 s y sin interrumpir si
+    // hay un formulario abierto), y el aviso 'gabydatachange' que dispara el
+    // propio pull() repinta la lista con lo nuevo.
+    let panelRefreshInFlight = false;
+    async function refreshPanelFromCloud(button) {
+        if (panelRefreshInFlight) return;
+        panelRefreshInFlight = true;
+        if (button) {
+            button.disabled = true;
+            button.innerHTML = '<i class="fas fa-arrows-rotate fa-spin"></i> Actualizando…';
+        }
+        let refreshed = true;
+        try {
+            if (window.GabyCloud && window.GabyCloud.enabled) await window.GabyCloud.pull();
+            else refreshed = false;
+        } catch (error) {
+            refreshed = false;
+            console.warn('[Panel] No se pudieron actualizar los datos:', error);
+        }
+        panelRefreshInFlight = false;
+        renderSection();
+        if (window.GabyData && typeof window.GabyData.toast === 'function') {
+            window.GabyData.toast(refreshed ? 'Datos actualizados.' : 'No se pudo actualizar. Revisa tu conexión.', refreshed ? 'success' : 'warning');
+        }
+    }
+    document.addEventListener('click', event => {
+        const button = event.target && event.target.closest ? event.target.closest('[data-panel-refresh]') : null;
+        if (!button) return;
+        event.preventDefault();
+        refreshPanelFromCloud(button);
+    });
+    let lastPanelFocusPull = 0;
+    window.addEventListener('focus', () => {
+        const nowMs = Date.now();
+        if (nowMs - lastPanelFocusPull < 20000) return;
+        if (!window.GabyCloud || !window.GabyCloud.enabled) return;
+        if (!document.querySelector('.admin-shell')) return;
+        if (document.querySelector('.admin-modal-overlay.active')) return;
+        lastPanelFocusPull = nowMs;
+        window.GabyCloud.pull().catch(() => { /* si falla, el botón Actualizar lo reintenta */ });
+    });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) window.setTimeout(showCancellationAlertPopup, 80); });
     window.addEventListener('storage', event => {
         if (event.key === 'gs_crm') {

@@ -233,3 +233,43 @@ test('horario: la barbería cierra domingo y lunes y no acepta citas fuera de su
     assert.ok(saturday.every(t => B.toMin(t) + 40 <= 17 * 60), 'Sábado cierra a las 5 PM');
     assert.throws(() => B.createAppointment(state, { walkIn: { name: 'Luis Rivera' }, barberId: 'wilo', services, date: next(2), time: '18:00', source: 'manual' }), error => /fuera del horario/.test(error.userMessage));
 });
+
+test('transferencia aceptada: aceptar la transferencia aprueba la cita y un cambio posterior conserva el estado', () => {
+    const { state, key, B } = setup();
+    const services = B.findServices(['Classic Cut'], state);
+    const cita = B.createAppointment(state, { walkIn: { name: 'Luis Rivera', email: 'luis@example.test' }, barberId: 'gabriel', services, date: key, time: '14:00', source: 'online' });
+    assert.equal(cita.status, 'PENDIENTE', 'La reserva nueva nace pendiente');
+    const { request } = B.requestTransfer(state, cita.code, { toBarberId: 'darialex', by: 'Gaby' });
+    assert.equal(request.status, 'pendiente', 'La solicitud nueva nace pendiente');
+    assert.equal(cita.barber, 'gabriel', 'La cita no cambia de barbero hasta que acepten');
+    assert.equal(cita.status, 'PENDIENTE');
+    B.respondTransfer(state, request.id, { accept: true, by: 'Darialex' });
+    assert.equal(cita.barber, 'darialex');
+    assert.equal(cita.status, 'APROBADA', 'Aceptar la transferencia aprueba la cita: no se aprueba dos veces');
+    // Cambio posterior de hora y servicio: el estado aprobado se conserva.
+    B.rescheduleAppointment(state, cita.code, { date: key, time: '15:00', services, by: 'barbería', actor: 'Darialex' });
+    assert.equal(cita.status, 'APROBADA');
+    assert.equal(cita.dateTime, `${key}T15:00`);
+});
+
+test('transferencia aceptada: una cita ya aprobada sigue aprobada tras aceptar y tras editarla', () => {
+    const { state, key, B } = setup();
+    const services = B.findServices(['Classic Cut'], state);
+    const cita = B.createAppointment(state, { walkIn: { name: 'Luis Rivera', email: 'luis@example.test' }, barberId: 'gabriel', services, date: key, time: '14:00', source: 'online' });
+    B.setStatus(state, cita.code, 'APROBADA', { actor: 'Gaby' });
+    const { request } = B.requestTransfer(state, cita.code, { toBarberId: 'darialex', by: 'Gaby' });
+    B.respondTransfer(state, request.id, { accept: true, by: 'Darialex' });
+    assert.equal(cita.status, 'APROBADA');
+    B.rescheduleAppointment(state, cita.code, { date: key, time: '16:00', services, by: 'barbería', actor: 'Darialex' });
+    assert.equal(cita.status, 'APROBADA');
+});
+
+test('transferencia rechazada: la cita queda con su barbero y su estado de siempre', () => {
+    const { state, key, B } = setup();
+    const services = B.findServices(['Classic Cut'], state);
+    const cita = B.createAppointment(state, { walkIn: { name: 'Luis Rivera', email: 'luis@example.test' }, barberId: 'gabriel', services, date: key, time: '14:00', source: 'online' });
+    const { request } = B.requestTransfer(state, cita.code, { toBarberId: 'darialex', by: 'Gaby' });
+    B.respondTransfer(state, request.id, { accept: false, by: 'Darialex' });
+    assert.equal(cita.barber, 'gabriel');
+    assert.equal(cita.status, 'PENDIENTE');
+});

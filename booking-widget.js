@@ -801,6 +801,15 @@
                     window.GabyCloud.registerClientForAppointment(created.code);
                 }
             } catch (_) { /* el registro del cliente nunca bloquea la confirmación */ }
+            // El aviso al barbero se crea en el servidor (RPC): el aviso local
+            // del personal no sale de este navegador por sync, así que sin esto
+            // el barbero no lo ve en su panel ni le llega el push. Solo a ESE
+            // barbero. Sin await y sin mensajes: nunca bloquea la confirmación.
+            try {
+                if (window.GabyCloud && typeof window.GabyCloud.notifyBarberOfBooking === 'function') {
+                    window.GabyCloud.notifyBarberOfBooking(created.code);
+                }
+            } catch (_) { /* el aviso al barbero nunca bloquea la confirmación */ }
             // El barbero también recibe la cita por correo (FormSpark, un
             // formulario por barbero). Nunca bloquea la confirmación.
             notifyBarberByEmail(created);
