@@ -273,3 +273,66 @@ test('transferencia rechazada: la cita queda con su barbero y su estado de siemp
     assert.equal(cita.barber, 'gabriel');
     assert.equal(cita.status, 'PENDIENTE');
 });
+
+test('bebidas: el catálogo tiene las cinco bebidas de la barbería', () => {
+    const { B } = setup();
+    assert.equal(B.DRINKS.map(d => d.name).join('|'), 'Café|Jugo|Agua|Cerveza|Whisky');
+    assert.equal(B.drinkLabel('Café'), 'Café');
+    assert.equal(B.drinkIcon('Whisky'), 'fa-whiskey-glass');
+});
+
+test('bebidas: la escogida al reservar queda en la cita y el aviso al barbero la menciona', () => {
+    const { state, key, B } = setup();
+    const services = B.findServices(['Classic Cut'], state);
+    const cita = B.createAppointment(state, { walkIn: { name: 'Luis Rivera', email: 'luis@example.test' }, barberId: 'gabriel', services, date: key, time: '14:00', source: 'online', drink: 'Café' });
+    assert.equal(cita.drink, 'Café');
+    const aviso = state.notifications.find(n => n.audience === 'staff' && n.type === 'nueva' && n.appointmentCode === cita.code);
+    assert.ok(aviso && aviso.body.includes('Café'), 'El aviso al barbero incluye la bebida');
+    const sin = B.createAppointment(state, { walkIn: { name: 'Otra Persona', email: 'otra@example.test' }, barberId: 'gabriel', services, date: key, time: '15:00', source: 'online' });
+    assert.equal(sin.drink, '', 'Sin escoger, la cita nace sin bebida (es opcional)');
+    const rara = B.createAppointment(state, { walkIn: { name: 'Tercera Persona', email: 'tres@example.test' }, barberId: 'gabriel', services, date: key, time: '16:00', source: 'online', drink: 'Refresco' });
+    assert.equal(rara.drink, '', 'Una bebida fuera del catálogo se descarta');
+});
+
+test('bebidas: los servicios de niños y bebés nunca llevan bebida', () => {
+    const { state, key, B } = setup();
+    const kids = B.findServices(['Kids Premium'], state);
+    const baby = B.findServices(['Baby Cut'], state);
+    assert.equal(kids.length, 1);
+    assert.equal(baby.length, 1);
+    assert.equal(B.isKidsService(kids[0]), true);
+    assert.equal(B.isKidsService(baby[0]), true);
+    assert.equal(B.drinkApplies(kids), false);
+    assert.equal(B.drinkApplies(baby), false);
+    const citaKids = B.createAppointment(state, { walkIn: { name: 'Madre Ejemplo', email: 'madre@example.test' }, barberId: 'gabriel', services: kids, date: key, time: '14:00', source: 'online', drink: 'Cerveza' });
+    assert.equal(citaKids.drink, '', 'Kids Premium no ofrece bebida aunque se pida');
+    const citaBaby = B.createAppointment(state, { walkIn: { name: 'Madre Ejemplo', email: 'madre@example.test' }, barberId: 'gabriel', services: baby, date: key, time: '15:00', source: 'online', drink: 'Whisky' });
+    assert.equal(citaBaby.drink, '', 'Baby Cut no ofrece bebida aunque se pida');
+    const mezcla = B.findServices(['Classic Cut', 'Kids Premium'], state);
+    assert.equal(B.drinkApplies(mezcla), false, 'Si la cita incluye un servicio de niños, no hay bebida');
+});
+
+test('bebidas: el alcohol exige foto de identificación (18+) al reservar en línea', () => {
+    const { state, key, B } = setup();
+    const services = B.findServices(['Classic Cut'], state);
+    const idPhoto = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD';
+    assert.equal(B.isAlcoholDrink('Cerveza'), true);
+    assert.equal(B.isAlcoholDrink('Whisky'), true);
+    assert.equal(B.isAlcoholDrink('Café'), false);
+    assert.equal(B.isAlcoholDrink('Jugo'), false);
+    assert.equal(B.isAlcoholDrink(''), false);
+    // Sin identificación, la reserva con alcohol no se crea.
+    const antes = state.appointments.length;
+    assert.throws(() => B.createAppointment(state, { walkIn: { name: 'Luis Rivera', email: 'luis@example.test' }, barberId: 'gabriel', services, date: key, time: '14:00', source: 'online', drink: 'Cerveza' }), /drink-id/);
+    assert.equal(state.appointments.length, antes, 'La cita con alcohol sin identificación no quedó creada');
+    // Con identificación, pasa y la foto queda guardada con la cita.
+    const cita = B.createAppointment(state, { walkIn: { name: 'Luis Rivera', email: 'luis@example.test' }, barberId: 'gabriel', services, date: key, time: '14:00', source: 'online', drink: 'Whisky', drinkIdPhoto: idPhoto });
+    assert.equal(cita.drink, 'Whisky');
+    assert.equal(cita.drinkIdPhoto, idPhoto);
+    // Una bebida sin alcohol no pide identificación y descarta la foto si llega una.
+    const cafe = B.createAppointment(state, { walkIn: { name: 'Otra Persona', email: 'otra@example.test' }, barberId: 'gabriel', services, date: key, time: '15:00', source: 'online', drink: 'Café', drinkIdPhoto: idPhoto });
+    assert.equal(cafe.drink, 'Café');
+    assert.equal(cafe.drinkIdPhoto, '', 'Sin alcohol, la identificación no se guarda');
+    // Una "foto" que no es imagen válida no cuenta como identificación.
+    assert.throws(() => B.createAppointment(state, { walkIn: { name: 'Tercera Persona', email: 'tres@example.test' }, barberId: 'gabriel', services, date: key, time: '16:00', source: 'online', drink: 'Cerveza', drinkIdPhoto: 'https://example.com/id.jpg' }), /drink-id/);
+});

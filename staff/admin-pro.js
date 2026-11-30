@@ -30,6 +30,9 @@
     const dayOf = appointment => String(appointment.dateTime || '').slice(0, 10);
     const fmtDateTime = appointment => `${B().formatDate(dayOf(appointment), { weekday: 'short', day: 'numeric', month: 'short' })} · ${timeOf(appointment)}`;
     const fmtStamp = iso => iso ? new Date(iso).toLocaleString('es-PR', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+    // Bebida de cortesía escogida por el cliente al reservar: se muestra en las
+    // listas y en el detalle para que el barbero la tenga lista cuando llegue.
+    const drinkFragment = a => a && a.drink ? `<i class="fas ${esc(B().drinkIcon(a.drink))}" aria-hidden="true"></i> Bebida: ${esc(a.drink)}` : '';
 
     // Cada panel es de un barbero (gabriel, darialex o wilo): cada uno ve solo
     // sus propias citas, aunque sea administrador general. Una cita transferida
@@ -109,6 +112,8 @@
                 <div class="wide"><small>Correo</small>${esc((client && client.email) || a.clientEmail || '—')}</div>
                 <div class="wide"><small>Origen</small>${a.source === 'manual' ? 'Creada por el personal' : 'Reserva en línea'}</div>
                 ${a.notes ? `<div class="wide"><small>Nota del cliente</small>${esc(a.notes)}</div>` : ''}
+                ${a.drink ? `<div><small>Bebida</small><span><i class="fas ${esc(B().drinkIcon(a.drink))}" aria-hidden="true"></i> ${esc(a.drink)}</span><br><span class="item-meta">Tenerla lista cuando llegue</span></div>` : ''}
+                ${a.drinkIdPhoto && (/^data:image\/(jpeg|png|webp);base64,/.test(a.drinkIdPhoto) || /^https:\/\//.test(a.drinkIdPhoto)) ? `<div class="wide"><small>Identificación · Bebida alcohólica (18+)</small><img class="ap-request-photo" src="${a.drinkIdPhoto}" alt="Identificación del cliente"><br><span class="item-meta">Verifica la edad cuando el cliente llegue</span></div>` : ''}
                 ${a.unknownCut ? '<div class="wide"><small>Recorte</small><span class="ap-badge amber" style="margin-left:0;">El cliente no sabe el nombre</span> Defínelo con el cliente o con la foto.</div>' : ''}
                 ${a.vipDetails ? `<div class="wide"><small>VIP a domicilio</small>${esc([a.vipDetails.town, a.vipDetails.address, a.vipDetails.guests ? `${a.vipDetails.guests} persona(s)` : ''].filter(Boolean).join(' · '))}</div>` : ''}
                 ${a.status === 'CANCELADA' ? `<div class="wide ap-kv-cancel"><small>Cancelación</small>Por ${esc(a.canceledBy || (a.canceledByClient ? 'cliente' : 'barbería'))} · ${fmtStamp(a.canceledAt)}${a.cancelReason ? ` · ${esc(a.cancelReason)}` : ''}${a.lateCancellation ? ' · <span class="ap-badge red">Tardía</span>' : ''}</div>` : ''}
@@ -394,7 +399,7 @@
             <div class="ap-request">
                 <div>
                     <strong>${photo}${esc(a.client)} · ${esc(a.service)}</strong>
-                    <div class="item-meta"><span style="text-transform:capitalize;">${esc(fmtDateTime(a))}</span> · ${esc(ctx.barberName(a.barber))} · ${B().formatDuration(B().appointmentDuration(a, ctx.getDb()))}${a.notes ? ` · "${esc(a.notes)}"` : ''}</div>
+                    <div class="item-meta"><span style="text-transform:capitalize;">${esc(fmtDateTime(a))}</span> · ${esc(ctx.barberName(a.barber))} · ${B().formatDuration(B().appointmentDuration(a, ctx.getDb()))}${a.notes ? ` · "${esc(a.notes)}"` : ''}${a.drink ? ` · ${drinkFragment(a)}` : ''}</div>
                 </div>
                 <div class="ap-request-actions">
                     <button class="action-btn approve" type="button" data-decide-code="${esc(a.code)}" data-decide="APROBADA"><i class="fas fa-check"></i> Aprobar</button>
@@ -622,7 +627,7 @@
             <div class="two-col" style="margin-top:18px;">
                 <section class="card">
                     <div class="section-title">Agenda de hoy</div>
-                    ${todays.length ? `<div class="ap-day-list">${todays.map(a => `<div class="ap-day-row"><time>${timeOf(a)}</time><button type="button" class="ap-event ap-s-${a.status}" data-open="${a.code}"><strong>${esc(a.client)} · ${esc(a.service)}</strong><span>${esc(a.barberName || ctx.barberName(a.barber))} · ${B().formatDuration(B().appointmentDuration(a, db))} · ${esc(B().statusLabel(a.status))}</span></button></div>`).join('')}</div>` : '<div class="empty">No hay citas hoy.</div>'}
+                    ${todays.length ? `<div class="ap-day-list">${todays.map(a => `<div class="ap-day-row"><time>${timeOf(a)}</time><button type="button" class="ap-event ap-s-${a.status}" data-open="${a.code}"><strong>${esc(a.client)} · ${esc(a.service)}</strong><span>${esc(a.barberName || ctx.barberName(a.barber))} · ${B().formatDuration(B().appointmentDuration(a, db))} · ${esc(B().statusLabel(a.status))}${a.drink ? ` · ${drinkFragment(a)}` : ''}</span></button></div>`).join('')}</div>` : '<div class="empty">No hay citas hoy.</div>'}
                 </section>
                 <section class="card">
                     <div class="section-title">Búsqueda rápida</div>
@@ -793,7 +798,7 @@
                 </div>
                 <div class="table-wrap"><table>
                     <thead><tr><th>Fecha y hora</th><th>Cliente</th><th>Servicio</th><th>Barbero</th><th>Estado</th><th>Código</th><th></th></tr></thead>
-                    <tbody>${list.map(a => `<tr class="${B().transferStatusFor(db, a.code) ? 'ap-row-transferred' : ''}"><td style="text-transform:capitalize;">${esc(fmtDateTime(a))}</td><td>${esc(a.client)}</td><td>${esc(a.service)}</td><td>${esc(ctx.barberName(a.barber))}</td><td>${statusBadge(a.status)}${transferBadgeFor(ctx, a)}</td><td>${esc(a.code)}</td><td><div class="ap-row-actions">${a.status === 'PENDIENTE' ? `<button class="action-btn approve" type="button" data-decide-code="${esc(a.code)}" data-decide="APROBADA">Aprobar</button><button class="action-btn reject" type="button" data-decide-code="${esc(a.code)}" data-decide="RECHAZADA">Rechazar</button>` : `<button class="action-btn notify" type="button" data-open="${esc(a.code)}">Ver</button>`}${B().ACTIVE.includes(a.status) ? `<button class="action-btn notify" type="button" data-notify-code="${esc(a.code)}">Avisar</button>` : ''}${moreButton(a.code)}</div></td></tr>`).join('') || '<tr><td colspan="7" class="empty">No hay citas con estos filtros.</td></tr>'}</tbody>
+                    <tbody>${list.map(a => `<tr class="${B().transferStatusFor(db, a.code) ? 'ap-row-transferred' : ''}"><td style="text-transform:capitalize;">${esc(fmtDateTime(a))}</td><td>${esc(a.client)}</td><td>${esc(a.service)}${a.drink ? `<br><span class="item-meta">${drinkFragment(a)}</span>` : ''}</td><td>${esc(ctx.barberName(a.barber))}</td><td>${statusBadge(a.status)}${transferBadgeFor(ctx, a)}</td><td>${esc(a.code)}</td><td><div class="ap-row-actions">${a.status === 'PENDIENTE' ? `<button class="action-btn approve" type="button" data-decide-code="${esc(a.code)}" data-decide="APROBADA">Aprobar</button><button class="action-btn reject" type="button" data-decide-code="${esc(a.code)}" data-decide="RECHAZADA">Rechazar</button>` : `<button class="action-btn notify" type="button" data-open="${esc(a.code)}">Ver</button>`}${B().ACTIVE.includes(a.status) ? `<button class="action-btn notify" type="button" data-notify-code="${esc(a.code)}">Avisar</button>` : ''}${moreButton(a.code)}</div></td></tr>`).join('') || '<tr><td colspan="7" class="empty">No hay citas con estos filtros.</td></tr>'}</tbody>
                 </table></div>
                 <div class="item-meta" style="margin-top:10px;">${list.length} cita(s)</div>
             </section>
