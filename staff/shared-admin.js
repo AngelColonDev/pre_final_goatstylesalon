@@ -1975,7 +1975,7 @@
                 <div class="card" style="max-width: 460px; text-align: center; display: grid; gap: 14px;">
                     <div class="section-title">Inicia sesión</div>
                     <p class="item-meta">Para entrar a este panel debes iniciar sesión con tu cuenta del personal.</p>
-                    <a class="btn btn-primary" href="../../index.html">Ir al inicio de sesión</a>
+                    <a class="btn btn-primary" href="../../index.html?acceso=personal">Ir al inicio de sesión</a>
                 </div>
             </div>
         `;
