@@ -730,6 +730,19 @@
                 title: clientText(state, '¡Gracias por tu visita!', 'Thanks for your visit!'),
                 body: `${describe(appointment)} con ${appointment.barberName}.`
             });
+            // Reseña automática: al completar la cita se le pide la reseña una sola vez,
+            // salvo que ya la haya dejado o ya se le haya pedido para esta cita.
+            if (previous !== 'COMPLETADA') {
+                const yaReseno = (state.reviews || []).some(r => r.appointmentCode === code);
+                const yaPedida = (state.notifications || []).some(n => n.type === 'resena' && n.appointmentCode === code);
+                if (!yaReseno && !yaPedida) {
+                    notify(state, {
+                        audience: 'client', clientId: appointment.clientId, code, type: 'resena',
+                        title: clientText(state, '¿Cómo quedó tu corte?', 'How did your cut turn out?'),
+                        body: clientText(state, `Tu opinión ayuda a ${appointment.barberName} y a la barbería a seguir creciendo. Deja tu reseña en la sección de Reseñas de la app: toma menos de un minuto.`, `Your opinion helps ${appointment.barberName} and the shop keep growing. Leave your review in the Reviews section of the app: it takes less than a minute.`)
+                    });
+                }
+            }
             // Hito de cliente frecuente: 5 visitas completadas (settings.booking.frequentClientVisits).
             // La fidelidad real es esa; no existe ningún "GOAT Club".
             if (appointment.clientId) {
