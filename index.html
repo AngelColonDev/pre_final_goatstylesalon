@@ -877,6 +877,25 @@
             .app-install-card img.app-photo { width: min(280px, 85vw); }
         }
     </style>
+    <style>
+        /* Ronda 2 (PR #46): la tarjeta de instalar nunca se sale de su caja, el
+           título de «Reseñas y Actualizaciones» respira en pantallas pequeñas y
+           la nota de Booksy se presenta como aviso profesional. */
+        .app-install-card { max-width: min(880px, 100%); box-sizing: border-box; }
+        .app-install-card > div { min-width: 0; }
+        .app-install-card h2, .app-install-card p { overflow-wrap: break-word; }
+        @media (max-width: 720px) {
+            .app-install-card { flex-direction: column; text-align: center; padding: 2rem 1.4rem; gap: 1.2rem; }
+            .app-install-card img.app-photo { width: min(280px, 85vw); height: auto; }
+        }
+        #resenas .section-header h2 { font-size: clamp(1.8rem, 8.6vw, 2.9rem); overflow-wrap: break-word; }
+        #resenas .section-split > * { min-width: 0; }
+        #resenas .panel-card { overflow-wrap: break-word; }
+        #news-feed * { max-width: 100%; }
+        .booksy-note { max-width: 880px; margin: 1.2rem auto 0; padding: 0.95rem 1.15rem; border: 1px solid rgba(212,175,55,0.35); border-radius: 14px; background: rgba(212,175,55,0.07); line-height: 1.6; }
+        .booksy-note a { font-weight: 700; white-space: nowrap; }
+        body.light-mode .booksy-note { background: rgba(138,109,31,0.07); border-color: rgba(138,109,31,0.4); }
+    </style>
 </head>
 <body data-site-header="off">
 

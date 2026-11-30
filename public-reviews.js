@@ -66,7 +66,7 @@
                     <span aria-hidden="true">${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}</span>
                     <span>${stars} ${lang() === 'en' ? 'of' : 'de'} 5</span>
                 </div>
-                ${review.text ? `<p class="review-text vip-review-text">${escape(review.text)}</p>` : ''}
+                ${review.text ? `<p class="review-text vip-review-text">${escape(review.text)}</p>` : `<p class="review-text vip-review-text review-no-text">${lang() === 'en' ? 'No written comment.' : 'Sin comentario escrito.'}</p>`}
                 <dl class="vip-review-details">
                     ${barberName ? `<div><dt>${lang() === 'en' ? 'Barber' : 'Barbero'}</dt><dd>${escape(barberName)}</dd></div>` : ''}
                     ${service ? `<div><dt>${lang() === 'en' ? 'Service' : 'Servicio'}</dt><dd>${escape(service)}</dd></div>` : ''}
