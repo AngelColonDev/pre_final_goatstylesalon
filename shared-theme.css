@@ -50,7 +50,7 @@ body.light-mode .mobile-bottom-nav a {
 }
 
 body.light-mode .mobile-bottom-nav .active {
-    color: var(--theme-gold);
+    color: #8a6d1f;
 }
 
 /* Red de seguridad responsive (PR #32): en teléfonos pequeños ningún
@@ -58,3 +58,35 @@ body.light-mode .mobile-bottom-nav .active {
    y los medios nunca pasan del ancho disponible. */
 body { overflow-x: clip; }
 img, video, iframe { max-width: 100%; }
+
+/* PR #42 — La causa raíz del modo claro ilegible en las páginas de utilidad:
+   cada página define en su :root variables propias (--text, --muted,
+   --gold-soft...) como alias de los tokens --theme-*. Las variables CSS se
+   resuelven donde se definen (en <html>), así que el alias quedaba congelado
+   con el valor del modo oscuro aunque el body tuviera .light-mode.
+   Redefinir los alias sobre body.light-mode hace que todas las páginas
+   hereden por fin los valores claros. El dorado suave de texto pasa a un
+   dorado oscuro legible sobre blanco. */
+body.light-mode {
+    --bg: var(--theme-bg);
+    --panel: var(--theme-panel);
+    --panel-2: var(--theme-panel-2);
+    --panel-soft: var(--theme-panel-soft);
+    --text: var(--theme-text);
+    --muted: var(--theme-muted);
+    --gold: var(--theme-gold);
+    --gold-soft: #8a6d1f;
+    --border: var(--theme-line);
+    --line: var(--theme-line);
+    --success: var(--theme-success);
+    --danger: var(--theme-danger);
+    --shadow: var(--theme-shadow);
+}
+body.light-mode .bw-price,
+body.light-mode .alias { color: #8a6d1f; }
+body.light-mode .chip.gold { color: #241c04; }
+body.light-mode .badge { color: #7a5c12; }
+input, select, textarea { max-width: 100%; }
+body.light-mode .eyebrow { color: #8a6d1f; }
+body.light-mode .cookie-banner a { color: #8a6d1f; }
+body.light-mode .empty-state a { color: #8a6d1f; }

@@ -29,6 +29,16 @@
         .clear-filter { padding: .55rem .85rem; border: 1px solid var(--theme-gold); border-radius: 8px; color: inherit; background: var(--theme-accent); font: inherit; cursor: pointer; }
         .review-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
         .review-list > p { grid-column: 1 / -1; margin: 0; color: var(--theme-muted); }
+        .booksy-section { margin-top: 3rem; }
+        .booksy-intro { color: var(--theme-muted); line-height: 1.6; }
+        .booksy-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+        @media (max-width: 650px) { .booksy-list { grid-template-columns: 1fr; } }
+        .booksy-card { border: 1px solid var(--theme-line); border-radius: 16px; background: var(--theme-panel); padding: 1.25rem; }
+        .booksy-stars { color: var(--theme-gold); letter-spacing: .15em; }
+        body.light-mode .booksy-stars { color: #8a6d1f; }
+        .booksy-text { margin: .6rem 0; line-height: 1.6; }
+        .booksy-meta { color: var(--theme-muted); font-size: .9rem; margin: 0; }
+        .booksy-src { color: var(--theme-muted); font-size: .9rem; }
         @media (max-width: 650px) {
             .review-summary, .review-list { grid-template-columns: 1fr; }
             .review-summary { gap: 1rem; }
@@ -55,6 +65,24 @@
                 <div class="review-list" id="review-list"></div>
             </section>
         </div>
+        <section class="booksy-section" aria-labelledby="booksy-heading">
+            <h2 id="booksy-heading">Reseñas en Booksy</h2>
+            <p class="booksy-intro"><strong>4.9 ★</strong> — 158 reseñas de clientes en Booksy. Estas son algunas, copiadas tal como las escribieron:</p>
+            <div class="booksy-list">
+                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Excelente servicio y el mejor ambienté”</p><p class="booksy-meta"><strong>Ricardo</strong> · con Wilo · Corte sencillo</p></article>
+                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Excelente servicio 100% recomendado”</p><p class="booksy-meta"><strong>Christian J.</strong> · con Gaby · Corte y barba</p></article>
+                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Servicio al cliente 100% recomendado”</p><p class="booksy-meta"><strong>Jadiel</strong> · con Darialex · Corte sencillo</p></article>
+                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“El hombre súper buena gente y atento me dejó clean, recomendado 100%”</p><p class="booksy-meta"><strong>Andrea</strong> · con Darialex · Corte y barba</p></article>
+                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Me encanta! Tienen tanta paciencia con los niños y disposición.”</p><p class="booksy-meta"><strong>GISELLE</strong> · con Darialex · Corte sencillo</p></article>
+                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Excellent service and very pleasant atmosphere.”</p><p class="booksy-meta"><strong>Edwin</strong> · con Wilo · Corte sencillo</p></article>
+                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Excelente trato y servicio! 🔥💯”</p><p class="booksy-meta"><strong>Jireh</strong> · con Darialex · Corte y barba</p></article>
+                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“El más duro de bqts 🔥”</p><p class="booksy-meta"><strong>Jose</strong> · con Gaby · Corte sencillo</p></article>
+                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Excelente servicio 💪🏻🔥🔥”</p><p class="booksy-meta"><strong>James</strong> · con Wilo · Corte sencillo</p></article>
+                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Son unos profesionales”</p><p class="booksy-meta"><strong>Ruth</strong> · con Darialex · Corte sencillo</p></article>
+            </div>
+            <p><a href="https://booksy.com/en-us/557273_gaby-style-salon_barber-shop_107091_barranquitas" target="_blank" rel="noopener">Leer las 158 reseñas en Booksy →</a></p>
+            <p class="booksy-src">Fuente: Booksy — Gaby Style Salón, 8214 PR-156, Barranquitas.</p>
+        </section>
     </main>
     <footer data-site-footer></footer>
 
