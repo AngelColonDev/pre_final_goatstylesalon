@@ -632,10 +632,10 @@
     // (y si quieres, las coordenadas). Los botones "Cómo llegar" de todo el sitio usan esto.
     const SHOP_LOCATION = {
         name: 'Goat Style Salon',
-        address: '',
+        address: 'PR-156, Barranquitas, Puerto Rico',
         fallbackQuery: 'Barranquitas, Puerto Rico',
-        lat: null,
-        lng: null
+        lat: 18.189427,
+        lng: -66.325464
     };
 
     function getShopDestination() {
