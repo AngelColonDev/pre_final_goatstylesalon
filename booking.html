@@ -233,14 +233,14 @@
     </div>
 
     <script src="supabase-config.js?v=20261124b"></script>
-    <script src="shared-data.js?v=20261202e"></script>
-    <script src="supabase-sync.js?v=20261202b"></script>
+    <script src="shared-data.js?v=20261202f"></script>
+    <script src="supabase-sync.js?v=20261202f"></script>
     <script src="site-guard.js?v=20261124b"></script>
     <script src="shared-preferences.js?v=20261124b"></script>
     <script src="shared-forms.js?v=20261201a"></script>
-    <script src="booking-engine.js?v=20261202a"></script>
-    <script src="booking-widget.js?v=20261202a"></script>
-    <script src="legal.js?v=20261202f"></script>
+    <script src="booking-engine.js?v=20261202f"></script>
+    <script src="booking-widget.js?v=20261202f"></script>
+    <script src="legal.js?v=20261201a"></script>
     <script src="site-chrome.js?v=20261201c"></script>
     <script>
         const B = window.GabyBooking;
@@ -262,7 +262,7 @@
                 tipAccountTitle: 'Sin cuenta', tipAccountText: 'Solo escribes tu nombre completo al final. Guarda el código de tu cita para consultar su estado.',
                 tipChangesTitle: 'Cambios y cancelaciones', tipChangesText: 'Comunícate con la barbería para reprogramar o cancelar tu cita según la política.',
                 navHome: 'Inicio', navServices: 'Servicios', navBooking: 'Cita', navNews: 'Noticias', navSettings: 'Config',
-                codeWord: 'Código', dateLabel: 'Fecha', timeLabel: 'Hora', barberLabel: 'Barbero',
+                codeWord: 'Código', dateLabel: 'Fecha', timeLabel: 'Hora', barberLabel: 'Barbero', drinkLabel: 'Bebida',
                 bookWith: 'Reservar con', noSlotsSoon: 'Sin espacios en los próximos días.',
                 statusWord: 'Estado',
                 consultError: 'No se pudo consultar ahora. Intenta de nuevo.',
@@ -288,7 +288,7 @@
                 tipAccountTitle: 'No account', tipAccountText: 'You only write your full name at the end. Keep your appointment code to check its status.',
                 tipChangesTitle: 'Changes and cancellations', tipChangesText: 'Contact the barbershop to reschedule or cancel your appointment according to the policy.',
                 navHome: 'Home', navServices: 'Services', navBooking: 'Booking', navNews: 'News', navSettings: 'Settings',
-                codeWord: 'Code', dateLabel: 'Date', timeLabel: 'Time', barberLabel: 'Barber',
+                codeWord: 'Code', dateLabel: 'Date', timeLabel: 'Time', barberLabel: 'Barber', drinkLabel: 'Drink',
                 bookWith: 'Book with', noSlotsSoon: 'No openings in the next few days.',
                 statusWord: 'Status',
                 consultError: 'We could not check right now. Try again.',
@@ -360,6 +360,7 @@
                             <div><dt>${t('dateLabel')}</dt><dd>${escapeHtml(capitalize(B.formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })))}</dd></div>
                             <div><dt>${t('timeLabel')}</dt><dd>${escapeHtml(B.formatTime(time))}</dd></div>
                             ${item.barberName ? `<div><dt>${t('barberLabel')}</dt><dd>${escapeHtml(item.barberName)}</dd></div>` : ''}
+                            ${item.drink ? `<div><dt>${t('drinkLabel')}</dt><dd>${escapeHtml(B.drinkLabel(item.drink))}</dd></div>` : ''}
                         </dl>
                         <p class="my-appointment-note">${escapeHtml(STATUS_NOTES[item.status] || '')}</p>
                     </article>`;

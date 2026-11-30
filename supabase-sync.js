@@ -216,7 +216,8 @@
         ['canceledBy', 'canceled_by', ''], ['cancelReason', 'cancel_reason', ''],
         ['lateCancellation', 'late_cancellation', false], ['reminderSentAt', 'reminder_sent_at', null],
         ['reminder1hSentAt', 'reminder_1h_sent_at', null],
-        ['attendance', 'attendance', null], ['referencePhoto', 'reference_photo', ''], ['unknownCut', 'unknown_cut', false]
+        ['attendance', 'attendance', null], ['referencePhoto', 'reference_photo', ''], ['unknownCut', 'unknown_cut', false],
+        ['drink', 'drink', ''], ['drinkIdPhoto', 'drink_id_url', '']
     ]);
 
     // Solicitudes de transferencia v2 (PR #17). NO van en `tables`: no hay
@@ -392,6 +393,14 @@
         return { inserts, updates, deletes };
     }
 
+    // Bebida de cortesía (migración 20261202020000): si la columna drink aún
+    // no existe en appointments, PostgREST rechaza la fila entera de la cita.
+    // Para que la reserva se guarde igual mientras la migración no se aplica,
+    // el push reintenta las citas sin ese campo; la bebida empieza a viajar
+    // al servidor en cuanto la columna exista.
+    const missingDrinkColumn = error => /drink/i.test(String((error && error.message) || '')) && /column|schema cache/i.test(String((error && error.message) || ''));
+    const withoutDrink = rows => rows.map(row => { const copy = { ...row }; delete copy.drink; delete copy.drink_id_url; return copy; });
+
     async function push(previous, next) {
         if (applyingRemote) return;
         const client = await getClient();
@@ -404,7 +413,10 @@
             const { inserts, updates, deletes } = diff(map, previous[collection], next[collection]);
             // insert para lo nuevo (algunas tablas solo permiten crear) y update fila por fila para lo cambiado.
             if (inserts.length) {
-                const { error } = await client.from(map.table).insert(inserts);
+                let { error } = await client.from(map.table).insert(inserts);
+                if (error && collection === 'appointments' && missingDrinkColumn(error)) {
+                    ({ error } = await client.from(map.table).insert(withoutDrink(inserts)));
+                }
                 if (error) failures.push(error);
                 else if (collection === 'notifications') {
                     // Solo avisos de cliente (los del personal no van al teléfono
@@ -418,7 +430,10 @@
                 }
             }
             for (const row of updates) {
-                const { error } = await client.from(map.table).update(row).eq(map.key, row[map.key]);
+                let { error } = await client.from(map.table).update(row).eq(map.key, row[map.key]);
+                if (error && collection === 'appointments' && missingDrinkColumn(error)) {
+                    ({ error } = await client.from(map.table).update(withoutDrink([row])[0]).eq(map.key, row[map.key]));
+                }
                 if (error) failures.push(error);
             }
             if (deletes.length) {

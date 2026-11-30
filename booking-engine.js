@@ -152,6 +152,52 @@
         };
     }
 
+    // ---------------------------------------------------------------------
+    // Bebidas de cortesía: catálogo fijo de la barbería. Al reservar, el
+    // cliente escoge UNA (opcional) y queda guardada en la cita para que el
+    // barbero la tenga lista cuando el cliente llegue. Los servicios de
+    // niños/bebés NO ofrecen bebida: si la cita incluye uno, la bebida se
+    // descarta aunque venga pedida.
+    // ---------------------------------------------------------------------
+    const DRINKS = [
+        { name: 'Café', en: 'Coffee', icon: 'fa-mug-hot' },
+        { name: 'Jugo', en: 'Juice', icon: 'fa-blender' },
+        { name: 'Agua', en: 'Water', icon: 'fa-glass-water' },
+        { name: 'Cerveza', en: 'Beer', icon: 'fa-beer-mug-empty', alcohol: true },
+        { name: 'Whisky', en: 'Whiskey', icon: 'fa-whiskey-glass', alcohol: true }
+    ];
+    // Bebidas alcohólicas: al reservar en línea exigen foto de identificación
+    // que pruebe la mayoría de edad (18+ en Puerto Rico). Sin foto no hay
+    // reserva con esa bebida; el barbero ve la foto en su panel y verifica la
+    // edad cuando el cliente llega.
+    function isAlcoholDrink(name) {
+        const drink = DRINKS.find(item => item.name === name);
+        return !!(drink && drink.alcohol);
+    }
+    const KIDS_SERVICE_IDS = ['service-4', 'service-5']; // Kids Premium y Baby Cut del catálogo sembrado.
+    function isKidsService(service) {
+        if (!service) return false;
+        if (KIDS_SERVICE_IDS.includes(service.id)) return true;
+        return /kid|baby|niñ|beb[eé]|infantil/i.test(String(service.name || ''));
+    }
+    function drinkApplies(services) {
+        return Array.isArray(services) && services.length > 0 && !services.some(isKidsService);
+    }
+    function cleanDrink(value, services) {
+        const name = String(value || '').trim();
+        if (!name || !drinkApplies(services)) return '';
+        return DRINKS.some(drink => drink.name === name) ? name : '';
+    }
+    function drinkLabel(name) {
+        const drink = DRINKS.find(item => item.name === name);
+        if (!drink) return name || '';
+        return lang() === 'en' ? drink.en : drink.name;
+    }
+    function drinkIcon(name) {
+        const drink = DRINKS.find(item => item.name === name);
+        return drink ? drink.icon : 'fa-mug-hot';
+    }
+
     function findServices(names, state) {
         const services = (state || db()).services;
         return (names || []).map(name => (isUnknownCut(name) ? unknownCutService(state) : services.find(service => service.name === name))).filter(Boolean);
@@ -492,7 +538,7 @@
     // Crea la cita (online o manual). Devuelve el objeto de la cita.
     // - Online: walkIn.name es el nombre completo que escribe el cliente al reservar.
     // - Manual (personal): client es una ficha existente o walkIn trae nombre y teléfono.
-    function createAppointment(state, { client, walkIn, barberId, services, date, time, vipDetails, notes, referencePhoto, by, source }) {
+    function createAppointment(state, { client, walkIn, barberId, services, date, time, vipDetails, drink, drinkIdPhoto, notes, referencePhoto, by, source }) {
         const rules = settings(state).booking;
         const manual = source === 'manual';
         const typedName = cleanName(walkIn && walkIn.name);
@@ -504,6 +550,14 @@
         let record = client || (!manual ? matchClientByName(state, typedName) : null);
         const error = validateBooking({ clientId: record && record.id, barberId, services, date, time, staff: manual }, state);
         if (error) throw Object.assign(new Error('booking'), { userMessage: error });
+        // Bebida de cortesía ya depurada (fuera del catálogo o con servicio de
+        // niños/bebés queda ''). La foto de identificación se valida igual que
+        // la foto de referencia: imagen comprimida en data URL, con tope de peso.
+        const chosenDrink = cleanDrink(drink, services);
+        const idPhoto = /^data:image\/(jpeg|png|webp);base64,/.test(String(drinkIdPhoto || '')) && drinkIdPhoto.length <= 400000 ? drinkIdPhoto : '';
+        // Alcohol en línea = identificación obligatoria (18+). En citas manuales
+        // el personal verifica la edad en persona y no se exige la foto.
+        if (!manual && isAlcoholDrink(chosenDrink) && !idPhoto) throw Object.assign(new Error('drink-id'), { userMessage: 'Para reservar con una bebida alcohólica debes subir una foto de tu identificación (18+), o escoger otra bebida.' });
         // Si nadie reservó antes con ese nombre, se crea su ficha de cliente para
         // que aparezca en Clientes con su historial, no-shows y bloqueos. SOLO en
         // citas manuales (personal): en línea NO se crea ficha local — la cita y
@@ -543,6 +597,8 @@
             status,
             dateTime: `${date}T${time}`,
             vipDetails: vipDetails || null,
+            drink: chosenDrink,
+            drinkIdPhoto: isAlcoholDrink(chosenDrink) ? idPhoto : '',
             notes: notes || '',
             referencePhoto: /^data:image\/(jpeg|png|webp);base64,/.test(String(referencePhoto || '')) && referencePhoto.length <= 400000 ? referencePhoto : '',
             unknownCut: services.some(s => isUnknownCut(s.name)),
@@ -553,7 +609,7 @@
         };
         pushHistory(appointment, 'Creada', by || (manual ? 'Personal' : 'Cliente'), `${statusLabel(status)} · ${describe(appointment)}`);
         state.appointments.push(appointment);
-        notify(state, { barberId, type: 'nueva', code, title: 'Nueva cita', body: `${appointment.client}: ${describe(appointment)}.` });
+        notify(state, { barberId, type: 'nueva', code, title: 'Nueva cita', body: `${appointment.client}: ${describe(appointment)}.${appointment.drink ? ` Bebida: ${appointment.drink} (tenerla lista).` : ''}` });
         // Aviso al cliente: confirmada, o recibida y pendiente de aprobación del barbero.
         notify(state, {
             audience: 'client', clientId: appointment.clientId, code,
@@ -600,7 +656,7 @@
         if (!appointment || !appointment.code) return;
         const entry = {
             code: appointment.code, status: appointment.status, service: appointment.service,
-            dateTime: appointment.dateTime, barberName: appointment.barberName || '', savedAt: nowIso()
+            dateTime: appointment.dateTime, barberName: appointment.barberName || '', drink: appointment.drink || '', savedAt: nowIso()
         };
         saveMine([entry, ...readMine().filter(item => item.code !== appointment.code)].slice(0, 10));
     }
@@ -1193,6 +1249,7 @@
         rememberMyAppointment, forgetMyAppointment, myUpcomingAppointments, refreshMyAppointments,
         addPublicReview, setReviewStatus, publicReviews, isLegacyReview, reviewBarber, barberRating, reviewServiceLabel,
         stats, notify, describe, barberLabel, googleCalendarUrl,
-        isValidEmail, cleanEmail, barberWantsBookingNotice, clientWantsNotice, barberPref, clientPref
+        isValidEmail, cleanEmail, barberWantsBookingNotice, clientWantsNotice, barberPref, clientPref,
+        DRINKS, isKidsService, drinkApplies, cleanDrink, drinkLabel, drinkIcon, isAlcoholDrink
     };
 })();
