@@ -177,8 +177,14 @@
             select option, select optgroup { background-color: #161616; color: #f5f1e8; }
             body.light-mode select option, body.light-mode select optgroup { background-color: #fff; color: #111; }
 
-            /* Banner de cookies */
-            .cookie-banner { position: fixed; left: 1rem; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 5000; max-width: 760px; margin: 0 auto; background: var(--legal-bg); color: var(--legal-text); border: 1px solid rgba(212,175,55,.35); border-radius: 18px; box-shadow: 0 18px 50px rgba(0,0,0,.45); padding: 1.1rem 1.2rem; display: grid; gap: .9rem; font-family: 'Inter', system-ui, sans-serif; }
+            /* Banner de cookies. OJO con el z-index: el banner es un aviso a nivel de
+               página, así que va sobre el contenido y el encabezado (<= 1000) pero
+               SIEMPRE por debajo de cualquier ventana modal (lightbox 2000, barberos
+               2600, acceso del personal 3000, hoja rápida 4001). Con 5000 quedaba
+               flotando sobre esas ventanas y tapaba sus botones de abajo: el primer
+               toque caía en el banner y el botón "no respondía" hasta cerrarlo
+               (el bug de "hay que darle varias veces para poder entrar"). */
+            .cookie-banner { position: fixed; left: 1rem; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 1500; max-width: 760px; margin: 0 auto; background: var(--legal-bg); color: var(--legal-text); border: 1px solid rgba(212,175,55,.35); border-radius: 18px; box-shadow: 0 18px 50px rgba(0,0,0,.45); padding: 1.1rem 1.2rem; display: grid; gap: .9rem; font-family: 'Inter', system-ui, sans-serif; }
             @media (max-width: 968px) {
                 .cookie-banner { left: .6rem; right: .6rem; bottom: calc(5.4rem + env(safe-area-inset-bottom)); padding: .85rem .9rem; gap: .6rem; border-radius: 16px; }
                 .cookie-banner h2, .cookie-text-long { display: none; }
