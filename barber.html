@@ -34,7 +34,7 @@
         body.light-mode .cert-item,
         body.light-mode .meta-item,
         body.light-mode .social-link,
-        body.light-mode .tags span { background: rgba(0, 0, 0, 0.04); color: #7a5c12; }
+        body.light-mode .tags span { background: rgba(0, 0, 0, 0.55); color: #f6dfa0; }
         body.light-mode .nav { background: rgba(255, 255, 255, .96); border-top-color: rgba(0, 0, 0, .08); }
         body.light-mode .nav a { color: #6b7280; }
 
@@ -101,6 +101,7 @@
         }
 
         .btn-link:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+        button.btn-link { font: inherit; cursor: pointer; background: transparent; }
 
         /* Los botones de color mantienen su fondo y texto al pasar el cursor, tocar o enfocar
            (antes el :hover generico les quitaba el fondo y quedaban negros). */
@@ -175,10 +176,15 @@
         .tags span {
             padding: 0.55rem 0.85rem;
             border-radius: 999px;
-            background: rgba(255,255,255,0.06);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            color: #f3dfad;
+            background: rgba(0, 0, 0, 0.55);
+            border: 1px solid rgba(212, 175, 55, 0.5);
+            color: #f6dfa0;
             font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
         }
 
         .cta-band {
@@ -198,6 +204,8 @@
         .cta-actions .btn-link { padding: 1.05rem 1.5rem; font-size: 0.9rem; }
 
         .grid-2 { display: grid; grid-template-columns: 1.3fr 0.9fr; gap: 1.5rem; margin-top: 1.75rem; }
+        .grid-2 > * { min-width: 0; }
+        .stats-row > * { min-width: 0; }
 
         .card {
             border-radius: 28px;
@@ -227,22 +235,6 @@
         .profile-marquee article.card > p.bio-text:first-of-type { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
         @keyframes profileMarquee { to { transform: translateX(-50%); } }
         @media (prefers-reduced-motion: reduce) { .profile-marquee { overflow-x: auto; } .profile-marquee-inner { animation: none; } }
-        .ath-head { display: flex; align-items: center; gap: 0.9rem; margin-bottom: 0.8rem; }
-        .ath-logo-badge { background: #fff; border-radius: 10px; padding: 0.4rem 0.7rem; display: inline-flex; flex: none; box-shadow: 0 2px 10px rgba(0,0,0,0.25); }
-        .ath-logo-badge img { height: 26px; width: auto; display: block; }
-        .ath-number-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; margin: 0.9rem 0; }
-        .ath-number { font-family: 'Cinzel', serif; font-size: 1.55rem; letter-spacing: 0.04em; color: var(--gold-soft); }
-        body.light-mode .ath-number { color: #8a6d1f; }
-        .ath-copy { background: transparent; border: 1px solid rgba(212,175,55,0.55); color: var(--gold-soft); border-radius: 999px; padding: 0.5rem 1rem; font-weight: 700; cursor: pointer; font-size: 0.9rem; }
-        body.light-mode .ath-copy { color: #8a6d1f; border-color: rgba(138,109,31,0.55); }
-        .ath-copy:hover { background: rgba(212,175,55,0.12); }
-        .ath-warning { margin: 0; padding: 0.85rem 1rem; border-radius: 12px; border: 1px solid rgba(212,175,55,0.35); background: rgba(212,175,55,0.08); line-height: 1.55; font-size: 0.95rem; }
-        .ath-pay-btn { display: flex; align-items: center; justify-content: center; gap: 0.7rem; width: 100%; padding: 0.85rem 1.2rem; border: none; border-radius: 999px; background: linear-gradient(180deg, #e8c766, #d4af37); color: #141414; font-family: 'Cinzel', serif; font-size: 1.05rem; font-weight: 700; letter-spacing: 0.03em; cursor: pointer; box-shadow: 0 10px 24px rgba(212,175,55,0.25); }
-        .ath-pay-btn:active { transform: translateY(1px); }
-        .ath-pay-btn .ath-logo-badge { box-shadow: none; padding: 0.28rem 0.55rem; }
-        .ath-pay-btn .ath-logo-badge img { height: 20px; }
-        .ath-status { margin: 0.85rem 0 0; padding: 0.75rem 0.95rem; border-radius: 12px; background: rgba(83,214,123,0.10); border: 1px solid rgba(83,214,123,0.35); line-height: 1.55; font-size: 0.95rem; }
-        .ath-number-line { margin: 0.7rem 0 0; text-align: center; color: var(--muted); font-size: 0.92rem; letter-spacing: 0.03em; }
 
         .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 1rem; margin-top: 1.25rem; }
         .product-card { border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: rgba(255,255,255,0.03); }
@@ -361,7 +353,7 @@
                 aboutHeading: 'Sobre {name}',
                 bioFallback: 'Perfil profesional en actualización.',
                 yearsExperience: 'Años de experiencia', clientsServed: 'Clientes atendidos',
-                clientReviews: 'Reseñas de clientes', avgRating: 'Calificación promedio', payAthTitle: 'Paga con ATH Móvil', payAthText: 'Toca el botón para pagarle a {name} con ATH Móvil: su número se copia solo y la aplicación se abre en tu teléfono. Tú solo escribes la cantidad.', payAthCopy: 'Copiar número', payAthCopied: '¡Copiado!', payAthWarningLabel: 'Importante:', payAthWarning: 'antes de enviar el pago, asegúrate de que el nombre que muestra ATH Móvil diga «{name}». Si dice otro nombre, no envíes el dinero y verifica el número.', payAthStatus: '✓ Número de {name} copiado ({number}). Abre ATH Móvil, toca «Enviar dinero», pega el número y escribe la cantidad.', payAthNumberLine: 'Número de {name}: {number}',
+                clientReviews: 'Reseñas de clientes', avgRating: 'Calificación promedio', shareProfile: 'Compartir perfil', shareText: 'Mira el perfil de {name} en GOAT Style Salon y reserva tu cita:', shareCopied: '¡Enlace copiado!',
                 professionalCerts: 'Certificaciones profesionales',
                 contactInfo: 'Información de contacto', phone: 'Teléfono', email: 'Correo', schedule: 'Horario',
                 notAvailable: 'No disponible',
@@ -393,7 +385,7 @@
                 aboutHeading: 'About {name}',
                 bioFallback: 'Professional profile being updated.',
                 yearsExperience: 'Years of experience', clientsServed: 'Clients served',
-                clientReviews: 'Client reviews', avgRating: 'Average rating', payAthTitle: 'Pay with ATH Móvil', payAthText: 'Tap the button to pay {name} with ATH Móvil: the number copies itself and the app opens on your phone. You just enter the amount.', payAthCopy: 'Copy number', payAthCopied: 'Copied!', payAthWarningLabel: 'Important:', payAthWarning: 'before sending the payment, make sure the name shown by ATH Móvil reads “{name}”. If it shows a different name, do not send the money and double-check the number.', payAthStatus: '✓ {name} number copied ({number}). Open ATH Móvil, tap “Send money”, paste the number and enter the amount.', payAthNumberLine: '{name} number: {number}',
+                clientReviews: 'Client reviews', avgRating: 'Average rating', shareProfile: 'Share profile', shareText: 'Check out {name} at GOAT Style Salon and book your appointment:', shareCopied: 'Link copied!',
                 professionalCerts: 'Professional certifications',
                 contactInfo: 'Contact information', phone: 'Phone', email: 'Email', schedule: 'Schedule',
                 notAvailable: 'Not available',
@@ -472,20 +464,21 @@
             return { total, avg, reviews };
         }
 
-        document.addEventListener('click', event => {
-            const btn = event.target.closest('[data-ath-pay]');
+        document.addEventListener('click', async event => {
+            const btn = event.target.closest('[data-share-profile]');
             if (!btn) return;
-            const digits = btn.getAttribute('data-ath-pay');
-            if (navigator.clipboard && digits) navigator.clipboard.writeText(digits).catch(() => {});
-            const card = btn.closest('section');
-            const status = card ? card.querySelector('[data-ath-status]') : null;
-            if (status) {
-                status.textContent = t('payAthStatus').replace('{name}', btn.getAttribute('data-ath-name') || '').replace('{number}', btn.getAttribute('data-ath-number') || '');
-                status.hidden = false;
+            const name = btn.getAttribute('data-name') || '';
+            const shareData = { title: `GOAT Style Salon — ${name}`, text: t('shareText').replace('{name}', name), url: window.location.href };
+            if (navigator.share) {
+                try { await navigator.share(shareData); } catch (err) { /* el cliente cerró el menú */ }
+                return;
             }
-            // En Android el botón abre la aplicación de ATH Móvil directamente.
-            if (/Android/i.test(navigator.userAgent)) {
-                window.location.href = 'intent://#Intent;package=com.evertec.athmovil.android;S.browser_fallback_url=' + encodeURIComponent(window.location.href) + ';end';
+            if (navigator.clipboard) navigator.clipboard.writeText(shareData.url).catch(() => {});
+            const label = btn.querySelector('span');
+            if (label) {
+                const original = label.textContent;
+                label.textContent = t('shareCopied');
+                setTimeout(() => { label.textContent = original; }, 2200);
             }
         });
 
@@ -567,6 +560,7 @@
                         ${whatsappHref ? `<a class="btn-link btn-whatsapp" href="${whatsappHref}" target="_blank" rel="noopener noreferrer"><i class="fab fa-whatsapp"></i><span>${t('writeWhatsapp')}</span></a>` : ''}
                         ${callHref ? `<a class="btn-link" href="${callHref}"><i class="fas fa-phone"></i><span>${t('callLabel')}: ${barber.phone}</span></a>` : ''}
                         <a class="btn-link btn-primary" href="booking.html?barber=${barber.id}"><i class="fas fa-calendar-check"></i><span>${t('bookWith')} ${barber.alias || barber.name}</span></a>
+                        <button class="btn-link" type="button" data-share-profile data-name="${escapeReview(barber.name)}"><i class="fas fa-share-nodes"></i><span>${t('shareProfile')}</span></button>
                     </div>
                 </section>
 
@@ -603,20 +597,6 @@
                     </div>
                 </section>
 
-                <section class="card" style="margin-top:1.5rem;" aria-label="${t('payAthTitle')}">
-                    <div class="ath-head">
-                        <span class="ath-logo-badge"><img src="ath-movil.svg" alt="ATH Móvil"></span>
-                        <h3 style="margin:0;">${t('payAthTitle')}</h3>
-                    </div>
-                    <p class="bio-text">${t('payAthText').replace('{name}', escapeReview(barber.alias || barber.name))}</p>
-                    <button class="ath-pay-btn" type="button" data-ath-pay="${escapeReview(String(barber.phone || '').replace(/\D/g, ''))}" data-ath-name="${escapeReview(barber.alias || barber.name)}" data-ath-number="${escapeReview(barber.phone || '')}">
-                        <span class="ath-logo-badge"><img src="ath-movil.svg" alt=""></span>
-                        <span>${t('payAthTitle')}</span>
-                    </button>
-                    <p class="ath-status" data-ath-status hidden></p>
-                    <p class="ath-number-line">${t('payAthNumberLine').replace('{name}', escapeReview(barber.alias || barber.name)).replace('{number}', escapeReview(barber.phone || ''))}</p>
-                    <p class="ath-warning"><strong>${t('payAthWarningLabel')}</strong> ${t('payAthWarning').replace('{name}', escapeReview(barber.name))}</p>
-                </section>
 
                 <section class="card" style="margin-top:1.5rem;" aria-label="${t('reviewsHeading')}">
                     <h3>${t('reviewsHeading')}</h3>

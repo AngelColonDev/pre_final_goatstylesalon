@@ -26,7 +26,7 @@
         claimsEmail: 'gaby@goatstylesalon.com',
         privacyEmail: 'gaby@goatstylesalon.com',
         phone: '787-218-1068',
-        year: '2026',
+        year: String(new Date().getFullYear()),
 
         // Valores de respaldo para la política de reservaciones.
         freeCancelHours: '2',

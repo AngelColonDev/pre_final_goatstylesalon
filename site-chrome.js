@@ -109,6 +109,7 @@
             .site-header-links a:hover { color: #d4af37; }
             .site-header-links a.active { color: #d4af37; border-bottom-color: #d4af37; }
             .site-header-actions { display: flex; align-items: center; gap: .75rem; }
+            @media (max-width: 1400px) { .site-header { padding: 1.1rem 1.5rem; gap: 1.25rem; } .site-header-links { gap: 1.1rem; } }
             .site-header-icon { width: 38px; height: 38px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(212,175,55,.35); color: #d4af37; text-decoration: none; }
             .site-header-icon:hover { background: #d4af37; color: #111; }
             .site-header-bell { position: relative; }
@@ -333,7 +334,7 @@
     }
 
     function renderFooters() {
-        const year = (window.GabyLegal && window.GabyLegal.value('year')) || String(new Date().getFullYear());
+        const year = String(new Date().getFullYear());
         const name = (window.GabyLegal && window.GabyLegal.value('tradeName')) || 'Goat Style Salon';
         document.querySelectorAll('[data-site-footer]').forEach(footer => {
             footer.className = 'site-footer';
