@@ -589,7 +589,7 @@
             </section>` : ''}
             ${pending.length ? `
             <section class="card" style="margin-bottom:18px;">
-                <div class="section-title-row"><div class="section-title">Solicitudes por aprobar (${pending.length})</div></div>
+                <div class="section-title-row"><div class="section-title">Solicitudes por aprobar (${pending.length})</div><button class="btn btn-ghost" type="button" data-panel-refresh><i class="fas fa-arrows-rotate"></i> Actualizar</button></div>
                 <div class="item-meta" style="margin-bottom:10px;">El horario ya está apartado para el cliente. Apruébala o recházala para avisarle.</div>
                 <div class="list-grid">${pending.slice(0, 8).map(a => requestRow(ctx, a)).join('')}</div>
                 ${pending.length > 8 ? '<button class="action-btn notify" data-go="appointments" style="margin-top:10px;">Ver todas</button>' : ''}
@@ -770,7 +770,7 @@
         content().innerHTML = `
             ${requests.length ? `
             <section class="card" style="margin-bottom:18px;">
-                <div class="section-title">Solicitudes por aprobar (${requests.length})</div>
+                <div class="section-title-row"><div class="section-title">Solicitudes por aprobar (${requests.length})</div><button class="btn btn-ghost" type="button" data-panel-refresh><i class="fas fa-arrows-rotate"></i> Actualizar</button></div>
                 <div class="item-meta" style="margin-bottom:10px;">El horario ya está apartado. Apruébala o recházala; si la rechazas, el horario vuelve a quedar libre.</div>
                 <div class="list-grid">${requests.map(a => requestRow(ctx, a)).join('')}</div>
             </section>` : ''}
@@ -781,7 +781,7 @@
                 <div class="list-grid">${incomingTransferRequests(ctx).map(r => transferRequestCard(ctx, r)).join('')}</div>
             </section>` : ''}
             <section class="card">
-                <div class="section-title-row"><div class="section-title">Citas</div><button class="btn btn-primary" type="button" data-new>+ Nueva cita</button></div>
+                <div class="section-title-row"><div class="section-title">Citas</div><span style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-ghost" type="button" data-panel-refresh><i class="fas fa-arrows-rotate"></i> Actualizar</button><button class="btn btn-primary" type="button" data-new>+ Nueva cita</button></span></div>
                 <div class="ap-toolbar">
                     <div class="ap-chips">${[['today', 'Hoy'], ['tomorrow', 'Mañana'], ['week', 'Semana'], ['upcoming', 'Próximas'], ['all', 'Todas']].map(([id, label]) => `<button class="ap-chip ${ui.apptQuick === id ? 'active' : ''}" data-quick="${id}">${label}</button>`).join('')}</div>
                 </div>

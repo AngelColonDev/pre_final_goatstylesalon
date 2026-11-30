@@ -779,6 +779,47 @@
         }
     }
 
+    // Aviso al barbero de una reserva en línea (migración 20261202). El aviso
+    // del personal que crea el motor al reservar solo vive en este navegador:
+    // el sync anónimo no lo puede insertar (notifications_staff_insert exige
+    // is_staff()) y sin él el barbero nunca se enteraba en su panel ni por
+    // push. La RPC lo crea en el servidor dirigido SOLO al barbero de la cita
+    // (idempotente y respetando su preferencia de avisos); aquí se refleja en
+    // local con saveState (sin commit, para no reinsertarlo por sync — el
+    // mismo patrón que transferClient) y se le envía el push a ese barbero.
+    // Se llama DESPUÉS de guardar la reserva, sin bloquear la confirmación.
+    // Nunca lanza: si la RPC aún no existe en la base de datos o falla, la
+    // cita ya está guardada y el aviso local sigue en este dispositivo.
+    async function notifyBarberOfBooking(code) {
+        try {
+            const cleanCode = String(code || '').trim().toUpperCase();
+            if (!cleanCode) return null;
+            const client = await getClient();
+            if (!client) return null;
+            const { data, error } = await client.rpc('notify_barber_new_booking', { p_code: cleanCode });
+            if (error) throw error;
+            const row = (data && typeof data === 'object') ? data : null;
+            if (!row || !row.id) return null;
+            const notice = tables.notifications.fromRow(row);
+            if (window.GabyData) {
+                const state = window.GabyData.getState();
+                state.notifications = state.notifications || [];
+                // La copia local del aviso (id local) se sustituye por la del
+                // servidor: así un guardado posterior desde este dispositivo
+                // no lo duplica en la tabla.
+                const localIdx = state.notifications.findIndex(n => n.audience === 'staff' && n.type === 'nueva' && n.appointmentCode === cleanCode);
+                if (localIdx >= 0) state.notifications[localIdx] = { ...state.notifications[localIdx], ...notice };
+                else if (!state.notifications.some(n => n.id === notice.id)) state.notifications.unshift(notice);
+                window.GabyData.saveState(state);
+            }
+            await sendPushForNotification(notice.id);
+            return notice;
+        } catch (error) {
+            console.warn('[GabyCloud] No se pudo crear el aviso del barbero en el servidor:', error && error.message ? error.message : error);
+            return null;
+        }
+    }
+
     // Preferencias de avisos del cliente por sus códigos de cita (sin cuenta).
     // El servidor solo devuelve las de esos códigos (RPC my_notification_preferences).
     async function myNotificationPreferences(codes) {
@@ -883,6 +924,7 @@
         correctBookingNotice,
         registerPushToken,
         registerClientForAppointment,
+        notifyBarberOfBooking,
         myAppointmentCodes,
         transferClient,
         transferAppointment,

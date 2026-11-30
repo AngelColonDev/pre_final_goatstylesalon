@@ -983,6 +983,9 @@
             if (server.appointment && appointment) {
                 appointment.barber = server.appointment.barber_id;
                 appointment.barberName = server.appointment.barber_name;
+                // La RPC marca APROBADA la cita pendiente al aceptar la
+                // transferencia: el espejo local copia también el estado.
+                if (server.appointment.status) appointment.status = server.appointment.status;
                 if (Array.isArray(server.appointment.history)) appointment.history = server.appointment.history;
             }
             const notifications = mirrorTransferNotices(state, server.notifications);
@@ -1007,6 +1010,14 @@
             appointment.barber = request.toBarber;
             appointment.barberName = toLabel;
             pushHistory(appointment, 'Transferida', by, `Antes: ${fromLabel} · Ahora: ${toLabel} (solicitud aceptada)`);
+            // Aceptar la transferencia ES aceptar la cita: si estaba
+            // PENDIENTE queda APROBADA y ningún cambio posterior (hora,
+            // servicio, notas) la devuelve a pendiente; el barbero no
+            // tiene que aprobarla una segunda vez.
+            if (appointment.status === 'PENDIENTE') {
+                appointment.status = 'APROBADA';
+                pushHistory(appointment, 'Aprobada', by, 'Se aprobó al aceptar la transferencia.');
+            }
             request.status = 'aceptada';
             request.decidedAt = nowIso();
             request.decidedBy = by || '';
