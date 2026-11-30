@@ -407,7 +407,16 @@
     // en push_tokens (con los códigos de cita de este navegador, para que el
     // servidor solo le mande sus avisos). El token se guarda como endpoint;
     // el envío lo hace la Edge Function con la clave de servicio (nunca aquí).
-    async function enablePush() {
+    //
+    // VINCULACIÓN CON UN BARBERO: solo ocurre si quien llama pasa
+    // options.barberId, y el único llamador autorizado a hacerlo es el botón
+    // «Activar notificaciones en este teléfono» del panel de ese barbero
+    // (staff/shared-admin.js). Es una decisión deliberada del que toca el
+    // botón, nunca una deducción de la sesión: iniciar sesión como barbero
+    // en un teléfono NO lo vincula. Sin barberId, la activación es de
+    // cliente y desvincula el teléfono de cualquier barbero.
+    async function enablePush(options) {
+        const barberClaim = (options && typeof options.barberId === 'string' && options.barberId) ? options.barberId : null;
         const messaging = await getMessaging();
         if (!messaging) return { ok: false, reason: messagingFailure || 'no-config' };
         if (!('Notification' in window)) return { ok: false, reason: 'unsupported' };
@@ -435,7 +444,7 @@
         // UPDATE directo no actualiza la fila.
         let rpcId = null;
         if (window.GabyCloud && typeof window.GabyCloud.registerPushToken === 'function') {
-            rpcId = await window.GabyCloud.registerPushToken(token, myCodes(), navigator.userAgent || '');
+            rpcId = await window.GabyCloud.registerPushToken(token, myCodes(), navigator.userAgent || '', { barberClaim, clientIntent: !barberClaim });
         }
         if (rpcId) {
             id = rpcId;
@@ -452,7 +461,10 @@
                     endpoint: token,
                     keys: { p256dh: '', auth: '' },
                     appointmentCodes: myCodes(),
-                    barberId: isStaff() ? myBarberId() : null,
+                    // Solo el reclamo explícito del botón del panel: jamás
+                    // se lee el barbero de la sesión (ese era el fallo que
+                    // vinculaba el teléfono de quien solo iniciaba sesión).
+                    barberId: barberClaim,
                     userAgent: navigator.userAgent || '',
                     createdAt: new Date().toISOString()
                 };
@@ -487,6 +499,10 @@
     // servidor (RPC register_push_token). Se llama al abrir la app y después
     // de reservar: así una cita nueva entra en el token sin esperar a que el
     // usuario vuelva a activar el push. Nunca lanza ni bloquea la carga.
+    // Es una renovación AUTOMÁTICA: declara intención neutra (sin reclamo de
+    // barbero y sin intención de cliente), así que renueva códigos sin crear
+    // ni quitar la vinculación que el teléfono tenga — aunque en el mismo
+    // navegador haya una sesión del personal abierta.
     async function refreshPushToken() {
         try {
             if (!prefs().push) return false;
@@ -510,7 +526,7 @@
             }
             let id = null;
             if (window.GabyCloud && typeof window.GabyCloud.registerPushToken === 'function') {
-                id = await window.GabyCloud.registerPushToken(token, myCodes(), navigator.userAgent || '');
+                id = await window.GabyCloud.registerPushToken(token, myCodes(), navigator.userAgent || '', { barberClaim: null, clientIntent: false });
             }
             if (!id) {
                 // La RPC no pudo guardar el token: se borra el id local para
