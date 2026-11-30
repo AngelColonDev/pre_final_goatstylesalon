@@ -1963,7 +1963,10 @@
                 angelShown = true;
                 return true;
             });
-            const reviews = systemReviews.concat(window.BOOKSY_REVIEWS || []).sort((a, b) => when(b) - when(a)).slice(0, 10);
+            const byDate = systemReviews.concat(window.BOOKSY_REVIEWS || []).sort((a, b) => when(b) - when(a));
+            // La rotación muestra primero las reseñas que traen lo que escribió el
+            // cliente; las de solo estrellas quedan para la página de Reseñas.
+            const reviews = byDate.filter(review => review.text).concat(byDate.filter(review => !review.text)).slice(0, 10);
             const cards = reviews.map(review => {
                 const html = card(review, state);
                 return review.source === 'booksy'
