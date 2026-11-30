@@ -227,7 +227,15 @@
     }
 
     async function cloudLogin(mail, password) {
-        const client = await window.GabyCloud.getClient();
+        let client;
+        try {
+            client = await window.GabyCloud.getClient();
+        } catch (error) {
+            // Sin cliente no se puede verificar la cuenta: se devuelve un error
+            // visible en vez de lanzar (el formulario de login quedaba sin
+            // ninguna respuesta: ni mensaje ni acceso).
+            return { ok: false, reason: 'error', message: 'No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.' };
+        }
         let allowed;
         try {
             allowed = await checkLoginAllowed(client, mail);

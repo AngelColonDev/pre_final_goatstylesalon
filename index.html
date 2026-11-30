@@ -1350,7 +1350,7 @@
     <script src="supabase-sync.js?v=20261202b"></script>
     <script src="site-guard.js?v=20261124b"></script>
     <script src="password-policy.js?v=20261124b"></script>
-    <script src="security.js?v=20261124f"></script>
+    <script src="security.js?v=20261202c"></script>
     <script src="shared-forms.js?v=20261201a"></script>
     <script src="booking-engine.js?v=20261202a"></script>
     <script src="booksy-reviews.js?v=20261129a"></script>
@@ -1853,25 +1853,38 @@
 
             const button = e.target.querySelector('button[type=submit]');
             if (button) button.disabled = true;
-            // Verifica la contrasena (hash), cuenta los intentos y bloquea al tercer error.
-            const result = await window.GabySecurity.login({ email, password });
-            if (button) button.disabled = false;
-            if (!result.ok) {
-                errorBox.innerText = result.message;
-                window.GabyData.toast(result.message, result.reason === 'locked' ? 'error' : 'warning');
-                return;
+            try {
+                // Verifica la contrasena (hash), cuenta los intentos y bloquea al tercer error.
+                const result = await window.GabySecurity.login({ email, password });
+                if (!result.ok) {
+                    errorBox.innerText = result.message;
+                    window.GabyData.toast(result.message, result.reason === 'locked' ? 'error' : 'warning');
+                    return;
+                }
+                document.getElementById('staff-password').value = '';
+                if (result.mustChangePassword) {
+                    await window.GabySecurity.promptPasswordChange({
+                        email,
+                        name: result.account?.name,
+                        title: tr('pwdChangeTitle'),
+                        message: tr('pwdChangeMsg')
+                    });
+                }
+                window.GabyData.toast(tr('loginSuccess'), 'success');
+                window.location.href = result.portal;
+            } catch (error) {
+                // Antes, cualquier error inesperado en la cadena de login (p. ej.
+                // que no cargara la libreria de Supabase) dejaba el boton
+                // deshabilitado y la caja de error vacia: la pantalla no hacia
+                // nada. Ahora siempre se muestra un mensaje y el boton se
+                // reactiva con el finally.
+                console.error('[StaffLogin] Error inesperado:', error);
+                const message = (error && error.userMessage) || 'No se pudo iniciar sesión. Revisa tu conexión e intenta de nuevo.';
+                errorBox.innerText = message;
+                window.GabyData.toast(message, 'error');
+            } finally {
+                if (button) button.disabled = false;
             }
-            document.getElementById('staff-password').value = '';
-            if (result.mustChangePassword) {
-                await window.GabySecurity.promptPasswordChange({
-                    email,
-                    name: result.account?.name,
-                    title: tr('pwdChangeTitle'),
-                    message: tr('pwdChangeMsg')
-                });
-            }
-            window.GabyData.toast(tr('loginSuccess'), 'success');
-            window.location.href = result.portal;
         }
 
         // Estado de la barbería (abierta en línea / fuera de línea) y aviso especial.
