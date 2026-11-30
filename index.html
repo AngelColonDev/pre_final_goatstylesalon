@@ -57,7 +57,8 @@
             color: #111;
         }
         * { margin: 0; padding: 0; box-sizing: border-box; -webkit-font-smoothing: antialiased; }
-        html { scroll-behavior: smooth; }
+        html { scroll-behavior: smooth; overflow-x: clip; }
+        img, video, iframe { max-width: 100%; }
         body { font-family: var(--font-body); background: var(--black-1); color: #fff; overflow-x: hidden; transition: background 0.6s ease, color 0.6s ease; }
         body.light-mode { color: #111; }
         ::selection { background: var(--gold-2); color: #000; }
@@ -416,7 +417,7 @@
         /* =========================================
            6. SERVICES & LIGHTBOX
            ========================================= */
-        .services-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 2rem; }
+        .services-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 2rem; }
         .service-card { background: var(--black-2); border: 1px solid rgba(255,255,255,0.05); border-radius: 16px; overflow: hidden; transition: all 0.4s ease; cursor: pointer; position: relative; }
         body.light-mode .service-card { background: #fff; box-shadow: var(--shadow-card); border: none; }
         .service-card:hover { transform: translateY(-10px); border-color: var(--gold-2); box-shadow: var(--shadow-card); }
@@ -527,7 +528,7 @@
         .barber-name { font-size: 2.2rem; margin-bottom: 0.2rem; font-family: var(--font-display); }
         .barber-alias { color: var(--gold-2); text-transform: uppercase; letter-spacing: 4px; font-size: 0.9rem; margin-bottom: 2rem; display: block; }
         .barber-specialties { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 2rem; }
-        .specialty-tag { background: rgba(212, 175, 55, 0.15); color: var(--gold-1); padding: 0.5rem 1rem; border-radius: 50px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; border: 1px solid rgba(212, 175, 55, 0.3); }
+        .specialty-tag { background: rgba(212, 175, 55, 0.15); color: #221a04; padding: 0.5rem 1rem; border-radius: 50px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; border: 1px solid rgba(212, 175, 55, 0.3); }
         .barber-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 2rem; }
         .stat-pill { background: rgba(255,255,255,0.05); padding: 1rem; border-radius: 12px; backdrop-filter: blur(10px); }
         .stat-pill h4 { color: var(--gold-1); font-size: 1.5rem; margin-bottom: 0.2rem; font-family: var(--font-body); }
@@ -586,6 +587,51 @@
         .info-split { display: grid; grid-template-columns: 1fr 1fr; gap: 4rem; }
         .faq-item { border-bottom: 1px solid rgba(255,255,255,0.1); padding: 1.5rem 0; cursor: pointer; }
         body.light-mode .faq-item { border-bottom: 1px solid rgba(0,0,0,0.1); }
+        /* PR #42: legibilidad en modo claro. El hero heredaba el color del body
+           y los precios dorados de marca casi no se leen sobre blanco. */
+        body.light-mode .text-gold { background-image: linear-gradient(135deg, #7a5c14, #b38728 45%, #8a6d1f 70%, #7a5c14); }
+        body.light-mode #hero { background: #f4f4f4; }
+        body.light-mode .hero-title { color: #111; }
+        body.light-mode .hero-subtitle { color: #555; }
+        body.light-mode .service-price { color: #8a6d1f; }
+        body.light-mode .service-duration { color: #555; }
+        body.light-mode .stat-pill { background: rgba(0,0,0,0.05); backdrop-filter: none; }
+        body.light-mode .stat-pill h4 { color: #8a6d1f; }
+        body.light-mode .stat-pill p { color: #555; }
+        body.light-mode .barber-alias { color: #8a6d1f; }
+        body.light-mode .bw-price { color: #8a6d1f; }
+        /* PR #42: banda de reseñas de Booksy en Clientes VIP. */
+        .booksy-band { max-width: 1240px; margin: 3.5rem auto 0; padding: 0 1.5rem; }
+        .booksy-score { font-size: 1.3rem; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+        .booksy-stars { color: var(--gold-2); letter-spacing: .15em; }
+        body.light-mode .booksy-stars { color: #8a6d1f; }
+        .booksy-sub { color: #aaa; margin-top: .5rem; line-height: 1.6; }
+        body.light-mode .booksy-sub { color: #555; }
+        .booksy-row { display: flex; gap: 1rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: .25rem .1rem .9rem; margin-top: 1.25rem; scrollbar-width: thin; }
+        .booksy-card { flex: 0 0 min(320px, 84vw); scroll-snap-align: start; background: var(--black-3); border: 1px solid rgba(212,175,55,.22); border-radius: 16px; padding: 1.4rem; display: flex; flex-direction: column; gap: .7rem; }
+        body.light-mode .booksy-card { background: #fff; }
+        .booksy-text { line-height: 1.65; color: #ddd; }
+        body.light-mode .booksy-text { color: #333; }
+        .booksy-meta { color: #999; font-size: .85rem; margin-top: auto; }
+        body.light-mode .booksy-meta { color: #666; }
+        .booksy-cta { justify-content: center; color: var(--gold-2); font-weight: 700; text-decoration: none; font-size: 1.05rem; line-height: 1.5; }
+        body.light-mode .booksy-cta { color: #8a6d1f; }
+        .booksy-src { color: #888; font-size: .85rem; margin-top: .25rem; }
+        body.light-mode .booksy-src { color: #666; }
+        body.light-mode .barber-view-btn { color: #8a6d1f; border-color: rgba(138,109,31,.5); }
+        body.light-mode .product-price, body.light-mode .product-seller { color: #8a6d1f; }
+        body.light-mode .stock-badge { color: #666; }
+        body.light-mode .product-card p { color: #555; }
+        body.light-mode #resenas .form-label, body.light-mode #reserva .form-label { color: #8a6d1f; }
+        body.light-mode .bw-pay { color: #14532d; }
+        body.light-mode .bw-pay strong { color: #14532d; }
+        body.light-mode .status-online { color: #177245; }
+        body.light-mode .status-pending { color: #8a6d1f; }
+        body.light-mode .status-offline { color: #b02a37; }
+        body.light-mode .about-text p { color: #333; }
+        body.light-mode .empty-state { color: #666; }
+        body.light-mode .faq-a { color: #555; }
+        body.light-mode .feed-role { color: #8a6d1f; }
         .faq-q { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 1.1rem; }
         .faq-icon { font-size: 1.5rem; color: var(--gold-2); transition: transform 0.3s ease; }
         .faq-item.active .faq-icon { transform: rotate(45deg); }
@@ -1039,6 +1085,24 @@
                 <div class="marquee-track" id="track-1"></div>
                 <div class="marquee-track" id="track-2" aria-hidden="true"></div>
             </div>
+            <div class="booksy-band">
+                <p class="booksy-score"><span class="booksy-stars" aria-hidden="true">★★★★★</span> <strong>4.9</strong> <span data-i18n="booksyOn">en Booksy</span></p>
+                <p class="booksy-sub" data-i18n="booksySub">158 reseñas reales de clientes en Booksy, copiadas tal como las escribieron. Aquí van algunas:</p>
+                <div class="booksy-row">
+                    <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Excelente servicio y el mejor ambienté”</p><p class="booksy-meta"><strong>Ricardo</strong> · con Wilo · Corte sencillo</p></article>
+                    <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Excelente servicio 100% recomendado”</p><p class="booksy-meta"><strong>Christian J.</strong> · con Gaby · Corte y barba</p></article>
+                    <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Servicio al cliente 100% recomendado”</p><p class="booksy-meta"><strong>Jadiel</strong> · con Darialex · Corte sencillo</p></article>
+                    <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“El hombre súper buena gente y atento me dejó clean, recomendado 100%”</p><p class="booksy-meta"><strong>Andrea</strong> · con Darialex · Corte y barba</p></article>
+                    <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Me encanta! Tienen tanta paciencia con los niños y disposición.”</p><p class="booksy-meta"><strong>GISELLE</strong> · con Darialex · Corte sencillo</p></article>
+                    <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Excellent service and very pleasant atmosphere.”</p><p class="booksy-meta"><strong>Edwin</strong> · con Wilo · Corte sencillo</p></article>
+                    <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Excelente trato y servicio! 🔥💯”</p><p class="booksy-meta"><strong>Jireh</strong> · con Darialex · Corte y barba</p></article>
+                    <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“El más duro de bqts 🔥”</p><p class="booksy-meta"><strong>Jose</strong> · con Gaby · Corte sencillo</p></article>
+                    <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Excelente servicio 💪🏻🔥🔥”</p><p class="booksy-meta"><strong>James</strong> · con Wilo · Corte sencillo</p></article>
+                    <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Son unos profesionales”</p><p class="booksy-meta"><strong>Ruth</strong> · con Darialex · Corte sencillo</p></article>
+                    <a class="booksy-card booksy-cta" href="https://booksy.com/en-us/557273_gaby-style-salon_barber-shop_107091_barranquitas" target="_blank" rel="noopener"><span data-i18n="booksyCta">Leer las 158 reseñas en Booksy</span> <span aria-hidden="true">→</span></a>
+                </div>
+                <p class="booksy-src" data-i18n="booksySrc">Fuente: Booksy — Gaby Style Salón, Barranquitas.</p>
+            </div>
         </section>
 
         <section id="resenas">
@@ -1273,7 +1337,7 @@
             faqTitleA: "Preguntas", faqTitleB: "Frecuentes", faqQ1: "¿Necesito cita previa?", faqA1: "Sí, trabajamos exclusivamente con citas para garantizar la experiencia VIP de cada cliente.", faqQ2: "¿Manejan productos premium?", faqA2: "Vendemos productos seleccionados de la más alta calidad para el cuidado de tu cabello y barba.", faqQ3: "¿Dónde están ubicados?", faqA3: "Nos encontramos en Barranquitas, Puerto Rico.", faqQ4: "¿Puedo cancelar mi cita?", faqA4: "Sí. Comunícate con la barbería por teléfono o WhatsApp y te ayudamos a cancelarla o cambiarla.", faqQ5: "¿Cuánto tiempo dura un servicio VIP?", faqA5: "Depende de la opción elegida, pero los servicios VIP pueden durar desde 30 minutos hasta 2 horas y 45 minutos.", faqQ6: "¿Puedo elegir mi barbero favorito?", faqA6: "Claro, escoges tu barbero al reservar tu cita.", faqQ7: "¿Publican avisos importantes?", faqA7: "Sí, contamos con una página de noticias para cierres, horarios especiales y anuncios del equipo.", visitTitleA: "Visitanos en",
             allBarbersTitleA: "Todos Nuestros", allBarbersTitleB: "Barberos", allBarbersSub: "Conoce al equipo completo sin sobrecargar la portada.", dashTitleA: "Panel de", dashTitleB: "Control", dashSub: "Acceso administrativo de GOAT Style Salón", backToWeb: "Volver a la Web", logout: "Cerrar Sesión", dashTabGeneral: "General (Admin)", dashTabAdmin: "Admin General",
             includesLabel: "Incluye", priceLabel: "Precio:", durationLabel: "Duración:", reserveServiceBtn: "Reservar este Servicio", staffAccess: "Acceso Staff", staffLoginNote: "Ingrese su correo y contraseña para entrar al panel del staff.", staffEmailLabel: "Correo electrónico", staffPasswordLabel: "Contraseña", staffPasswordPh: "Tu contraseña", enterPortal: "Entrar al Portal",
-            reserve: "Reservar", barberActive: "Activo", barberDeactivated: "Desactivado", yearsExp: "Años Exp.", vipClientsLabel: "Clientes VIP", viewProfile: "Ver Perfil", viewProfileOf: "Ver perfil de", soldBy: "Vendido por", allFilter: "Todos", inStock: "en stock", soldOut: "Agotado", noProducts: "No hay productos disponibles por ahora.", chooseService: "Escoge el servicio", chooseBarber: "Escoge tu barbero", reviewPublishChoice: "Indica si permites que publiquemos tu reseña en la página.", reviewSentPublic: "Reseña enviada. Se publicará cuando la barbería la apruebe.", reviewSentPrivate: "Reseña enviada. Solo la verá la barbería.", reviewThanksPublic: "Gracias. Tu reseña se envió y se publicará cuando la barbería la apruebe.", reviewThanksPrivate: "Gracias. Tu reseña se envió a la barbería y no se publicará en la página.", reviewSendError: "No se pudo enviar tu reseña.", reviewsEmpty: "Pronto verás aquí las reseñas de nuestros clientes.",
+            reserve: "Reservar", barberActive: "Activo", barberDeactivated: "Desactivado", yearsExp: "Años Exp.", vipClientsLabel: "Clientes VIP", viewProfile: "Ver Perfil", viewProfileOf: "Ver perfil de", soldBy: "Vendido por", allFilter: "Todos", inStock: "en stock", soldOut: "Agotado", noProducts: "No hay productos disponibles por ahora.", chooseService: "Escoge el servicio", chooseBarber: "Escoge tu barbero", reviewPublishChoice: "Indica si permites que publiquemos tu reseña en la página.", reviewSentPublic: "Reseña enviada. Se publicará cuando la barbería la apruebe.", reviewSentPrivate: "Reseña enviada. Solo la verá la barbería.", reviewThanksPublic: "Gracias. Tu reseña se envió y se publicará cuando la barbería la apruebe.", reviewThanksPrivate: "Gracias. Tu reseña se envió a la barbería y no se publicará en la página.", reviewSendError: "No se pudo enviar tu reseña.", reviewsEmpty: "Pronto verás aquí las reseñas de nuestros clientes.", booksyOn: "en Booksy", booksySub: "158 reseñas reales de clientes en Booksy, copiadas tal como las escribieron. Aquí van algunas:", booksyCta: "Leer las 158 reseñas en Booksy", booksySrc: "Fuente: Booksy — Gaby Style Salón, Barranquitas.",
             shopOpen: "Abiertos en línea", shopOffline: "Fuera de línea", noNotices: "Sin avisos especiales por el momento.", statusError: "No se pudo consultar ahora. Intenta de nuevo.", statusNotFound: "Código no encontrado.", statusLabelText: "Estado", loginSuccess: "Sesión iniciada. Entrando al panel...", pwdChangeTitle: "Crea tu contraseña personal", pwdChangeMsg: "Por seguridad, antes de entrar al panel debes crear una contraseña nueva que solo tú conozcas.", directionsGoogle: "Cómo llegar (Google Maps)", directionsWaze: "Abrir en Waze", directionsApple: "Apple Maps",
             dashRevenue: "Ingresos del Día", dashNewClients: "Clientes Nuevos (Mes)", dashVipClients: "Clientes VIP", dashCompleted: "Citas Completadas", dashWeekly: "Rendimiento Semanal (Ingresos)", appointmentsMgmt: "Gestión de Citas", colCode: "Código", colClient: "Cliente", colService: "Servicio", colStatus: "Estado", colActions: "Acciones", dayMon: "Lun", dayTue: "Mar", dayWed: "Mié", dayThu: "Jue", dayFri: "Vie", daySat: "Sáb", daySun: "Dom" },
             en: { staffPortal: "Staff Portal", appCardTitle: "Get our app", appCardText: "Book, reschedule or cancel your appointments straight from your phone, and get notices right away.", appCardBtn: "Install the app", brand: "GOAT STYLE SALON", tagline: "SALON & BARBERSHOP", heroTitle: "Where celebrities trust their image", heroSubtitle: "Premium cuts, VIP experience and impeccable results in Barranquitas, Puerto Rico.", bookNow: "Book Appointment", viewServices: "View Services", badge1: "Premium Barbershop", badge2: "VIP Service", badge3: "Certified Specialists", badge4: "Recognized Clients", servicesTitle: "Premium Services", servicesSub: "Experiences designed for demanding gentlemen", bookingTitle: "Booking System", service: "Services", firstName: "First Name", lastName: "Last Name", email: "Email", phone: "Phone", dob: "Date of Birth", barber: "Barber", dateTime: "Date and Time", confirmBooking: "Confirm appointment request", bookingSuccess: "✓ Request Sent Successfully", bookingCodeMsg: "Your booking code is:", bookingCodeWarning: "Save this code to check your appointment status.", checkStatus: "Check Appointment Status", search: "Search", notices: "Notices", settings: "Settings", settingsShort: "Settings", changeLanguage: "Change language", changeTheme: "Change theme", navHome: "Home", navServices: "Services", navBook: "Book", navBookShort: "Appt.", navBarbers: "Barbers", navExplore: "Explore", mobileNews: "News", quickAccess: "Quick site links", teamBarbers: "Team barbers", filterByBarber: "Filter products by barber", recentReviews: "Recent reviews",
@@ -1286,7 +1350,7 @@
             faqTitleA: "Frequently Asked", faqTitleB: "Questions", faqQ1: "Do I need an appointment?", faqA1: "Yes, we work by appointment only to guarantee every client's VIP experience.", faqQ2: "Do you carry premium products?", faqA2: "We sell selected top-quality products for the care of your hair and beard.", faqQ3: "Where are you located?", faqA3: "We are located in Barranquitas, Puerto Rico.", faqQ4: "Can I cancel my appointment?", faqA4: "Yes. Contact the barbershop by phone or WhatsApp and we will help you cancel or reschedule it.", faqQ5: "How long does a VIP service take?", faqA5: "It depends on the option you choose, but VIP services can last from 30 minutes to 2 hours and 45 minutes.", faqQ6: "Can I choose my favorite barber?", faqA6: "Of course, you pick your barber when you book your appointment.", faqQ7: "Do you post important notices?", faqA7: "Yes, we have a news page for closures, special hours and team announcements.", visitTitleA: "Visit us in",
             allBarbersTitleA: "All Our", allBarbersTitleB: "Barbers", allBarbersSub: "Meet the full team without overloading the home page.", dashTitleA: "Control", dashTitleB: "Panel", dashSub: "GOAT Style Salón administrative access", backToWeb: "Back to Website", logout: "Log Out", dashTabGeneral: "General (Admin)", dashTabAdmin: "General Admin",
             includesLabel: "Includes", priceLabel: "Price:", durationLabel: "Duration:", reserveServiceBtn: "Book this Service", staffAccess: "Staff Access", staffLoginNote: "Enter your email and password to access the staff portal.", staffEmailLabel: "Email", staffPasswordLabel: "Password", staffPasswordPh: "Your password", enterPortal: "Enter the Portal",
-            reserve: "Book", barberActive: "Active", barberDeactivated: "Deactivated", yearsExp: "Years Exp.", vipClientsLabel: "VIP Clients", viewProfile: "View Profile", viewProfileOf: "View profile of", soldBy: "Sold by", allFilter: "All", inStock: "in stock", soldOut: "Sold out", noProducts: "No products available right now.", chooseService: "Choose the service", chooseBarber: "Choose your barber", reviewPublishChoice: "Please indicate whether we may publish your review on the page.", reviewSentPublic: "Review sent. It will be published once the barbershop approves it.", reviewSentPrivate: "Review sent. Only the barbershop will see it.", reviewThanksPublic: "Thank you. Your review was sent and will be published once the barbershop approves it.", reviewThanksPrivate: "Thank you. Your review was sent to the barbershop and will not be published on the page.", reviewSendError: "Your review could not be sent.", reviewsEmpty: "You will soon see our clients' reviews here.",
+            reserve: "Book", barberActive: "Active", barberDeactivated: "Deactivated", yearsExp: "Years Exp.", vipClientsLabel: "VIP Clients", viewProfile: "View Profile", viewProfileOf: "View profile of", soldBy: "Sold by", allFilter: "All", inStock: "in stock", soldOut: "Sold out", noProducts: "No products available right now.", chooseService: "Choose the service", chooseBarber: "Choose your barber", reviewPublishChoice: "Please indicate whether we may publish your review on the page.", reviewSentPublic: "Review sent. It will be published once the barbershop approves it.", reviewSentPrivate: "Review sent. Only the barbershop will see it.", reviewThanksPublic: "Thank you. Your review was sent and will be published once the barbershop approves it.", reviewThanksPrivate: "Thank you. Your review was sent to the barbershop and will not be published on the page.", reviewSendError: "Your review could not be sent.", reviewsEmpty: "You will soon see our clients' reviews here.", booksyOn: "on Booksy", booksySub: "158 real client reviews on Booksy, copied exactly as written. Here are a few:", booksyCta: "Read all 158 reviews on Booksy", booksySrc: "Source: Booksy — Gaby Style Salón, Barranquitas.",
             shopOpen: "Open online", shopOffline: "Offline", noNotices: "No special notices at the moment.", statusError: "Could not check right now. Please try again.", statusNotFound: "Code not found.", statusLabelText: "Status", loginSuccess: "Signed in. Opening the portal...", pwdChangeTitle: "Create your personal password", pwdChangeMsg: "For security, before entering the panel you must create a new password that only you know.", directionsGoogle: "Get directions (Google Maps)", directionsWaze: "Open in Waze", directionsApple: "Apple Maps",
             dashRevenue: "Today's Income", dashNewClients: "New Clients (Month)", dashVipClients: "VIP Clients", dashCompleted: "Completed Appointments", dashWeekly: "Weekly Performance (Income)", appointmentsMgmt: "Appointment Management", colCode: "Code", colClient: "Client", colService: "Service", colStatus: "Status", colActions: "Actions", dayMon: "Mon", dayTue: "Tue", dayWed: "Wed", dayThu: "Thu", dayFri: "Fri", daySat: "Sat", daySun: "Sun" }
         };

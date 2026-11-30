@@ -183,6 +183,11 @@
             .site-footer-brand img { width: 88px; height: auto; margin-bottom: 1rem; filter: drop-shadow(0 0 18px rgba(212,175,55,.28)); }
             .site-footer-brand h3 { font-family: 'Cinzel', serif; font-size: 1.2rem; color: #f5f1e8; margin: 0 0 .75rem; }
             body.light-mode .site-footer-brand h3 { color: #111; }
+            body.light-mode .site-footer h4 { color: #8a6d1f; }
+            body.light-mode .site-footer a { color: #444; }
+            body.light-mode .site-header-logo { color: #8a6d1f; }
+            body.light-mode .site-mobilebar-brand { color: #8a6d1f; }
+            body.light-mode .cookie-banner a { color: #8a6d1f; }
             .site-footer p { margin: 0; line-height: 1.8; font-size: .9rem; }
             .site-footer h4 { font-family: 'Cinzel', serif; color: #d4af37; margin: 0 0 1rem; font-size: 1rem; }
             .site-footer-col { display: grid; gap: .35rem; justify-items: start; }
