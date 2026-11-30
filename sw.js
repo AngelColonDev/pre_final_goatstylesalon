@@ -4,7 +4,7 @@
 //   cerrada y abre notificaciones.html al tocar el aviso.
 // - Las páginas HTML se piden siempre a la red primero (para no servir una versión
 //   vieja después de publicar cambios); los archivos estáticos salen de la caché.
-const CACHE = 'goat-style-v42'; // Login del personal (2026-12-02): ningun error de la cadena de login queda en silencio — el formulario siempre muestra el mensaje y reactiva el boton (antes un fallo al cargar la libreria de Supabase lo dejaba deshabilitado y sin respuesta).
+const CACHE = 'goat-style-v43'; // Acceso del personal (2026-12-02): la barra inferior movil vuelve a 5 opciones y el login del personal vive solo en Configuracion (settings.html, seccion «Personal») — index.html?acceso=personal abre la ventana de acceso; fuera el boton de la barra superior y el de la barra inferior.
 const CORE = ['index.html', 'booking.html', 'services.html', 'barbers.html', 'news.html', 'settings.html', 'notificaciones.html', 'instalar.html', 'app-instalar.jpg', 'historia-1.jpg', 'historia-2.jpg', 'historia-3.jpg', 'historia-4.jpg', 'historia-5.jpg', 'manifest.webmanifest', 'shared-theme.css', 'shared-data.js', 'site-chrome.js', 'staff/gaby/index.html', 'staff/darialex/index.html', 'staff/wilo/index.html', 'staff/shared-admin.css', 'staff/shared-admin.js', 'staff/admin-pro.js', 'super-admin.js', 'super-admin.html', 'super-admin.css', 'super-admin-panel.js', 'centro-soporte.html', 'centro-soporte.css', 'soporte-core.js', 'soporte-secciones.js', 'legal.html', 'legal-gate.js', 'resenas.html', 'public-reviews.css', 'booksy-reviews.js', 'ath-movil.svg'];
 const LOGO = 'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png';
 
