@@ -4,7 +4,7 @@
 //   cerrada y abre notificaciones.html al tocar el aviso.
 // - Las páginas HTML se piden siempre a la red primero (para no servir una versión
 //   vieja después de publicar cambios); los archivos estáticos salen de la caché.
-const CACHE = 'goat-style-v33'; // PR #44 (v33): las 158 reseñas de Booksy completas viven en booksy-reviews.js; la página de reseñas las muestra todas junto a las de la aplicación, con el conteo combinado por estrellas arriba, y la marquesina de la portada usa el mismo archivo.
+const CACHE = 'goat-style-v34'; // PR #45 (v34): cada barbero muestra su cantidad de reseñas y su promedio contando las de la aplicación y las de Booksy (perfil individual, tarjetas de Barberos y tarjetas de la portada), y el mensaje de «sin reseñas» al filtrar por estrellas recibe un diseño profesional de estado vacío.
 const CORE = ['index.html', 'booking.html', 'services.html', 'barbers.html', 'news.html', 'settings.html', 'notificaciones.html', 'instalar.html', 'app-instalar.jpg', 'historia-1.jpg', 'historia-2.jpg', 'historia-3.jpg', 'historia-4.jpg', 'historia-5.jpg', 'manifest.webmanifest', 'shared-theme.css', 'shared-data.js', 'site-chrome.js', 'staff/gaby/index.html', 'staff/darialex/index.html', 'staff/wilo/index.html', 'staff/shared-admin.css', 'staff/shared-admin.js', 'staff/admin-pro.js', 'super-admin.js', 'super-admin.html', 'super-admin.css', 'super-admin-panel.js', 'centro-soporte.html', 'centro-soporte.css', 'soporte-core.js', 'soporte-secciones.js', 'legal.html', 'legal-gate.js', 'resenas.html', 'public-reviews.css', 'booksy-reviews.js'];
 const LOGO = 'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png';
 

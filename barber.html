@@ -215,6 +215,8 @@
         .stat-card strong { display: block; font-family: 'Cinzel', serif; font-size: 1.6rem; color: var(--gold-soft); margin-bottom: 0.2rem; }
         .stat-card span { color: var(--muted); font-size: 0.82rem; }
         .stat-card .stars { color: var(--gold); font-size: 0.85rem; margin-bottom: 0.25rem; }
+        .src-badge { display: inline-block; margin: 0.45rem 0 0.2rem; padding: 0.22rem 0.6rem; border-radius: 999px; border: 1px solid rgba(212,175,55,0.35); color: var(--gold-soft); font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; }
+        body.light-mode .src-badge { color: #8a6d1f; border-color: rgba(138,109,31,0.45); }
 
         .stat-card-wide { grid-column: 1 / -1; }
 
@@ -315,6 +317,7 @@
     <script src="supabase-sync.js?v=20261129b"></script>
     <script src="site-guard.js?v=20261124b"></script>
     <script src="shared-preferences.js?v=20261124b"></script>
+    <script src="booksy-reviews.js?v=20261129a"></script>
     <script src="legal.js?v=20261201a"></script>
     <script src="site-chrome.js?v=20261201a"></script>
     <script>
@@ -433,7 +436,13 @@
             const label = barber.alias && barber.alias !== barber.name ? `${barber.name} (${barber.alias})` : barber.name;
             // Aprobadas con permiso del cliente; las anteriores al permiso (sin cita ni permiso guardado) se siguen mostrando.
             const legacy = review => (review.publishConsent === undefined || review.publishConsent === null) && !review.appointmentCode;
-            const reviews = (db.reviews || []).filter(review => (review.barberId === barber.id || review.barber === barber.id || review.barber === label) && review.status === 'APROBADA' && (review.publishConsent === true || legacy(review)));
+            const systemReviews = (db.reviews || []).filter(review => (review.barberId === barber.id || review.barber === barber.id || review.barber === label) && review.status === 'APROBADA' && (review.publishConsent === true || legacy(review)));
+            // Las reseñas de Booksy también son del barbero: entran en su cantidad,
+            // su promedio y su lista, marcadas con su insignia.
+            const key = `${barber.name || ''} ${barber.alias || ''}`.toLowerCase();
+            const match = key.includes('gaby') || key.includes('gabriel') ? 'gaby' : key.includes('darialex') || key.includes('tazmania') ? 'darialex' : key.includes('wilo') ? 'wilo' : '';
+            const booksyReviews = match ? (window.BOOKSY_REVIEWS || []).filter(review => String(review.barber || '').toLowerCase().includes(match)).map(review => ({ ...review, createdAt: review.publishedAt })) : [];
+            const reviews = systemReviews.concat(booksyReviews).sort((a, b) => (Date.parse(b.publishedAt || b.createdAt || '') || 0) - (Date.parse(a.publishedAt || a.createdAt || '') || 0));
             const total = reviews.length;
             const avg = total ? reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / total : 0;
             return { total, avg, reviews };
@@ -545,7 +554,7 @@
                                 : review.serviceDate ? new Date(`${review.serviceDate}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }) : t('dateNotRecorded');
                             return `
                             <article class="card">
-                                <div class="stars" aria-label="${Number(review.rating)} ${t('starsOf')}">${'★'.repeat(Math.max(0, Math.min(5, Number(review.rating) || 0)))}</div>
+                                <div class="stars" aria-label="${Number(review.rating)} ${t('starsOf')}">${'★'.repeat(Math.max(0, Math.min(5, Number(review.rating) || 0)))}</div>${review.source === 'booksy' ? '<span class="src-badge">★ Booksy</span>' : ''}
                                 <p class="bio-text">${escapeReview(review.text) || t('noComment')}</p>
                                 <div style="display:flex;align-items:center;gap:1rem;">
                                     <div style="position:relative;overflow:hidden;display:grid;place-items:center;width:48px;height:48px;flex-shrink:0;border-radius:50%;background:rgba(212,175,55,.12);color:var(--gold);">
