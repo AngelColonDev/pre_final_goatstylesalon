@@ -159,8 +159,8 @@
             },
             {
                 id: 'wilo',
-                name: 'Wilo',
-                alias: '',
+                name: 'Wilfredo Rivera Burgos',
+                alias: 'Wilo',
                 email: 'wilo@goatstylesalon.com',
                 phone: '939-324-2271',
                 specialty: [],
@@ -168,7 +168,7 @@
                 avatar: 'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1785203892/ddd23b62-7c16-46d3-bffd-fe2750215649_najb0v.jpg',
                 isAdmin: false,
                 active: true,
-                yearsExperience: 0,
+                yearsExperience: 1,
                 vipClients: 280,
                 schedule: SCHEDULE_TEXT,
                 weeklySchedule: [
@@ -342,8 +342,15 @@
             const legacy = savedBarber ? {
                 // Los correos pasaron de @gabystyle.com a @goatstylesalon.com.
                 email: /@gabystyle\.com$/i.test(savedBarber.email || '') ? defaultBarber.email : savedBarber.email,
-                // Valor anterior de experiencia de Gabriel (10) -> 14.
-                yearsExperience: defaultBarber.id === 'gabriel' && Number(savedBarber.yearsExperience) === 10 ? defaultBarber.yearsExperience : savedBarber.yearsExperience,
+                // Wilo: el dueño confirmó su nombre completo (antes solo salía el apodo),
+                // su apodo como alias y 1 año de experiencia (antes 0). Solo se corrige
+                // mientras lo guardado siga siendo el dato viejo; si el panel lo cambia, se respeta.
+                name: defaultBarber.id === 'wilo' && (!savedBarber.name || savedBarber.name === 'Wilo') ? defaultBarber.name : savedBarber.name,
+                alias: defaultBarber.id === 'wilo' && !savedBarber.alias ? defaultBarber.alias : savedBarber.alias,
+                // Valor anterior de experiencia de Gabriel (10) -> 14; Wilo 0 -> 1.
+                yearsExperience: defaultBarber.id === 'gabriel' && Number(savedBarber.yearsExperience) === 10 ? defaultBarber.yearsExperience
+                    : defaultBarber.id === 'wilo' && Number(savedBarber.yearsExperience) === 0 ? defaultBarber.yearsExperience
+                    : savedBarber.yearsExperience,
                 // Correccion ortografica de especialidades guardadas sin tilde.
                 specialty: (savedBarber.specialty || defaultBarber.specialty).map(item => SPECIALTY_FIXES[item] || item)
             } : {};

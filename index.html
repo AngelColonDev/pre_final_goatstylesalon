@@ -574,6 +574,15 @@
            9. PRODUCTS, TESTIMONIALS, FAQ, MAP
            ========================================= */
         .products-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 2rem; }
+        .drinks-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1.25rem; }
+        .drink-card { background: var(--black-2); border: 1px solid rgba(255,255,255,0.05); border-radius: 16px; padding: 1.75rem 1.25rem; text-align: center; display: grid; gap: 0.55rem; justify-items: center; transition: all 0.3s ease; }
+        body.light-mode .drink-card { background: #fff; box-shadow: var(--shadow-card); border: none; }
+        .drink-card:hover { transform: translateY(-5px); border-color: var(--gold-2); }
+        .drink-card .drink-icon { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 1.6rem; color: #111; background: linear-gradient(135deg, #f6dfa0 0%, #d4af37 62%, #87640f 100%); }
+        .drink-card h4 { font-family: var(--font-display); font-size: 1.15rem; margin: 0; }
+        .drink-card p { font-size: 0.85rem; color: #888; margin: 0; line-height: 1.55; }
+        .drinks-note { text-align: center; margin-top: 1.75rem; font-size: 0.95rem; color: #888; }
+        .drinks-note i { color: var(--gold-2); }
         .product-card { background: var(--black-2); border-radius: 16px; overflow: hidden; transition: all 0.3s ease; border: 1px solid rgba(255,255,255,0.05); }
         body.light-mode .product-card { background: #fff; box-shadow: var(--shadow-card); border: none; }
         .product-card:hover { transform: translateY(-5px); border-color: var(--gold-2); }
@@ -1089,6 +1098,44 @@
             </div>
         </section>
 
+        <!-- BEBIDAS -->
+        <section id="bebidas">
+            <div class="container section-shell">
+                <div class="section-header reveal">
+                    <h2><span data-i18n="drinksTitleA">Bebidas</span> <span class="text-gold" data-i18n="drinksTitleB">de Cortesía</span></h2>
+                    <p data-i18n="drinksSub">Mientras te atendemos, disfruta una bebida de la casa. Estas son las que tenemos disponibles:</p>
+                </div>
+                <div class="drinks-grid reveal">
+                    <article class="drink-card">
+                        <span class="drink-icon" aria-hidden="true"><i class="fas fa-mug-hot"></i></span>
+                        <h4 data-i18n="drinkCafe">Café</h4>
+                        <p data-i18n="drinkCafeDesc">Recién colado, como en casa.</p>
+                    </article>
+                    <article class="drink-card">
+                        <span class="drink-icon" aria-hidden="true"><i class="fas fa-blender"></i></span>
+                        <h4 data-i18n="drinkJugo">Jugo</h4>
+                        <p data-i18n="drinkJugoDesc">Bien frío para refrescarte.</p>
+                    </article>
+                    <article class="drink-card">
+                        <span class="drink-icon" aria-hidden="true"><i class="fas fa-glass-water"></i></span>
+                        <h4 data-i18n="drinkAgua">Agua</h4>
+                        <p data-i18n="drinkAguaDesc">Agua fría, siempre a la mano.</p>
+                    </article>
+                    <article class="drink-card">
+                        <span class="drink-icon" aria-hidden="true"><i class="fas fa-beer-mug-empty"></i></span>
+                        <h4 data-i18n="drinkCerveza">Cerveza</h4>
+                        <p data-i18n="drinkCervezaDesc">Para relajarte durante tu visita.</p>
+                    </article>
+                    <article class="drink-card">
+                        <span class="drink-icon" aria-hidden="true"><i class="fas fa-whiskey-glass"></i></span>
+                        <h4 data-i18n="drinkWhisky">Whisky</h4>
+                        <p data-i18n="drinkWhiskyDesc">Un trago con estilo, para clientes adultos.</p>
+                    </article>
+                </div>
+                <p class="drinks-note reveal"><i class="fas fa-circle-info" aria-hidden="true"></i> <span data-i18n="drinksNote">Al reservar en línea escoges tu bebida y tu barbero la tendrá lista cuando llegues.</span></p>
+            </div>
+        </section>
+
         <!-- NOSOTROS -->
         <section id="nosotros">
             <div class="container">
@@ -1341,16 +1388,16 @@
     </div>
 
     <script src="supabase-config.js?v=20261124b"></script>
-    <script src="shared-data.js?v=20261202e"></script>
-    <script src="supabase-sync.js?v=20261202b"></script>
+    <script src="shared-data.js?v=20261202f"></script>
+    <script src="supabase-sync.js?v=20261202f"></script>
     <script src="site-guard.js?v=20261124b"></script>
     <script src="password-policy.js?v=20261124b"></script>
     <script src="security.js?v=20261202c"></script>
     <script src="shared-forms.js?v=20261201a"></script>
-    <script src="booking-engine.js?v=20261202a"></script>
+    <script src="booking-engine.js?v=20261202f"></script>
     <script src="booksy-reviews.js?v=20261129a"></script>
     <script src="public-reviews.js?v=20261201a"></script>
-    <script src="booking-widget.js?v=20261202a"></script>
+    <script src="booking-widget.js?v=20261202f"></script>
     <script src="legal.js?v=20261201a"></script>
     <script src="legal-gate.js?v=20261125a"></script>
     <script src="site-chrome.js?v=20261201c"></script>
@@ -1364,6 +1411,7 @@
             videoTitle: "La Experiencia", viewAllServices: "Ver Todos Los Servicios", viewAllBarbers: "Ver Todos Los Barberos", barbersTitleA: "Nuestros", barbersTitleB: "Maestros", barbersSub: "Elige según especialidad, estilo y disponibilidad sin perderte en demasiada información.",
             aboutTitleA: "Historia de", aboutTitleB: "Excelencia", aboutP1: "GOAT STYLE SALON no es solo una barbería; es un santuario para el caballero moderno. Fundada con la visión de elevar el estándar de la barbería en Puerto Rico, nos hemos convertido en el lugar de confianza para figuras públicas, influencers y clientes exigentes.", aboutP2: "Nuestra filosofía se basa en la precisión milimétrica, la atención al detalle y una experiencia VIP que comienza desde el momento en que cruzas nuestras puertas.", aboutBtn: "Vive la Experiencia",
             productsTitleA: "Productos", productsTitleB: "Selectos", productsSub: "Cada barbero vende sus propios productos para mantener el look después de cada visita.", vipTitleA: "Clientes", vipSub: "Comentarios rápidos para que la confianza llegue antes de la reserva.", viewAllReviews: "Ver todas las reseñas",
+            drinksTitleA: "Bebidas", drinksTitleB: "de Cortesía", drinksSub: "Mientras te atendemos, disfruta una bebida de la casa. Estas son las que tenemos disponibles:", drinkCafe: "Café", drinkCafeDesc: "Recién colado, como en casa.", drinkJugo: "Jugo", drinkJugoDesc: "Bien frío para refrescarte.", drinkAgua: "Agua", drinkAguaDesc: "Agua fría, siempre a la mano.", drinkCerveza: "Cerveza", drinkCervezaDesc: "Para relajarte durante tu visita.", drinkWhisky: "Whisky", drinkWhiskyDesc: "Un trago con estilo, para clientes adultos.", drinksNote: "Al reservar en línea escoges tu bebida y tu barbero la tendrá lista cuando llegues.",
             reviewsTitleA: "Reseñas y", reviewsTitleB: "Actualizaciones", reviewsSub: "Comparte tu experiencia y visita la página dedicada de noticias de la barbería.", reviewFormTitle: "Deja tu reseña", reviewFormNote: "Escribe tu nombre completo, el servicio que te hiciste y tu opinión. Tú decides si se publica en la página; la barbería la revisa antes de publicarla.", fullName: "Nombre completo", fullNamePh: "Tu nombre y apellido", formService: "Servicio", ratingLabel: "Calificación", ratingGroup: "Calificación de 1 a 5 estrellas", star1: "1 estrella", star2: "2 estrellas", star3: "3 estrellas", star4: "4 estrellas", star5: "5 estrellas", yourOpinion: "Tu opinión", yourOpinionPh: "Cuéntanos cómo te fue", publishLegend: "¿Podemos publicar tu reseña en la página?", publishYes: "Sí, pueden publicarla con mi nombre", publishNo: "No, solo para la barbería", photoLabel: "Tu foto (opcional)", photoHelp: "JPG, PNG o WebP. Tu foto aparecerá junto a tu reseña si se publica.", sendReview: "Enviar reseña",
             shopNewsTitle: "Noticias de la barbería", shopNewsNote: "Visita la página completa de noticias para ver avisos, publicaciones y novedades del staff.", goToNews: "Ir a Noticias", latestUpdateTitle: "Última actualización",
             faqTitleA: "Preguntas", faqTitleB: "Frecuentes", faqQ1: "¿Necesito cita previa?", faqA1: "Sí, trabajamos exclusivamente con citas para garantizar la experiencia VIP de cada cliente.", faqQ2: "¿Manejan productos premium?", faqA2: "Vendemos productos seleccionados de la más alta calidad para el cuidado de tu cabello y barba.", faqQ3: "¿Dónde están ubicados?", faqA3: "Nos encontramos en Barranquitas, Puerto Rico.", faqQ4: "¿Puedo cancelar mi cita?", faqA4: "Sí. Comunícate con la barbería por teléfono o WhatsApp y te ayudamos a cancelarla o cambiarla.", faqQ5: "¿Cuánto tiempo dura un servicio VIP?", faqA5: "Depende de la opción elegida, pero los servicios VIP pueden durar desde 30 minutos hasta 2 horas y 45 minutos.", faqQ6: "¿Puedo elegir mi barbero favorito?", faqA6: "Claro, escoges tu barbero al reservar tu cita.", faqQ7: "¿Publican avisos importantes?", faqA7: "Sí, contamos con una página de noticias para cierres, horarios especiales y anuncios del equipo.", visitTitleA: "Visitanos en",
@@ -1377,6 +1425,7 @@
             videoTitle: "The Experience", viewAllServices: "View All Services", viewAllBarbers: "View All Barbers", barbersTitleA: "Our", barbersTitleB: "Masters", barbersSub: "Choose by specialty, style and availability without getting lost in too much information.",
             aboutTitleA: "A History of", aboutTitleB: "Excellence", aboutP1: "GOAT STYLE SALON is not just a barbershop; it is a sanctuary for the modern gentleman. Founded with the vision of raising the standard of barbering in Puerto Rico, we have become the trusted place for public figures, influencers and demanding clients.", aboutP2: "Our philosophy is based on millimetric precision, attention to detail and a VIP experience that begins the moment you walk through our doors.", aboutBtn: "Live the Experience",
             productsTitleA: "Selected", productsTitleB: "Products", productsSub: "Each barber sells his own products to keep your look after every visit.", vipTitleA: "VIP", vipSub: "Quick comments so trust arrives before you book.", viewAllReviews: "View all reviews",
+            drinksTitleA: "Drinks", drinksTitleB: "On the House", drinksSub: "While you get your cut, enjoy a drink on the house. These are the ones we have available:", drinkCafe: "Coffee", drinkCafeDesc: "Freshly brewed, just like home.", drinkJugo: "Juice", drinkJugoDesc: "Nice and cold to refresh you.", drinkAgua: "Water", drinkAguaDesc: "Cold water, always at hand.", drinkCerveza: "Beer", drinkCervezaDesc: "To relax during your visit.", drinkWhisky: "Whiskey", drinkWhiskyDesc: "A stylish pour, for adult clients.", drinksNote: "When you book online you pick your drink and your barber will have it ready when you arrive.",
             reviewsTitleA: "Reviews &", reviewsTitleB: "Updates", reviewsSub: "Share your experience and visit the barbershop's dedicated news page.", reviewFormTitle: "Leave your review", reviewFormNote: "Write your full name, the service you got and your opinion. You decide whether it is published on the page; the barbershop reviews it before publishing.", fullName: "Full name", fullNamePh: "Your first and last name", formService: "Service", ratingLabel: "Rating", ratingGroup: "Rating from 1 to 5 stars", star1: "1 star", star2: "2 stars", star3: "3 stars", star4: "4 stars", star5: "5 stars", yourOpinion: "Your opinion", yourOpinionPh: "Tell us how it went", publishLegend: "May we publish your review on the page?", publishYes: "Yes, you may publish it with my name", publishNo: "No, just for the barbershop", photoLabel: "Your photo (optional)", photoHelp: "JPG, PNG or WebP. Your photo will appear next to your review if it is published.", sendReview: "Send review",
             shopNewsTitle: "Barbershop news", shopNewsNote: "Visit the full news page to see notices, posts and staff updates.", goToNews: "Go to News", latestUpdateTitle: "Latest update",
             faqTitleA: "Frequently Asked", faqTitleB: "Questions", faqQ1: "Do I need an appointment?", faqA1: "Yes, we work by appointment only to guarantee every client's VIP experience.", faqQ2: "Do you carry premium products?", faqA2: "We sell selected top-quality products for the care of your hair and beard.", faqQ3: "Where are you located?", faqA3: "We are located in Barranquitas, Puerto Rico.", faqQ4: "Can I cancel my appointment?", faqA4: "Yes. Contact the barbershop by phone or WhatsApp and we will help you cancel or reschedule it.", faqQ5: "How long does a VIP service take?", faqA5: "It depends on the option you choose, but VIP services can last from 30 minutes to 2 hours and 45 minutes.", faqQ6: "Can I choose my favorite barber?", faqA6: "Of course, you pick your barber when you book your appointment.", faqQ7: "Do you post important notices?", faqA7: "Yes, we have a news page for closures, special hours and team announcements.", visitTitleA: "Visit us in",

@@ -185,6 +185,10 @@ alter table public.appointments add column if not exists attendance text;
 -- Foto de referencia opcional (JPEG reducido en el navegador) y opción "No sé cómo se llama el recorte".
 alter table public.appointments add column if not exists reference_photo text not null default '' check (length(reference_photo) <= 400000);
 alter table public.appointments add column if not exists unknown_cut boolean not null default false;
+-- Bebida de cortesía escogida al reservar y, si es alcohólica (18+), la foto
+-- de la identificación del cliente (mismo formato y tope que la de referencia).
+alter table public.appointments add column if not exists drink text not null default '';
+alter table public.appointments add column if not exists drink_id_url text not null default '' check (length(drink_id_url) <= 400000);
 alter table public.appointments add column if not exists end_time timestamptz;
 update public.appointments set end_time = date_time + make_interval(mins => duration) where end_time is null and date_time is not null;
 
@@ -1175,8 +1179,8 @@ insert into public.barbers (id, name, alias, email, phone, specialty, bio, avata
  'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783942759/449dcd8d-1026-4eef-b360-20464ed96cd6_l5ccyi.jpg', false, true, 8, 450, 'Martes a jueves 8:00 AM – 6:00 PM · Viernes 8:00 AM – 8:00 PM · Sábado 7:00 AM – 5:00 PM',
  '{"instagram":"https://www.instagram.com/darialexthebarber"}',
  '[{"id":"cert-darialex-1","name":"Barbero"},{"id":"cert-darialex-2","name":"Cosmetólogo"}]', '[]'),
-('wilo', 'Wilo', '', 'wilo@goatstylesalon.com', '939-324-2271', '{}', '',
- 'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1785203892/ddd23b62-7c16-46d3-bffd-fe2750215649_najb0v.jpg', false, true, 0, 280, 'Martes a jueves 8:00 AM – 6:00 PM · Viernes 8:00 AM – 8:00 PM · Sábado 7:00 AM – 5:00 PM',
+('wilo', 'Wilfredo Rivera Burgos', 'Wilo', 'wilo@goatstylesalon.com', '939-324-2271', '{}', '',
+ 'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1785203892/ddd23b62-7c16-46d3-bffd-fe2750215649_najb0v.jpg', false, true, 1, 280, 'Martes a jueves 8:00 AM – 6:00 PM · Viernes 8:00 AM – 8:00 PM · Sábado 7:00 AM – 5:00 PM',
  '{"instagram":"https://www.instagram.com/wilostudio6"}', '[]', '[]')
 on conflict (id) do nothing;
 

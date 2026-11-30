@@ -48,6 +48,15 @@
             sumName: 'Nombre', sumEmail: 'Correo', sumService: 'Servicio', sumServices: 'Servicios',
             sumBarber: 'Barbero', sumDate: 'Fecha', sumTime: 'Hora', sumDuration: 'Duración',
             sumPrice: 'Precio', sumPayInPerson: 'pago presencial',
+            sumDrink: 'Bebida',
+            drinkTitle: '¿Qué bebida quieres?',
+            drinkSub: 'Es cortesía de la casa. Tu barbero la tendrá lista cuando llegues.',
+            drinkNone: 'Sin bebida',
+            idTitle: 'Verificación de edad (18+)',
+            idText: 'Bebida alcohólica: debes ser mayor de edad (18+). Sube una foto de tu identificación.',
+            idUpload: 'Subir identificación', idChange: 'Cambiar identificación',
+            sumId: 'Identificación', sumIdAttached: 'Adjunta',
+            toastIdRequired: 'Elegiste una bebida alcohólica: sube una foto de tu identificación (18+) para confirmar, o escoge otra bebida.',
             sumPhoto: 'Foto de referencia', sumPhotoAttached: 'Adjunta', sumCode: 'Código',
             reviewTitle: 'Revisa tu cita',
             fullNameLabel: 'Nombre completo *', fullNamePlaceholder: 'Tu nombre y apellido',
@@ -122,6 +131,15 @@
             sumName: 'Name', sumEmail: 'Email', sumService: 'Service', sumServices: 'Services',
             sumBarber: 'Barber', sumDate: 'Date', sumTime: 'Time', sumDuration: 'Duration',
             sumPrice: 'Price', sumPayInPerson: 'pay in person',
+            sumDrink: 'Drink',
+            drinkTitle: 'Which drink would you like?',
+            drinkSub: 'It is on the house. Your barber will have it ready when you arrive.',
+            drinkNone: 'No drink',
+            idTitle: 'Age verification (18+)',
+            idText: 'Alcoholic drink: you must be of legal drinking age (18+). Upload a photo of your ID.',
+            idUpload: 'Upload ID', idChange: 'Change ID',
+            sumId: 'ID', sumIdAttached: 'Attached',
+            toastIdRequired: 'You picked an alcoholic drink: upload a photo of your ID (18+) to confirm, or choose another drink.',
             sumPhoto: 'Reference photo', sumPhotoAttached: 'Attached', sumCode: 'Code',
             reviewTitle: 'Review your appointment',
             fullNameLabel: 'Full name *', fullNamePlaceholder: 'Your first and last name',
@@ -322,6 +340,9 @@
             .bw-alert { padding: .8rem 1rem; border-radius: 12px; border: 1px solid rgba(241,190,93,.5); background: rgba(241,190,93,.08); font-size: .86rem; line-height: 1.55; }
             .bw-unknown { border-style: dashed; border-color: rgba(212,175,55,.55); }
             .bw-unknown .bw-q { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(212,175,55,.16); color: var(--bw-gold); font-size: 1rem; }
+            .bw-drinks { display: grid; gap: .55rem; }
+            .bw-drinks .bw-list { margin-top: .15rem; }
+            .bw-drink-icon { color: var(--bw-gold); font-size: 1.05rem; }
             .bw-photo { border: 1px dashed var(--bw-line); border-radius: 16px; padding: 1rem; display: grid; gap: .7rem; background: var(--bw-card); }
             .bw-photo-drop { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; }
             .bw-photo input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -372,6 +393,8 @@
             time: null,
             name: '',
             email: '',
+            drink: '',
+            drinkIdPhoto: '',
             notes: '',
             referencePhoto: '',
             result: null
@@ -604,6 +627,12 @@
                     <div><dt>${t('sumTime')}</dt><dd>${B().formatTime(time)}</dd></div>
                     <div><dt>${t('sumDuration')}</dt><dd>${B().formatDuration(duration())}</dd></div>
                     <div><dt>${t('sumPrice')}</dt><dd>${escapeHtml(B().priceLabel(services))} · ${t('sumPayInPerson')}</dd></div>
+                    ${appointment
+                        ? (appointment.drink ? `<div><dt>${t('sumDrink')}</dt><dd>${escapeHtml(B().drinkLabel(appointment.drink))}</dd></div>` : '')
+                        : (B().drinkApplies(services) ? `<div><dt>${t('sumDrink')}</dt><dd id="bw-sum-drink">${view.drink ? escapeHtml(B().drinkLabel(view.drink)) : '—'}</dd></div>` : '')}
+                    ${appointment
+                        ? (appointment.drinkIdPhoto ? `<div><dt>${t('sumId')}</dt><dd>${t('sumIdAttached')}</dd></div>` : '')
+                        : (B().drinkApplies(services) ? `<div id="bw-sum-id-row" ${view.drinkIdPhoto ? '' : 'style="display:none;"'}><dt>${t('sumId')}</dt><dd>${t('sumIdAttached')}</dd></div>` : '')}
                     ${(appointment ? appointment.referencePhoto : view.referencePhoto) ? `<div><dt>${t('sumPhoto')}</dt><dd>${t('sumPhotoAttached')}</dd></div>` : ''}
                     ${appointment ? `<div><dt>${t('sumCode')}</dt><dd>${escapeHtml(appointment.code)}</dd></div>` : ''}
                 </dl>
@@ -630,6 +659,32 @@
                         <label class="bw-field">${t('vipAddressLabel')}<textarea id="bw-vip-address" required placeholder="${t('vipAddressPlaceholder')}"></textarea></label>
                     </div>` : ''}
                 <label class="bw-field">${t('noteLabel')}<textarea id="bw-notes" maxlength="300" placeholder="${t('notePlaceholder')}">${escapeHtml(view.notes)}</textarea></label>
+                ${B().drinkApplies(services) ? `
+                <div class="bw-drinks">
+                    <strong style="font-size:.9rem;">${t('drinkTitle')}</strong>
+                    <p class="bw-sub">${t('drinkSub')}</p>
+                    <div class="bw-list">
+                        <label class="bw-option">
+                            <input type="radio" name="bw-drink" data-drink="" ${view.drink ? '' : 'checked'}>
+                            <span><strong>${t('drinkNone')}</strong></span>
+                            <span class="bw-drink-icon" aria-hidden="true"><i class="fas fa-ban"></i></span>
+                        </label>
+                        ${B().DRINKS.map(drink => `
+                        <label class="bw-option">
+                            <input type="radio" name="bw-drink" data-drink="${escapeHtml(drink.name)}" ${view.drink === drink.name ? 'checked' : ''}>
+                            <span><strong>${escapeHtml(B().drinkLabel(drink.name))}</strong></span>
+                            <span class="bw-drink-icon" aria-hidden="true"><i class="fas ${drink.icon}"></i></span>
+                        </label>`).join('')}
+                    </div>
+                </div>` : ''}
+                ${B().drinkApplies(services) ? `
+                <div class="bw-idcheck" id="bw-id-block" ${B().isAlcoholDrink(view.drink) ? '' : 'hidden'}>
+                    <div class="bw-photo">
+                        <strong style="font-size:.9rem;"><i class="fas fa-id-card" aria-hidden="true"></i> ${t('idTitle')}</strong>
+                        <span class="bw-sub">${t('idText')}</span>
+                        <div class="bw-photo-drop" id="bw-id-drop"></div>
+                    </div>
+                </div>` : ''}
                 <div class="bw-photo">
                     <strong style="font-size:.9rem;">${t('photoTitle')}</strong>
                     <span class="bw-sub">${t('photoHelp')}</span>
@@ -650,6 +705,42 @@
             root.querySelector('#bw-name').addEventListener('input', event => { view.name = event.target.value; });
             root.querySelector('#bw-email').addEventListener('input', event => { view.email = event.target.value; });
             root.querySelector('#bw-notes').addEventListener('input', event => { view.notes = event.target.value; });
+            // Verificación de edad (18+): la foto de la identificación solo se
+            // pide con bebidas alcohólicas. Se pinta en su sitio (sin recargar
+            // el paso, para no perder lo ya escrito) y al cambiar a una bebida
+            // sin alcohol — o a ninguna — la foto pendiente se borra y el
+            // bloque se oculta.
+            const paintIdDrop = () => {
+                const drop = root.querySelector('#bw-id-drop');
+                if (drop) {
+                    drop.innerHTML = `
+                        ${view.drinkIdPhoto ? `<span class="bw-photo-preview"><img src="${view.drinkIdPhoto}" alt="${t('idTitle')}"><button type="button" data-id-remove aria-label="${t('removePhoto')}"><i class="fas fa-times"></i></button></span>` : ''}
+                        <label class="bw-btn" style="position:relative;"><i class="fas fa-camera"></i> ${view.drinkIdPhoto ? t('idChange') : t('idUpload')}<input type="file" id="bw-id-photo" accept="image/*"></label>`;
+                    drop.querySelector('#bw-id-photo').addEventListener('change', async event => {
+                        const file = event.target.files && event.target.files[0];
+                        if (!file) return;
+                        try {
+                            view.drinkIdPhoto = await compressPhoto(file);
+                            paintIdDrop();
+                        } catch (error) {
+                            Data().toast(error.userMessage || t('photoReadError'), 'error');
+                        }
+                    });
+                    drop.querySelector('[data-id-remove]')?.addEventListener('click', () => { view.drinkIdPhoto = ''; paintIdDrop(); });
+                }
+                const row = root.querySelector('#bw-sum-id-row');
+                if (row) row.style.display = view.drinkIdPhoto ? '' : 'none';
+            };
+            paintIdDrop();
+            root.querySelectorAll('[data-drink]').forEach(input => input.addEventListener('change', () => {
+                view.drink = input.dataset.drink || '';
+                const cell = root.querySelector('#bw-sum-drink');
+                if (cell) cell.textContent = view.drink ? B().drinkLabel(view.drink) : '—';
+                const alcohol = B().isAlcoholDrink(view.drink);
+                if (!alcohol && view.drinkIdPhoto) { view.drinkIdPhoto = ''; paintIdDrop(); }
+                const block = root.querySelector('#bw-id-block');
+                if (block) block.hidden = !alcohol;
+            }));
             root.querySelector('#bw-photo').addEventListener('change', async event => {
                 const file = event.target.files && event.target.files[0];
                 if (!file) return;
@@ -693,6 +784,14 @@
                 Data().toast(t('toastVip'), 'warning');
                 return;
             }
+            // Bebida alcohólica sin identificación (18+): no se confirma. El
+            // cliente sube la foto o cambia a una bebida sin alcohol.
+            if (B().isAlcoholDrink(view.drink) && !view.drinkIdPhoto) {
+                Data().toast(t('toastIdRequired'), 'warning');
+                const block = root.querySelector('#bw-id-block');
+                if (block) { block.hidden = false; block.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+                return;
+            }
             const button = root.querySelector('[data-confirm]');
             button.disabled = true;
             button.textContent = t('confirmingBtn');
@@ -708,6 +807,8 @@
                         walkIn: { name: view.name, email: view.email }, barberId: view.barberId, services: B().findServices(view.services, state),
                         date: view.date, time: view.time, source: 'online',
                         notes: root.querySelector('#bw-notes').value.trim(),
+                        drink: view.drink || '',
+                        drinkIdPhoto: view.drinkIdPhoto || '',
                         referencePhoto: view.referencePhoto || '',
                         vipDetails: vipTown ? { town: vipTown.value, address: vipAddress.value.trim(), guests: root.querySelector('#bw-vip-guests').value } : null
                     });
@@ -886,7 +987,7 @@
                 });
             }
             root.querySelector('[data-again]').addEventListener('click', () => {
-                Object.assign(view, { step: 1, services: [], barberId: null, date: null, time: null, result: null, notes: '', referencePhoto: '', email: '' });
+                Object.assign(view, { step: 1, services: [], barberId: null, date: null, time: null, result: null, notes: '', drink: '', drinkIdPhoto: '', referencePhoto: '', email: '' });
                 go(1);
             });
         }
