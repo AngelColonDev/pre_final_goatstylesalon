@@ -39,6 +39,10 @@
         .booksy-text { margin: .6rem 0; line-height: 1.6; }
         .booksy-meta { color: var(--theme-muted); font-size: .9rem; margin: 0; }
         .booksy-src { color: var(--theme-muted); font-size: .9rem; }
+        .review-source { margin-top: .9rem; }
+        .review-source-badge { display: inline-block; padding: .28rem .7rem; border-radius: 999px; border: 1px solid var(--theme-line); color: var(--theme-gold); font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; }
+        body.light-mode .review-source-badge { color: #8a6d1f; }
+        .booksy-src-note { color: var(--theme-muted); line-height: 1.6; margin: -.75rem 0 2rem; }
         @media (max-width: 650px) {
             .review-summary, .review-list { grid-template-columns: 1fr; }
             .review-summary { gap: 1rem; }
@@ -65,24 +69,7 @@
                 <div class="review-list" id="review-list"></div>
             </section>
         </div>
-        <section class="booksy-section" aria-labelledby="booksy-heading">
-            <h2 id="booksy-heading">Reseñas en Booksy</h2>
-            <p class="booksy-intro"><strong>4.9 ★</strong> — 158 reseñas de clientes en Booksy. Estas son algunas, copiadas tal como las escribieron:</p>
-            <div class="booksy-list">
-                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Excelente servicio y el mejor ambienté”</p><p class="booksy-meta"><strong>Ricardo</strong> · con Wilo · Corte sencillo</p></article>
-                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Excelente servicio 100% recomendado”</p><p class="booksy-meta"><strong>Christian J.</strong> · con Gaby · Corte y barba</p></article>
-                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Servicio al cliente 100% recomendado”</p><p class="booksy-meta"><strong>Jadiel</strong> · con Darialex · Corte sencillo</p></article>
-                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“El hombre súper buena gente y atento me dejó clean, recomendado 100%”</p><p class="booksy-meta"><strong>Andrea</strong> · con Darialex · Corte y barba</p></article>
-                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Me encanta! Tienen tanta paciencia con los niños y disposición.”</p><p class="booksy-meta"><strong>GISELLE</strong> · con Darialex · Corte sencillo</p></article>
-                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Excellent service and very pleasant atmosphere.”</p><p class="booksy-meta"><strong>Edwin</strong> · con Wilo · Corte sencillo</p></article>
-                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Excelente trato y servicio! 🔥💯”</p><p class="booksy-meta"><strong>Jireh</strong> · con Darialex · Corte y barba</p></article>
-                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“El más duro de bqts 🔥”</p><p class="booksy-meta"><strong>Jose</strong> · con Gaby · Corte sencillo</p></article>
-                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Excelente servicio 💪🏻🔥🔥”</p><p class="booksy-meta"><strong>James</strong> · con Wilo · Corte sencillo</p></article>
-                <article class="booksy-card"><div class="booksy-stars" aria-label="5 de 5 estrellas">★★★★★</div><p class="booksy-text">“Son unos profesionales”</p><p class="booksy-meta"><strong>Ruth</strong> · con Darialex · Corte sencillo</p></article>
-            </div>
-            <p><a href="https://booksy.com/en-us/557273_gaby-style-salon_barber-shop_107091_barranquitas" target="_blank" rel="noopener">Leer las 158 reseñas en Booksy →</a></p>
-            <p class="booksy-src">Fuente: Booksy — Gaby Style Salón, 8214 PR-156, Barranquitas.</p>
-        </section>
+            <p class="booksy-src-note">El conteo incluye las reseñas publicadas en esta aplicación y las 158 de nuestro perfil de Booksy; las de Booksy llevan la insignia «★ Booksy». <a href="https://booksy.com/en-us/557273_gaby-style-salon_barber-shop_107091_barranquitas" target="_blank" rel="noopener">Verlas en Booksy →</a></p>
     </main>
     <footer data-site-footer></footer>
 
@@ -92,6 +79,7 @@
     <script src="site-guard.js?v=20261124b"></script>
     <script src="shared-preferences.js?v=20261124b"></script>
     <script src="booking-engine.js?v=20261124d"></script>
+    <script src="booksy-reviews.js?v=20261129a"></script>
     <script src="public-reviews.js?v=20261124b"></script>
     <script src="legal.js?v=20261124b"></script>
     <script src="site-chrome.js?v=20261124f"></script>
@@ -122,13 +110,29 @@
                 });
                 clearFilter.hidden = !activeRating;
                 document.getElementById('reviews-heading').textContent = activeRating ? `Reseñas de ${ratingLabel(activeRating)}` : 'Todas las reseñas';
-                document.getElementById('review-list').innerHTML = visible.map(review => card(review, state)).join('') ||
+                document.getElementById('review-list').innerHTML = visible.map(review => {
+                    const html = card(review, state);
+                    return review.source === 'booksy'
+                        ? html.replace('<dl class="vip-review-details">', '<p class="review-source"><span class="review-source-badge">★ Booksy</span></p><dl class="vip-review-details">')
+                        : html;
+                }).join('') ||
                     `<p>${activeRating ? 'Todavía no hay reseñas con esa calificación.' : 'Todavía no hay reseñas publicadas.'}</p>`;
             }
 
             function refresh() {
                 state = window.GabyData.getState();
-                reviews = list(state);
+                // Conteo y lista combinados: reseñas de la aplicación (de las de
+                // Ángel solo una, como pidió) más las 158 de Booksy, completas.
+                let angelShown = false;
+                const systemReviews = list(state).filter(review => {
+                    const author = String(review.clientName || '').toLowerCase();
+                    if (!author.includes('angel') && !author.includes('ángel')) return true;
+                    if (angelShown) return false;
+                    angelShown = true;
+                    return true;
+                });
+                const when = review => Date.parse(review.publishedAt || review.createdAt || '') || 0;
+                reviews = systemReviews.concat(window.BOOKSY_REVIEWS || []).slice().sort((a, b) => when(b) - when(a));
                 const counts = [0, 0, 0, 0, 0, 0];
                 reviews.forEach(review => {
                     const rating = Number(review.rating);
