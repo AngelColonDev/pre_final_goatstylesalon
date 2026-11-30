@@ -1995,22 +1995,21 @@
 
     // ---------------------------------------------------------------------
     // Notificaciones push en el teléfono del barbero.
-    // Hasta ahora la única pantalla que activaba el push era la de ajustes
-    // de la app pública (settings-notifications.html), pensada para el
-    // cliente: el barbero nunca pasaba por ahí con su sesión del personal,
-    // así que ningún token quedaba vinculado a un barbero (push_tokens con
-    // barber_id = 0) y los avisos dirigidos a barberos no tenían destino.
-    // Aquí se reusa el MISMO camino de la app pública: notifications.js
-    // (GabyNotifications.enablePush) y la RPC register_push_token. La RPC
-    // no recibe el barbero por parámetro a propósito: lo saca de la sesión
-    // (my_barber_id()), y start() ya validó con GabyCloud.requireStaff()
-    // que la sesión es la del barbero de ESTE panel, así que el token queda
-    // registrado como el teléfono de ese barbero y de ningún otro.
+    // REGLA (dueño, 2026-12-02): un teléfono solo recibe los avisos de un
+    // barbero si alguien tocó DELIBERADAMENTE el botón «Activar
+    // notificaciones en este teléfono» de ESTE panel en ESE teléfono.
+    // Iniciar sesión en el panel NO vincula nada: antes, al cargar el panel
+    // se volvía a registrar el token en silencio y la RPC deducía el
+    // barbero de la sesión, así que el teléfono de quien solo entraba a
+    // probar el panel (el dueño, en el de Gaby) quedaba atado a ese barbero
+    // y recibía sus avisos. Por eso aquí NO hay registro silencioso al
+    // cargar: el único registro con vinculación sale del botón, que pasa el
+    // barbero de este panel como reclamo explícito a enablePush()
+    // ({ barberId: config.role }); la RPC lo valida contra la sesión (debe
+    // ser el barbero de la propia sesión) antes de vincular.
     // ---------------------------------------------------------------------
     const STAFF_PUSH_STAMP_KEY = 'gs_push_staff_at';
     let staffNotificationsPromise = null;
-    let staffPushRefreshed = false;
-    let staffPushRefreshing = false;
 
     // Carga notifications.js una sola vez (el mismo patrón con el que app.js
     // carga este archivo). Si ya está en la página, no se vuelve a cargar.
@@ -2019,7 +2018,7 @@
         if (staffNotificationsPromise) return staffNotificationsPromise;
         staffNotificationsPromise = new Promise(resolve => {
             const script = document.createElement('script');
-            script.src = '../../notifications.js?v=20261124e';
+            script.src = '../../notifications.js?v=20261202b';
             script.onload = () => resolve(window.GabyNotifications || null);
             script.onerror = () => { staffNotificationsPromise = null; resolve(null); };
             document.head.appendChild(script);
@@ -2096,9 +2095,11 @@
             if (button) { button.disabled = false; button.textContent = 'Activar notificaciones'; }
             return;
         }
-        const result = await N.enablePush().catch(() => null);
+        // ÚNICA vía de vinculación: el reclamo explícito lleva el barbero de
+        // este panel (start() ya validó con requireStaff() que la sesión es
+        // la de este barbero, y la RPC lo vuelve a validar en el servidor).
+        const result = await N.enablePush({ barberId: config.role }).catch(() => null);
         if (result && result.ok) {
-            staffPushRefreshed = true;
             staffPushSetStamp();
             window.GabyData.toast('Notificaciones activadas en este teléfono.', 'success');
             paintStaffPushCard(card);
@@ -2142,36 +2143,16 @@
         }
         paintStaffPushCard(card);
         card.querySelector('[data-staff-push-activate]')?.addEventListener('click', () => activateStaffPush(card));
-        staffPushSilentRefresh();
     }
 
-    // Al cargar el panel: si el navegador ya dio el permiso, el token se
-    // vuelve a registrar en silencio con la sesión de este panel. Así, un
-    // teléfono que activó el push como cliente (sin barbero) queda vinculado
-    // a su barbero la primera vez que abre su panel, sin tocar nada. Pedir
-    // el permiso nunca se hace aquí: eso solo pasa al tocar el botón.
-    async function staffPushSilentRefresh() {
-        // La marca "en curso" se pone sincrónica: renderSection() y start()
-        // pueden llamarla casi a la vez y el registro debe salir una sola vez.
-        if (staffPushRefreshed || staffPushRefreshing) return;
-        if (!('Notification' in window) || Notification.permission !== 'granted') return;
-        staffPushRefreshing = true;
-        try {
-            const N = await loadStaffNotifications();
-            if (!N || typeof N.enablePush !== 'function') return;
-            // Con el permiso ya concedido, enablePush() no muestra ningún aviso:
-            // solo renueva el token y lo registra con el barbero de la sesión.
-            const result = await N.enablePush().catch(() => null);
-            if (result && result.ok) {
-                staffPushRefreshed = true;
-                staffPushSetStamp();
-                const card = document.querySelector('[data-staff-push-card]');
-                if (card) paintStaffPushCard(card);
-            }
-        } finally {
-            staffPushRefreshing = false;
-        }
-    }
+    // SIN registro silencioso al cargar el panel (eliminado a propósito):
+    // la versión anterior volvía a registrar el token con la sesión de este
+    // panel en cuanto se abría, y eso vinculaba el teléfono a este barbero
+    // sin que nadie tocara el botón — justo lo que la regla del dueño
+    // prohíbe. La tarjeta solo PINTA el estado local (staffPushState lee el
+    // id guardado en este aparato, sin escribir nada en el servidor); la
+    // vinculación ocurre únicamente en activateStaffPush(), con el toque
+    // deliberado del botón.
 
     async function start() {
         if (window.GabyCloud && window.GabyCloud.enabled) {
@@ -2186,7 +2167,6 @@
         }
         renderShell();
         renderSection();
-        staffPushSilentRefresh();
         const entry = new URLSearchParams(window.location.search);
         const requestedSection = entry.get('section');
         const section = ['products', 'providers', 'reports', 'news'].includes(requestedSection) ? 'inventory'

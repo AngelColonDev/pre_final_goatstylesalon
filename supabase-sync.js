@@ -740,15 +740,42 @@
     // de la fila o null si no se pudo registrar. Nunca lanza: si falla, el
     // push queda como estaba y se reintentará en la próxima apertura.
     // Sin configuración de Supabase no hace nada.
-    async function registerPushToken(endpoint, codes, userAgent) {
+    //
+    // El cuarto argumento declara la INTENCIÓN de vinculación, y es la única
+    // vía por la que un teléfono queda atado a un barbero:
+    // - intent.barberClaim: id del barbero SOLO cuando quien llama es el
+    //   botón «Activar notificaciones en este teléfono» del panel de ese
+    //   barbero. La RPC lo valida contra la sesión (debe ser el barbero de
+    //   la propia sesión); un reclamo ajeno no vincula.
+    // - intent.clientIntent: true en la activación explícita como cliente
+    //   (ajustes de la app): desvincula el teléfono de cualquier barbero.
+    // - Sin intención (renovaciones automáticas): la RPC renueva códigos y
+    //   agente sin crear ni quitar vinculación. Iniciar sesión como personal
+    //   NUNCA vincula por sí solo: la sesión ya no se consulta para esto.
+    async function registerPushToken(endpoint, codes, userAgent, intent) {
         try {
             if (!endpoint) return null;
             const list = Array.isArray(codes) ? codes.filter(Boolean) : [];
             const client = await getClient();
             if (!client) return null;
-            const { data, error } = await client.rpc('register_push_token', { p_endpoint: endpoint, p_codes: list, p_user_agent: userAgent || '' });
-            if (error) throw error;
-            return (typeof data === 'string' && data) ? data : null;
+            const claim = (intent && typeof intent.barberClaim === 'string' && intent.barberClaim) ? intent.barberClaim : null;
+            let result = await client.rpc('register_push_token', {
+                p_endpoint: endpoint,
+                p_codes: list,
+                p_user_agent: userAgent || '',
+                p_barber_claim: claim,
+                p_client_intent: Boolean(intent && intent.clientIntent)
+            });
+            if (result.error) {
+                // Migración aún no aplicada: la RPC vieja no conoce los
+                // parámetros de intención y la llamada falla. Se reintenta
+                // sin ellos para que el registro siga funcionando; la
+                // vinculación queda gobernada por la migración en cuanto
+                // se aplique (y el panel ya no registra en silencio).
+                result = await client.rpc('register_push_token', { p_endpoint: endpoint, p_codes: list, p_user_agent: userAgent || '' });
+            }
+            if (result.error) throw result.error;
+            return (typeof result.data === 'string' && result.data) ? result.data : null;
         } catch (error) {
             console.error('[GabyCloud] No se pudo registrar el token push en el servidor:', error);
             return null;
