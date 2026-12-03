@@ -230,13 +230,98 @@
         wilo: 'https://submit-form.com/SPFHqNvbZ'
     };
 
+    // Cloudflare Turnstile (anti-spam): FormSpark solo valida el challenge si
+    // el envío AJAX trae la respuesta del widget como `cf-turnstile-response`.
+    // La site key es pública y vive en supabase-config.js
+    // (window.GABY_TURNSTILE.siteKey); la secreta va solo en el panel de
+    // FormSpark. Sin site key configurada no se carga nada y todo funciona
+    // como siempre. Turnstile NUNCA bloquea la reserva: si no carga, si el
+    // widget no está o si la respuesta sale vacía, el aviso por correo se
+    // envía igual que hoy y la cita se guarda igual.
+    let turnstileWidgetId = null;
+    let turnstileToken = '';
+    let turnstileScriptRequested = false;
+
+    function turnstileSiteKey() {
+        try {
+            const key = window.GABY_TURNSTILE && window.GABY_TURNSTILE.siteKey;
+            return typeof key === 'string' ? key.trim() : '';
+        } catch (_) { return ''; }
+    }
+
+    function loadTurnstileScript() {
+        if (!turnstileSiteKey() || turnstileScriptRequested) return;
+        turnstileScriptRequested = true;
+        try {
+            const script = document.createElement('script');
+            script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+            script.async = true;
+            script.defer = true;
+            document.head.appendChild(script);
+        } catch (_) { /* Turnstile nunca bloquea la reserva */ }
+    }
+
+    // Pinta el widget en el paso de confirmación (paso 4). Solo actúa si hay
+    // site key; el script puede tardar en llegar, así que se reintenta unas
+    // veces y se rinde en silencio.
+    function mountTurnstile(container) {
+        if (!container || !turnstileSiteKey()) return;
+        loadTurnstileScript();
+        try {
+            if (window.turnstile && turnstileWidgetId !== null) {
+                window.turnstile.remove(turnstileWidgetId);
+            }
+        } catch (_) { /* el widget anterior ya no existe: se sigue */ }
+        turnstileWidgetId = null;
+        turnstileToken = '';
+        let attempts = 0;
+        const tryRender = () => {
+            try {
+                if (window.turnstile && typeof window.turnstile.render === 'function') {
+                    turnstileWidgetId = window.turnstile.render(container, {
+                        sitekey: turnstileSiteKey(),
+                        callback: token => { turnstileToken = token || ''; },
+                        'expired-callback': () => { turnstileToken = ''; },
+                        'error-callback': () => { turnstileToken = ''; }
+                    });
+                    return;
+                }
+            } catch (_) { return; /* Turnstile nunca bloquea la reserva */ }
+            attempts += 1;
+            if (attempts < 25 && container.isConnected) setTimeout(tryRender, 300);
+        };
+        tryRender();
+    }
+
+    // La respuesta vigente del widget: primero la que dé la API en el momento
+    // (el paso 5 ya repintó la pantalla y el contenedor pudo desaparecer) y
+    // si no, la última que dejó el callback del widget.
+    function currentTurnstileToken() {
+        try {
+            if (window.turnstile && typeof window.turnstile.getResponse === 'function' && turnstileWidgetId !== null) {
+                const fresh = window.turnstile.getResponse(turnstileWidgetId);
+                if (fresh) return fresh;
+            }
+        } catch (_) { /* se usa la respuesta guardada */ }
+        return turnstileToken || '';
+    }
+
+    function resetTurnstile() {
+        turnstileToken = '';
+        try {
+            if (window.turnstile && typeof window.turnstile.reset === 'function' && turnstileWidgetId !== null) {
+                window.turnstile.reset(turnstileWidgetId);
+            }
+        } catch (_) { /* Turnstile nunca bloquea la reserva */ }
+    }
+
     // Aviso por correo al barbero cuando se crea una cita en línea. Nunca
     // bloquea la reserva: se envía en segundo plano y cualquier error se ignora.
     function notifyBarberByEmail(appointment) {
         try {
             const url = appointment && FORMSPARK_URLS[appointment.barber];
             if (!url || !appointment.code) return;
-            const body = new URLSearchParams({
+            const fields = {
                 nombre: appointment.client || '',
                 // PR #17 (E): el correo del cliente va con el campo `email`: es el que
                 // FormSpark usa para la confirmación automática al remitente
@@ -247,8 +332,15 @@
                 fecha: String(appointment.dateTime || '').slice(0, 10),
                 hora: String(appointment.dateTime || '').slice(11, 16),
                 codigo: appointment.code
-            });
+            };
+            // Respuesta de Turnstile para que FormSpark valide el challenge.
+            // Si no hay widget o la respuesta sale vacía, el campo no se añade
+            // y el aviso sale como siempre.
+            const tsResponse = currentTurnstileToken();
+            if (tsResponse) fields['cf-turnstile-response'] = tsResponse;
+            const body = new URLSearchParams(fields);
             fetch(url, { method: 'POST', body, keepalive: true }).catch(() => {});
+            resetTurnstile();
         } catch (_) { /* el correo nunca bloquea la reserva */ }
     }
 
@@ -320,6 +412,8 @@
             .bw-grid { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
             .bw-check { display: flex; gap: .6rem; align-items: flex-start; font-size: .85rem; line-height: 1.5; cursor: pointer; }
             .bw-check input { margin-top: .2rem; width: 17px; height: 17px; accent-color: var(--bw-gold); flex-shrink: 0; }
+            .bw-turnstile { display: grid; justify-items: center; }
+            .bw-turnstile:empty { display: none; }
             .bw-actions { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: space-between; align-items: center; }
             .bw-btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; border-radius: 999px; padding: .85rem 1.4rem; font: inherit; font-weight: 800; font-size: .88rem; cursor: pointer; border: 1px solid rgba(212,175,55,.45); background: transparent; color: inherit; text-decoration: none; }
             .bw-btn.primary { background: linear-gradient(135deg, #f6dfa0 0%, #d4af37 62%, #87640f 100%); color: #111; border-color: transparent; }
@@ -696,6 +790,7 @@
                 <div class="booking-summary">${window.GabyLegal ? window.GabyLegal.bookingSummaryHtml(services) : ''}</div>
                 <label class="bw-check"><input type="checkbox" id="bw-agree"><span>${t('agreeText')}</span></label>
                 <p class="bw-sub">${t('changeCancelNote')}</p>
+                <div class="bw-turnstile" id="bw-turnstile"></div>
                 <div class="bw-actions">
                     <button class="bw-btn" type="button" data-back><i class="fas fa-arrow-left"></i> ${t('back')}</button>
                     <button class="bw-btn primary" type="button" data-confirm><i class="fas fa-check"></i> ${t('confirmBtn')}</button>
@@ -755,6 +850,9 @@
             });
             root.querySelector('[data-photo-remove]')?.addEventListener('click', () => { view.referencePhoto = ''; renderReview(); });
             root.querySelector('[data-confirm]').addEventListener('click', confirm);
+            // Turnstile (anti-spam del aviso por correo): el widget va en este
+            // paso de confirmación; sin site key configurada no se pinta nada.
+            mountTurnstile(root.querySelector('#bw-turnstile'));
         }
 
         async function confirm() {
