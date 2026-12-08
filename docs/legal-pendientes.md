@@ -1,6 +1,6 @@
 # Documentos legales de GOAT Style Salon — registro de cierre
 
-Este documento interno deja constancia de que los documentos legales de la plataforma quedaron completos y vigentes el **1 de diciembre de 2026**. Su función es registrar los valores finales utilizados, no solicitar tareas.
+Este documento interno deja constancia de que los documentos legales de la plataforma quedaron completos y vigentes el **19 de diciembre de 2026** (fecha oficial de publicación; actualizado desde el 1 de diciembre de 2026). Su función es registrar los valores finales utilizados, no solicitar tareas.
 
 ## Documentos vigentes
 
@@ -15,12 +15,12 @@ Este documento interno deja constancia de que los documentos legales de la plata
 
 ## Vigencia y versiones
 
-- Fecha de entrada en vigor: 1 de diciembre de 2026.
-- Última actualización: 1 de diciembre de 2026.
-- Versión de Términos: 2026-12-01.
-- Versión de Privacidad: 2026-12-01.
-- Versión de la Política de Reservas: 2026-12-01.
-- Versión de Cookies: 2026-12-01.
+- Fecha de entrada en vigor: 19 de diciembre de 2026.
+- Última actualización: 19 de diciembre de 2026.
+- Versión de Términos: 2026-12-19.
+- Versión de Privacidad: 2026-12-19.
+- Versión de la Política de Reservas: 2026-12-19.
+- Versión de Cookies: 2026-12-19.
 - Estado de la configuración (`draft` en `legal.js`): `false` — documentos vigentes.
 
 ## Valores finales utilizados

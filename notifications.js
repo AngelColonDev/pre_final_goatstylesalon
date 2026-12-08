@@ -141,8 +141,10 @@
         const list = withLocalReads(allNotifications());
         if (isStaff()) {
             const mine = myBarberId();
-            const admin = Boolean(window.GabyCloud.staffRole && window.GabyCloud.staffRole.is_admin);
-            return list.filter(n => n.audience === 'staff' && (admin || !n.barberId || n.barberId === mine));
+            // Destinatario estricto (dueño, 2026-12-08): solo los avisos de
+            // ESTE barbero y los generales del personal (sin barbero). Antes
+            // el admin veía también los dirigidos a otros barberos.
+            return list.filter(n => n.audience === 'staff' && (!n.barberId || n.barberId === mine));
         }
         const codes = myCodes();
         if (!codes.length) return list.filter(n => n.audience === 'app');
@@ -178,6 +180,12 @@
             if (item && item.appointmentCode && window.GabyCloud && typeof window.GabyCloud.markNotificationsRead === 'function') {
                 window.GabyCloud.markNotificationsRead([id], [item.appointmentCode]);
             }
+            // Avisos del personal: el leído es POR BARBERO y vive en la base de
+            // datos (notification_reads). Sin esto, el panel volvía a mostrar
+            // el aviso como no leído al recargar (el readBy local no se sube).
+            if (item && item.audience === 'staff' && window.GabyCloud && typeof window.GabyCloud.markStaffNotificationsRead === 'function') {
+                window.GabyCloud.markStaffNotificationsRead([id]);
+            }
         } catch (_) { /* el aviso ya está marcado en este navegador */ }
     }
 
@@ -194,6 +202,10 @@
         try {
             if (codes.length && window.GabyCloud && typeof window.GabyCloud.markNotificationsRead === 'function') {
                 window.GabyCloud.markNotificationsRead([...ids], codes);
+            }
+            const staffIds = visible.filter(n => n.audience === 'staff').map(n => n.id);
+            if (staffIds.length && window.GabyCloud && typeof window.GabyCloud.markStaffNotificationsRead === 'function') {
+                window.GabyCloud.markStaffNotificationsRead(staffIds);
             }
         } catch (_) { /* los avisos ya están marcados en este navegador */ }
     }
