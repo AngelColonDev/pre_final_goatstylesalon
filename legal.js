@@ -1,21 +1,21 @@
 (function () {
     // =========================================================================
     // CONFIGURACIÓN LEGAL — configuración completa y vigente desde el
-    // 1 de diciembre de 2026. Todos los valores de este bloque son finales
+    // 19 de diciembre de 2026. Todos los valores de este bloque son finales
     // y verdaderos, y se muestran en las páginas legales.
     // Ver docs/legal-pendientes.md para el registro de cierre con los
     // valores finales utilizados.
     // =========================================================================
     const config = {
-        // Documentos vigentes desde el 1 de diciembre de 2026.
+        // Documentos vigentes desde el 19 de diciembre de 2026.
         draft: false,
         // Cambia esta versión cada vez que haya un cambio material en Terminos/Privacidad.
-        termsVersion: '2026-12-01',
-        privacyVersion: '2026-12-01',
-        bookingPolicyVersion: '2026-12-01',
-        cookieVersion: '2026-12-01',
-        lastUpdated: '1 de diciembre de 2026',
-        effectiveDate: '1 de diciembre de 2026',
+        termsVersion: '2026-12-19',
+        privacyVersion: '2026-12-19',
+        bookingPolicyVersion: '2026-12-19',
+        cookieVersion: '2026-12-19',
+        lastUpdated: '19 de diciembre de 2026',
+        effectiveDate: '19 de diciembre de 2026',
 
         legalName: 'Gabriel Andres Ortiz',
         tradeName: 'Goat Style Salon',

@@ -989,7 +989,6 @@
                                         <td>
                                             <button class="action-btn approve" data-client-edit="${client.id}">Editar</button>
                                             <button class="action-btn reject" data-client-view="${client.id}">Ver</button>
-                                            <button class="action-btn notify" data-client-crm="${client.id}">Ficha CRM</button>
                                         </td>
                                     </tr>
                                 `).join('') : '<tr><td colspan="5" class="empty">No hay clientes.</td></tr>'}
@@ -1074,21 +1073,6 @@
                 selectedClientId = button.dataset.clientView;
                 editingClientId = '';
                 renderSection();
-            });
-        });
-        document.querySelectorAll('[data-client-crm]').forEach(button => {
-            button.addEventListener('click', () => {
-                const client = getClientById(button.dataset.clientCrm);
-                if (!client) return;
-                const params = new URLSearchParams({
-                    id: client.id,
-                    name: client.name || '',
-                    phone: client.phone || '',
-                    email: client.email || '',
-                    birthDate: client.birthDate || '',
-                    barber: client.preferredBarber || 'gabriel'
-                });
-                window.open(`../../crm/dist/index.html?${params.toString()}`, `crm_${client.id}`, 'width=1400,height=900');
             });
         });
         const form = document.getElementById('client-form');
@@ -1803,12 +1787,6 @@
             calculateAge,
             renderBarberDirectLinks,
             notifyAppointmentClient,
-            openCrm: clientId => {
-                const client = getClientById(clientId);
-                if (!client) return;
-                const params = new URLSearchParams({ id: client.id, name: client.name || '', phone: client.phone || '', email: client.email || '', birthDate: client.birthDate || '', barber: client.preferredBarber || 'gabriel' });
-                window.open(`../../crm/dist/index.html?${params.toString()}`, `crm_${client.id}`, 'width=1400,height=900');
-            },
             renderReviewLink: () => `<div class="direct-links">${renderDirectLinkCard({ title: 'Link para pedir reseñas', description: 'Envíalo después del servicio: el cliente escribe su nombre, el servicio y su opinión. Tú la publicas desde aquí.', path: '../../index.html#resenas', icon: 'fa-star', shareText: 'Cuéntanos cómo te fue y deja tu reseña' })}</div>`,
             bindReviewLink: () => {}
         };

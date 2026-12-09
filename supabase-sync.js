@@ -289,6 +289,25 @@
             else transferRows = trData;
         }
 
+        // Leídos del personal (2026-12-08): el «leído» de cada barbero vive en
+        // la base de datos (notification_reads), no en este navegador. Se baja
+        // la lista de avisos que ESTE barbero ya leyó para pintarla en el
+        // estado local (readBy) al aplicar la descarga: sin esto, lo marcado
+        // como leído volvía como no leído en cada apertura del panel, porque
+        // el readBy local nunca se subía al servidor. Si la migración aún no
+        // se aplicó, la tabla no existe: se sigue como antes.
+        let myReadIds = null;
+        if (staffRole && staffRole.barber_id && results.notifications) {
+            const { data: readRows, error: readError } = await client.from('notification_reads').select('notification_id').eq('barber_id', staffRole.barber_id);
+            if (readError) console.warn('[GabyCloud] No se pudieron leer los avisos leídos:', readError.message);
+            else myReadIds = new Set((readRows || []).map(r => r.notification_id));
+        }
+
+        // Sesión del personal registrada en la base de datos (2026-12-08):
+        // cada inicio de sesión crea su fila en staff_sessions y las
+        // descargas siguientes solo renuevan su última actividad.
+        if (staffRole) await registerOrTouchStaffSession(client);
+
         const { data: settingsRow } = await client.from('shop_settings').select('*').eq('id', 1).maybeSingle();
         // Modo mantenimiento global (lo cambia el desarrollador desde ops/).
         const { data: siteConfig } = await client.from('site_config').select('maintenance').eq('id', 1).maybeSingle();
@@ -306,6 +325,12 @@
             Object.entries(results).forEach(([collection, rows]) => { state[collection] = rows; });
             if (transferRows) state.transferRequests = transferRows.map(transferRequestFromRow);
             else if (!staffRole) state.transferRequests = [];
+            if (myReadIds && staffRole && staffRole.barber_id) {
+                const readKey = `staff:${staffRole.barber_id}`;
+                (state.notifications || []).forEach(n => {
+                    if (n.audience === 'staff') n.readBy = myReadIds.has(n.id) ? [readKey] : [];
+                });
+            }
             if (!staffRole) Object.entries(tables).forEach(([collection, map]) => { if (map.staffOnly) state[collection] = []; });
             // Avisos del cliente: no puede leer la tabla; los pide por sus códigos de cita (RPC my_notifications).
             if (!staffRole) {
@@ -471,18 +496,78 @@
     }
 
     // -------------------------------------------------------------------------
+    // Sesión del personal registrada en la base de datos (2026-12-08)
+    // -------------------------------------------------------------------------
+    // Al iniciar sesión, el acceso queda registrado en staff_sessions (qué
+    // barbero, desde qué dispositivo, cuándo): la constancia vive en el
+    // servidor, no en el almacenamiento de este navegador. El id devuelto se
+    // guarda SOLO en memoria mientras la página está abierta (es el
+    // comprobante de ESTA apertura, no la identidad: la identidad siempre se
+    // resuelve en el servidor contra staff_roles por la sesión de Auth).
+    // Las descargas siguientes renuevan la última actividad de la misma fila.
+    // Si la migración aún no se aplicó, las RPC no existen: se sigue sin
+    // registro y el panel funciona igual.
+    let staffSessionId = null;
+    let staffSessionAttempted = false;
+
+    async function registerOrTouchStaffSession(client) {
+        try {
+            if (!staffRole) return;
+            if (staffSessionId) {
+                await client.rpc('touch_staff_session', { p_session_id: staffSessionId });
+                return;
+            }
+            if (staffSessionAttempted) return;
+            staffSessionAttempted = true;
+            const { data, error } = await client.rpc('register_staff_session', { p_user_agent: navigator.userAgent || '' });
+            if (!error && typeof data === 'string' && data) staffSessionId = data;
+        } catch (_) { /* sin migración o sin red: el panel funciona igual */ }
+    }
+
+    // Marca avisos del personal como leídos PARA EL BARBERO DE LA SESIÓN en la
+    // base de datos (RPC SECURITY DEFINER sobre notification_reads). Es la
+    // persistencia que le faltaba al panel: el readBy del estado local no se
+    // sincroniza (notifications no tiene esa columna), así que sin esta llamada
+    // lo leído volvía como no leído en la próxima descarga. Nunca lanza: si
+    // falla, el aviso queda marcado en este navegador y se reintentará.
+    async function markStaffNotificationsRead(ids) {
+        try {
+            const list = Array.isArray(ids) ? ids.filter(Boolean) : [];
+            if (!list.length) return 0;
+            const client = await getClient();
+            if (!client) return 0;
+            const { data, error } = await client.rpc('mark_staff_notifications_read', { p_ids: list });
+            if (error) throw error;
+            return typeof data === 'number' ? data : 0;
+        } catch (error) {
+            console.error('[GabyCloud] No se pudieron guardar los leídos del personal:', error);
+            return 0;
+        }
+    }
+
+    // -------------------------------------------------------------------------
     // Autenticación (solo personal)
     // -------------------------------------------------------------------------
     async function signIn(email, password) {
         const client = await getClient();
         const { data, error } = await client.auth.signInWithPassword({ email, password });
         if (error) raise(error);
+        // Sesión nueva: el registro en staff_sessions empieza de cero en la
+        // descarga que hace pull() (registerOrTouchStaffSession).
+        staffSessionId = null;
+        staffSessionAttempted = false;
         await pull();
         return { user: data.user, staffRole };
     }
 
     async function signOut() {
         const client = await getClient();
+        // Cierra primero el registro de la sesión en la base de datos.
+        if (client && staffSessionId) {
+            try { await client.rpc('end_staff_session', { p_session_id: staffSessionId }); } catch (_) { /* la fila queda abierta y se distingue por su última actividad */ }
+        }
+        staffSessionId = null;
+        staffSessionAttempted = false;
         if (client) await client.auth.signOut();
         staffRole = null;
         superAdmin = false;
@@ -545,6 +630,31 @@
         }
         if (record || serverNotice) window.GabyData.saveState(state);
         if (serverNotice && serverNotice.id) sendPushForNotification(serverNotice.id);
+        // Respaldo (2026-12-08): si la base de datos aún tiene la versión
+        // anterior de transfer_client (la que devuelve solo la fecha, sin
+        // aviso), la transferencia se hacía pero el barbero receptor no se
+        // enteraba: ningún aviso se creaba en ningún sitio. En ese caso el
+        // aviso se crea aquí por commit normal — el sync lo inserta en
+        // notifications con la política del personal y queda guardado en el
+        // servidor, dirigido SOLO al barbero que recibe — y se le envía el
+        // push. Misma redacción que la RPC nueva y que el motor local.
+        if (!serverNotice && record) {
+            const fromBarber = (state.barbers || []).find(b => b.id === expectedBarberId);
+            const fromLabel = !expectedBarberId ? 'sin barbero'
+                : fromBarber ? (fromBarber.alias && fromBarber.alias !== fromBarber.name ? `${fromBarber.name} (${fromBarber.alias})` : fromBarber.name)
+                : expectedBarberId;
+            const notice = {
+                id: window.GabyData.makeId('ntf'), audience: 'staff', barberId: toBarberId, clientId,
+                type: 'transferencia-cliente', title: 'Te transfirieron un cliente',
+                body: `${record.name} ahora es tu cliente (antes: ${fromLabel}).`,
+                appointmentCode: null, createdAt: new Date().toISOString(), readAt: null
+            };
+            const saved = await window.GabyData.commit(stateNow => {
+                stateNow.notifications = stateNow.notifications || [];
+                if (!stateNow.notifications.some(item => item.id === notice.id)) stateNow.notifications.unshift(notice);
+            }, { success: null, error: 'El cliente se transfirió, pero no se pudo crear el aviso para el barbero que lo recibe.' }).catch(() => false);
+            if (saved) sendPushForNotification(notice.id);
+        }
     }
 
     // Transfiere UNA cita a otro barbero (RPC SECURITY DEFINER: el personal no
@@ -963,6 +1073,8 @@
         setMyNotificationPreference,
         saveBarberPreference,
         markNotificationsRead,
+        markStaffNotificationsRead,
+        get staffSessionId() { return staffSessionId; },
         correctBookingNotice,
         registerPushToken,
         registerClientForAppointment,
