@@ -61,6 +61,15 @@
             reviewTitle: 'Revisa tu cita',
             fullNameLabel: 'Nombre completo *', fullNamePlaceholder: 'Tu nombre y apellido',
             emailLabel: 'Correo electrónico *', emailHint: 'Te enviaremos la confirmación de tu cita a este correo.',
+            accountSuggest: '¿Eres {name}?',
+            accountSuggestText: 'Ya tienes tu cuenta con nosotros. Toca «Usar mis datos» y se llenan tu nombre y tu correo: solo te falta confirmar la cita.',
+            accountSuggestLast: 'La última vez pediste: {service}.',
+            accountUseBtn: 'Usar mis datos',
+            optionalTitle: 'Datos opcionales',
+            optionalText: 'Si quieres, añade tu foto de perfil y tu cumpleaños. Es opcional: ayudan a tu barbero a reconocerte y a felicitarte. Nunca son obligatorios.',
+            profilePhotoLabel: 'Foto de perfil (opcional)',
+            birthDateLabel: 'Cumpleaños (opcional)',
+            doneAccountText: 'Creamos tu cuenta automáticamente con tu nombre y tu correo (sin contraseña): así los avisos de tus citas te llegan solo a ti.',
             vipTitle: '📍 Detalles del servicio VIP a domicilio',
             vipTownLabel: 'Pueblo *', vipTownPlaceholder: 'Selecciona tu pueblo',
             vipGuestsLabel: 'Cantidad de personas',
@@ -144,6 +153,15 @@
             reviewTitle: 'Review your appointment',
             fullNameLabel: 'Full name *', fullNamePlaceholder: 'Your first and last name',
             emailLabel: 'Email *', emailHint: 'We will send your appointment confirmation to this email.',
+            accountSuggest: 'Is this you, {name}?',
+            accountSuggestText: 'You already have an account with us. Tap "Use my details" and your name and email are filled in: you only need to confirm the appointment.',
+            accountSuggestLast: 'Last time you booked: {service}.',
+            accountUseBtn: 'Use my details',
+            optionalTitle: 'Optional details',
+            optionalText: 'If you like, add your profile photo and your birthday. It is optional: they help your barber recognize you and wish you a happy birthday. Never required.',
+            profilePhotoLabel: 'Profile photo (optional)',
+            birthDateLabel: 'Birthday (optional)',
+            doneAccountText: 'We automatically created your account with your name and email (no password): that way, notices about your appointments reach only you.',
             vipTitle: '📍 VIP at-home service details',
             vipTownLabel: 'Town *', vipTownPlaceholder: 'Select your town',
             vipGuestsLabel: 'Number of people',
@@ -443,6 +461,12 @@
             .bw-photo-preview { position: relative; width: 120px; height: 120px; border-radius: 14px; overflow: hidden; border: 1px solid var(--bw-line); }
             .bw-photo-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
             .bw-photo-preview button { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(0,0,0,.7); color: #fff; cursor: pointer; }
+            .bw-account { border: 1px solid rgba(212,175,55,.45); background: rgba(212,175,55,.08); border-radius: 14px; padding: .85rem 1rem; display: grid; gap: .5rem; }
+            .bw-account[hidden] { display: none; }
+            .bw-account strong { font-size: .92rem; }
+            .bw-account p { margin: 0; font-size: .84rem; line-height: 1.45; }
+            .bw-optional { border: 1px dashed var(--bw-line); border-radius: 16px; padding: 1rem; display: grid; gap: .7rem; background: var(--bw-card); }
+            .bw-optional input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
             @media (max-width: 560px) { .bw-summary div { grid-template-columns: 1fr; gap: .15rem; } .bw-actions .bw-btn { flex: 1 1 auto; } }
         `;
         document.head.appendChild(style);
@@ -487,6 +511,9 @@
             time: null,
             name: '',
             email: '',
+            profilePhoto: '',
+            birthDate: '',
+            accountFound: null,
             drink: '',
             drinkIdPhoto: '',
             notes: '',
@@ -741,7 +768,9 @@
                 <h3 class="bw-title">${t('reviewTitle')}</h3>
                 ${summaryRows()}
                 <label class="bw-field">${t('fullNameLabel')}<input id="bw-name" type="text" maxlength="80" autocomplete="name" required placeholder="${t('fullNamePlaceholder')}" value="${escapeHtml(view.name)}"></label>
-                <label class="bw-field">${t('emailLabel')}<input id="bw-email" type="email" maxlength="120" autocomplete="email" inputmode="email" required placeholder="tu@correo.com" value="${escapeHtml(view.email)}"><span class="bw-sub">${t('emailHint')}</span></label>
+                <label class="bw-field">${t('emailLabel')}<input id="bw-email" type="email" maxlength="120" autocomplete="email" inputmode="email" required placeholder="tu@correo.com" value="${escapeHtml(view.email)}" list="bw-email-suggestions"><span class="bw-sub">${t('emailHint')}</span></label>
+                ${(() => { const remembered = (B().myAccount ? B().myAccount() : null); return remembered ? `<datalist id="bw-email-suggestions"><option value="${escapeHtml(remembered.email)}">${escapeHtml(remembered.name)}</option></datalist>` : '<datalist id="bw-email-suggestions"></datalist>'; })()}
+                <div class="bw-account" id="bw-account-suggest" hidden></div>
                 <div class="bw-pay"><i class="fas fa-store" aria-hidden="true"></i><span><strong>${t('payInPersonStrong')}</strong> ${t('payReviewText')}</span></div>
                 ${vip ? `
                     <div class="bw-empty" style="justify-items:stretch;">
@@ -787,6 +816,15 @@
                         <label class="bw-btn" style="position:relative;"><i class="fas fa-camera"></i> ${view.referencePhoto ? t('changePhoto') : t('uploadPhoto')}<input type="file" id="bw-photo" accept="image/*"></label>
                     </div>
                 </div>
+                <div class="bw-optional">
+                    <strong style="font-size:.9rem;">${t('optionalTitle')}</strong>
+                    <span class="bw-sub">${t('optionalText')}</span>
+                    <div class="bw-photo-drop">
+                        ${view.profilePhoto ? `<span class="bw-photo-preview"><img src="${view.profilePhoto}" alt="${t('profilePhotoLabel')}"><button type="button" data-profile-remove aria-label="${t('removePhoto')}"><i class="fas fa-times"></i></button></span>` : ''}
+                        <label class="bw-btn" style="position:relative;"><i class="fas fa-camera"></i> ${view.profilePhoto ? t('changePhoto') : t('profilePhotoLabel')}<input type="file" id="bw-profile-photo" accept="image/*"></label>
+                    </div>
+                    <label class="bw-field">${t('birthDateLabel')}<input id="bw-birthdate" type="date" value="${escapeHtml(view.birthDate)}"></label>
+                </div>
                 <div class="booking-summary">${window.GabyLegal ? window.GabyLegal.bookingSummaryHtml(services) : ''}</div>
                 <label class="bw-check"><input type="checkbox" id="bw-agree"><span>${t('agreeText')}</span></label>
                 <p class="bw-sub">${t('changeCancelNote')}</p>
@@ -800,6 +838,69 @@
             root.querySelector('#bw-name').addEventListener('input', event => { view.name = event.target.value; });
             root.querySelector('#bw-email').addEventListener('input', event => { view.email = event.target.value; });
             root.querySelector('#bw-notes').addEventListener('input', event => { view.notes = event.target.value; });
+            // Sugerencia de su cuenta automática: al escribir un correo que ya
+            // tiene cuenta (en este dispositivo o en el servidor), se le
+            // OFRECE usar sus datos con un toque. Nunca se pre-llena solo:
+            // la persona decide si toca «Usar mis datos».
+            const suggestBox = root.querySelector('#bw-account-suggest');
+            const showSuggestion = account => {
+                view.accountFound = account || null;
+                if (!suggestBox) return;
+                if (!account || !account.name) { suggestBox.hidden = true; suggestBox.innerHTML = ''; return; }
+                suggestBox.innerHTML = `
+                    <strong>${escapeHtml(t('accountSuggest').replace('{name}', account.name))}</strong>
+                    <p>${escapeHtml(t('accountSuggestText'))}${account.lastService ? ` ${escapeHtml(t('accountSuggestLast').replace('{service}', account.lastService))}` : ''}</p>
+                    <div><button class="bw-btn primary" type="button" data-use-account><i class="fas fa-user-check"></i> ${t('accountUseBtn')}</button></div>
+                `;
+                suggestBox.hidden = false;
+                suggestBox.querySelector('[data-use-account]').addEventListener('click', () => {
+                    view.name = account.name;
+                    view.email = account.email;
+                    const nameInput = root.querySelector('#bw-name');
+                    const emailInput = root.querySelector('#bw-email');
+                    if (nameInput) nameInput.value = account.name;
+                    if (emailInput) emailInput.value = account.email;
+                    suggestBox.hidden = true;
+                    suggestBox.innerHTML = '';
+                });
+            };
+            let suggestTimer = null;
+            const checkSuggestion = () => {
+                const emailInput = root.querySelector('#bw-email');
+                const email = emailInput ? emailInput.value.trim() : '';
+                if (!B().isValidEmail(email)) { showSuggestion(null); return; }
+                const local = (typeof B().accountSuggestion === 'function') ? B().accountSuggestion(email) : null;
+                if (local) { showSuggestion(local); return; }
+                if (window.GabyCloud && typeof window.GabyCloud.findClientAccount === 'function') {
+                    window.GabyCloud.findClientAccount(email).then(found => {
+                        const current = root.querySelector('#bw-email');
+                        if (current && current.value.trim().toLowerCase() === email.toLowerCase()) showSuggestion(found);
+                    }).catch(() => { /* sin conexión: simplemente no se sugiere */ });
+                }
+            };
+            root.querySelector('#bw-email').addEventListener('input', () => {
+                window.clearTimeout(suggestTimer);
+                suggestTimer = window.setTimeout(checkSuggestion, 450);
+            });
+            root.querySelector('#bw-email').addEventListener('change', checkSuggestion);
+            if (view.email) checkSuggestion();
+            // Datos opcionales: foto de perfil y cumpleaños (nunca requeridos).
+            const profileInput = root.querySelector('#bw-profile-photo');
+            if (profileInput) profileInput.addEventListener('change', async event => {
+                const file = event.target.files && event.target.files[0];
+                if (!file) return;
+                try {
+                    view.profilePhoto = await compressPhoto(file);
+                    const agreed = root.querySelector('#bw-agree')?.checked;
+                    renderReview();
+                    if (agreed) root.querySelector('#bw-agree').checked = true;
+                } catch (error) {
+                    Data().toast(error.userMessage || t('photoReadError'), 'error');
+                }
+            });
+            root.querySelector('[data-profile-remove]')?.addEventListener('click', () => { view.profilePhoto = ''; renderReview(); });
+            const birthInput = root.querySelector('#bw-birthdate');
+            if (birthInput) birthInput.addEventListener('input', event => { view.birthDate = event.target.value; });
             // Verificación de edad (18+): la foto de la identificación solo se
             // pide con bebidas alcohólicas. Se pinta en su sitio (sin recargar
             // el paso, para no perder lo ya escrito) y al cambiar a una bebida
@@ -983,6 +1084,43 @@
             // la confirmación.
             go(5);
             B().rememberMyAppointment(created);
+            // Cuenta automática del cliente (2026-12-09): se recuerda en este
+            // dispositivo para sugerirle sus datos la próxima vez, y se crea
+            // en el servidor por RPC (register_client_account) con su nombre,
+            // correo y el servicio escogido — sin contraseña ni login. Si
+            // añadió foto de perfil o cumpleaños (opcionales), se suben
+            // después, sin bloquear nada. Todo sin await y sin mensajes: la
+            // cita ya está guardada y la confirmación no debe fallar por esto.
+            try {
+                if (typeof B().rememberMyAccount === 'function') {
+                    B().rememberMyAccount({ name: view.name, email: view.email, lastService: created.service, preferredBarber: view.barberId });
+                }
+            } catch (_) { /* la memoria local nunca bloquea la confirmación */ }
+            try {
+                if (window.GabyCloud && typeof window.GabyCloud.registerClientAccount === 'function') {
+                    const accountEmail = view.email;
+                    const profilePhoto = view.profilePhoto;
+                    const birthDate = view.birthDate;
+                    window.GabyCloud.registerClientAccount(created.code).then(account => {
+                        if (!account) return;
+                        const finishProfile = photoUrl => {
+                            const patch = {};
+                            if (photoUrl) patch.photoUrl = photoUrl;
+                            if (birthDate) patch.birthDate = birthDate;
+                            if (Object.keys(patch).length && typeof window.GabyCloud.updateClientAccountProfile === 'function') {
+                                window.GabyCloud.updateClientAccountProfile(accountEmail, patch);
+                            }
+                        };
+                        if (profilePhoto && typeof window.GabyCloud.uploadClientPhoto === 'function') {
+                            window.GabyCloud.uploadClientPhoto(profilePhoto)
+                                .then(url => finishProfile(url))
+                                .catch(() => finishProfile(null));
+                        } else {
+                            finishProfile(null);
+                        }
+                    }).catch(() => { /* la cuenta nunca bloquea la confirmación */ });
+                }
+            } catch (_) { /* la cuenta nunca bloquea la confirmación */ }
             // La cita nueva entra en el token push de este dispositivo, para
             // que los avisos de esta cita (aprobación, cancelación,
             // recordatorios) lleguen por push sin esperar a otra apertura.
@@ -1026,6 +1164,7 @@
                     <h3 class="bw-title">${confirmed ? t('doneConfirmedTitle') : t('doneReceivedTitle')}</h3>
                     <p class="bw-sub">${confirmed ? '' : t('doneBarberWillConfirm')}${t('doneKeepCode')}<strong>${escapeHtml(appointment.code)}</strong>${t('doneKeepCodeAfter')}</p>
                     ${appointment.clientEmail ? `<p class="bw-sub">${t('doneEmailTo').replace('{email}', escapeHtml(appointment.clientEmail))}</p>` : ''}
+                    ${appointment.clientEmail ? `<p class="bw-sub"><i class="fas fa-user-check"></i> ${t('doneAccountText')}</p>` : ''}
                     ${summaryRows(appointment)}
                     <div class="bw-pay" style="width:100%;"><i class="fas fa-store"></i><span><strong>${t('donePayLabel')}</strong> ${t('donePayText')}</span></div>
                     <div class="bw-notify" data-notify-card>
@@ -1085,7 +1224,7 @@
                 });
             }
             root.querySelector('[data-again]').addEventListener('click', () => {
-                Object.assign(view, { step: 1, services: [], barberId: null, date: null, time: null, result: null, notes: '', drink: '', drinkIdPhoto: '', referencePhoto: '', email: '' });
+                Object.assign(view, { step: 1, services: [], barberId: null, date: null, time: null, result: null, notes: '', drink: '', drinkIdPhoto: '', referencePhoto: '', email: '', profilePhoto: '', birthDate: '', accountFound: null });
                 go(1);
             });
         }

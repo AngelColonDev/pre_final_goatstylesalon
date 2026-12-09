@@ -67,6 +67,18 @@ Redacciones finales coherentes con la Política de Privacidad aprobada (los dato
 - Comunicaciones y solicitudes de soporte: mientras sean necesarias para atender la solicitud y mantener el registro del servicio; después se eliminan.
 - Solicitudes de empleo: mientras dure el proceso de evaluación; después se eliminan, salvo que la persona pida que se conserven para futuras vacantes.
 
+## Cambio del 9 de diciembre de 2026 — cuenta automática del cliente
+
+Por orden del dueño, al confirmar una cita en línea se crea la **cuenta automática** del cliente (nombre, correo electrónico y servicio escogido; sin contraseña ni inicio de sesión), para que los avisos dirigidos lleguen solo a ese cliente y para sugerirle sus datos en su próxima visita. La foto de perfil y el cumpleaños son opcionales. Para que las políticas sigan consistentes con el funcionamiento real, se actualizaron los textos que decían que los clientes no tenían cuenta:
+
+- `privacidad.html`: sección 2 (datos al reservar y datos opcionales de la cuenta; la cuenta queda enlazada a la ficha) y sección 10 (al borrar los datos también se borra la cuenta automática y su foto de perfil).
+- `terminos.html`: sección 4 (cuenta automática al confirmar, sin registro ni contraseña).
+- `policies.html`: sección 1 (la cuenta se crea automáticamente al confirmar).
+- `avisos.html`: aviso del formulario de reservar, política de eliminación (la cuenta se crea al reservar y se borra al pedir la eliminación) y lista de «Qué se elimina» (incluye la cuenta automática y su foto de perfil).
+- `legal.js`: el resumen antes de confirmar (`bookingSummaryHtml`) incluye la fila «Tu cuenta» con la misma explicación.
+
+Las versiones y la fecha de vigencia no cambian: este cambio entra con el lanzamiento del 19 de diciembre de 2026. El respaldo técnico es la migración `supabase/migrations/20261209000000_cuentas_clientes.sql` (tabla `client_accounts` y RPCs), pendiente de aplicar en Supabase junto con las demás.
+
 ## Verificación realizada al cierre
 
 - `node --check` sobre `legal.js`: correcto.

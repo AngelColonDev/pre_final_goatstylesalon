@@ -92,6 +92,16 @@
         } catch (_) { return []; }
     }
 
+    // Cuenta automática recordada en este dispositivo (gs_my_account): con
+    // ella, los avisos dirigidos a SU ficha (clientId) también son «suyos»,
+    // aunque el código de la cita no esté guardado en este aparato.
+    function myAccountInfo() {
+        try {
+            return (window.GabyBooking && typeof window.GabyBooking.myAccount === 'function')
+                ? window.GabyBooking.myAccount() : null;
+        } catch (_) { return null; }
+    }
+
     function isStaff() {
         try { return Boolean(window.GabyCloud && window.GabyCloud.staffRole); } catch (_) { return false; }
     }
@@ -147,8 +157,15 @@
             return list.filter(n => n.audience === 'staff' && (!n.barberId || n.barberId === mine));
         }
         const codes = myCodes();
-        if (!codes.length) return list.filter(n => n.audience === 'app');
-        return list.filter(n => n.audience === 'app' || (n.audience === 'client' && n.appointmentCode && codes.includes(n.appointmentCode)));
+        const account = myAccountInfo();
+        // De cliente solo se ve: lo general ('app'), lo de los códigos de SUS
+        // citas y lo dirigido a SU cuenta (su ficha). Nada de otros clientes.
+        const isMine = n => n.audience === 'client' && (
+            (n.appointmentCode && codes.includes(n.appointmentCode))
+            || (account && account.clientId && n.clientId && n.clientId === account.clientId)
+        );
+        if (!codes.length && !(account && account.clientId)) return list.filter(n => n.audience === 'app' || isMine(n));
+        return list.filter(n => n.audience === 'app' || isMine(n));
     }
 
     function unreadCount() {
@@ -180,6 +197,12 @@
             if (item && item.appointmentCode && window.GabyCloud && typeof window.GabyCloud.markNotificationsRead === 'function') {
                 window.GabyCloud.markNotificationsRead([id], [item.appointmentCode]);
             }
+            // Avisos dirigidos a su cuenta: se marcan por la cuenta (la RPC
+            // solo toca los de su ficha o de sus citas; los demás se ignoran).
+            const account = myAccountInfo();
+            if (item && item.audience === 'client' && account && account.email && window.GabyCloud && typeof window.GabyCloud.markAccountNotificationsRead === 'function') {
+                window.GabyCloud.markAccountNotificationsRead([id], account.email);
+            }
             // Avisos del personal: el leído es POR BARBERO y vive en la base de
             // datos (notification_reads). Sin esto, el panel volvía a mostrar
             // el aviso como no leído al recargar (el readBy local no se sube).
@@ -202,6 +225,11 @@
         try {
             if (codes.length && window.GabyCloud && typeof window.GabyCloud.markNotificationsRead === 'function') {
                 window.GabyCloud.markNotificationsRead([...ids], codes);
+            }
+            const account = myAccountInfo();
+            const clientIds = visible.filter(n => n.audience === 'client').map(n => n.id);
+            if (clientIds.length && account && account.email && window.GabyCloud && typeof window.GabyCloud.markAccountNotificationsRead === 'function') {
+                window.GabyCloud.markAccountNotificationsRead(clientIds, account.email);
             }
             const staffIds = visible.filter(n => n.audience === 'staff').map(n => n.id);
             if (staffIds.length && window.GabyCloud && typeof window.GabyCloud.markStaffNotificationsRead === 'function') {

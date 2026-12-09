@@ -1933,6 +1933,30 @@
         window.GabyCloud.pull().catch(() => { /* si falla, el botón Actualizar lo reintenta */ });
     });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) window.setTimeout(showCancellationAlertPopup, 80); });
+
+    // Auto-actualización SILENCIOSA cada 10 segundos (dueño, 2026-12-09):
+    // con el panel abierto, los datos se vuelven a descargar de la nube sin
+    // recargar la página ni mostrar avisos, para que una cita nueva aparezca
+    // sola y cualquier dato que no hubiera subido se corrija desde la base
+    // de datos. El pull() dispara 'gabydatachange' y el panel se repinta con
+    // handleRealtimeAdminUpdate(), que ya espera a que se suelte el dedo o
+    // el mouse para no robar clics. No se interrumpe al barbero: se salta el
+    // ciclo si la pestaña no se ve, si hay una ventana modal abierta, si ya
+    // hay una actualización en curso o si está escribiendo en un campo (el
+    // próximo ciclo, o el pull al recuperar el foco, lo trae).
+    window.setInterval(() => {
+        if (document.hidden) return;
+        if (!window.GabyCloud || !window.GabyCloud.enabled) return;
+        if (!document.querySelector('.admin-shell')) return;
+        if (document.querySelector('.admin-modal-overlay.active')) return;
+        if (panelRefreshInFlight) return;
+        const active = document.activeElement;
+        if (active && document.querySelector('.admin-shell').contains(active)
+            && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT' || active.isContentEditable)) return;
+        lastPanelFocusPull = Date.now();
+        window.GabyCloud.pull().catch(() => { /* si falla, el próximo ciclo lo reintenta */ });
+    }, 10000);
+
     window.addEventListener('storage', event => {
         if (event.key === 'gs_crm') {
             handleRealtimeAdminUpdate();

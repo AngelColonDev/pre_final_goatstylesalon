@@ -5,7 +5,8 @@
     //   dias libres, vacaciones, bloqueos manuales, duracion del servicio y citas existentes.
     // - Citas con historial de cambios, cancelaciones (quien/cuando/motivo), reprogramacion
     //   sin duplicar, completadas y no-shows con reglas configurables.
-    // - Reservas en linea sin cuenta: el cliente escribe su nombre completo al reservar.
+    // - Reservas en linea: el cliente escribe su nombre y correo al reservar; al
+    //   confirmar se le crea su cuenta automática (sin contraseña ni login).
     // - Bloqueo de clientes, resenas publicas, notificaciones del personal y estadisticas.
     // Todas las funciones que cambian datos reciben el "state" dentro de GabyData.updateState/commit.
     // =========================================================================
@@ -693,6 +694,57 @@
         return myUpcomingAppointments();
     }
 
+    // ---------------------------------------------------------------------
+    // "Mi cuenta": la cuenta automática del cliente (2026-12-09). Al
+    // confirmar una cita, el servidor crea la cuenta con su nombre, correo y
+    // el servicio escogido (RPC register_client_account, sin contraseña ni
+    // login). Aquí solo se recuerda EN ESTE DISPOSITIVO lo necesario para
+    // SUGERIRLE sus datos la próxima vez (nunca se pre-llena a la fuerza) y
+    // para leer los avisos dirigidos a su cuenta.
+    // ---------------------------------------------------------------------
+    const ACCOUNT_KEY = 'gs_my_account';
+
+    function rememberMyAccount(account) {
+        if (!account || !isValidEmail(account.email || '')) return null;
+        const entry = {
+            name: String(account.name || '').trim(),
+            email: cleanEmail(account.email),
+            lastService: String(account.lastService || account.last_service || '').trim(),
+            preferredBarber: account.preferredBarber || account.preferred_barber || null,
+            clientId: account.clientId || account.client_id || null,
+            savedAt: nowIso()
+        };
+        try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(entry)); } catch (_) { /* almacenamiento bloqueado */ }
+        return entry;
+    }
+
+    function myAccount() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || 'null');
+            if (!parsed || !isValidEmail(parsed.email || '')) return null;
+            return {
+                name: String(parsed.name || ''),
+                email: cleanEmail(parsed.email),
+                lastService: String(parsed.lastService || ''),
+                preferredBarber: parsed.preferredBarber || null,
+                clientId: parsed.clientId || null,
+                savedAt: parsed.savedAt || null
+            };
+        } catch (_) {
+            return null;
+        }
+    }
+
+    // Sugerencia local: solo si el correo escrito coincide EXACTO con el de la
+    // cuenta recordada en este dispositivo (sin coincidencia no se sugiere
+    // nada, igual que la RPC find_client_account en el servidor).
+    function accountSuggestion(email) {
+        const account = myAccount();
+        if (!account) return null;
+        if (cleanEmail(email || '') !== account.email) return null;
+        return account;
+    }
+
     function hoursUntil(appointment) {
         const start = parseLocal(appointment.dateTime);
         return start ? (start.getTime() - Date.now()) / 3600000 : 0;
@@ -1247,6 +1299,7 @@
         requestTransfer, respondTransfer, pendingTransferRequest, acceptedTransferRequest, transferStatusFor, incomingTransferRequests, outgoingTransferRequests,
         validateBooking, createAppointment, cancelAppointment, rescheduleAppointment, setStatus, hoursUntil, matchClientByName, lookupByCode,
         rememberMyAppointment, forgetMyAppointment, myUpcomingAppointments, refreshMyAppointments,
+        rememberMyAccount, myAccount, accountSuggestion,
         addPublicReview, setReviewStatus, publicReviews, isLegacyReview, reviewBarber, barberRating, reviewServiceLabel,
         stats, notify, describe, barberLabel, googleCalendarUrl,
         isValidEmail, cleanEmail, barberWantsBookingNotice, clientWantsNotice, barberPref, clientPref,

@@ -8,7 +8,8 @@
     //       y se envia a Supabase (upsert de lo nuevo/cambiado, delete de lo borrado);
     //     * el inicio y cierre de sesión del personal pasan por Supabase Auth
     //       (las contraseñas nunca se guardan en el navegador);
-    //     * los clientes no tienen cuenta: reservan y reseñan con su nombre completo.
+    //     * los clientes no inician sesión: al reservar se les crea una cuenta
+    //       automática sin contraseña (client_accounts, migración 20261209).
     // =========================================================================
     const config = window.GABY_SUPABASE || {};
     const enabled = Boolean(config.url && config.anonKey);
@@ -100,7 +101,8 @@
             fromRow: r => ({ id: r.id, name: r.name, category: r.category, contact: r.contact, phone: r.phone, status: r.status })
         },
         clients: {
-            // Fichas de clientes que maneja el personal (los clientes no tienen cuenta).
+            // Fichas de clientes que maneja el personal (la cuenta automática
+            // del cliente vive en client_accounts, no en esta tabla).
             // Sin sesión del personal, el visitante no intenta subir fichas por sync
             // (la política clients_staff_insert exige is_staff()): si la ficha de una
             // reserva en línea entrara en el push, toda la inserción fallaría por RLS
@@ -340,6 +342,27 @@
                 // visitante que nunca ha reservado también los ve.
                 try { state.notifications = await myNotifications(codes); }
                 catch (error) { console.warn('[GabyCloud] No se pudieron leer tus avisos:', error.message); }
+                // Avisos dirigidos a su CUENTA automática (2026-12-09): si este
+                // dispositivo recuerda la cuenta (gs_my_account), se traen
+                // también los avisos enlazados a su ficha — por ejemplo, un
+                // mensaje que un barbero le envió a ESE cliente — y se unen
+                // sin duplicar. Solo llegan los suyos: la RPC filtra por su
+                // ficha y por los códigos de sus citas. Si la migración aún
+                // no está aplicada, la RPC no existe y se sigue como antes.
+                try {
+                    const account = (window.GabyBooking && typeof window.GabyBooking.myAccount === 'function')
+                        ? window.GabyBooking.myAccount() : null;
+                    if (account && account.email) {
+                        const directed = await myAccountNotifications(account.email);
+                        if (directed && directed.length) {
+                            const seen = new Set((state.notifications || []).map(n => n.id));
+                            const merged = [...(state.notifications || [])];
+                            directed.forEach(n => { if (!seen.has(n.id)) merged.push(n); });
+                            merged.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+                            state.notifications = merged;
+                        }
+                    }
+                } catch (error) { console.warn('[GabyCloud] No se pudieron leer los avisos de tu cuenta:', error.message); }
             }
             // Preferencias del cliente (PR #17, D): por sus códigos de cita (RPC
             // my_notification_preferences), igual que sus avisos.
@@ -931,6 +954,141 @@
         }
     }
 
+    // Cuenta automática del cliente (migración 20261209): al confirmar la
+    // reserva, el servidor crea/actualiza su cuenta con nombre, correo y el
+    // servicio escogido (sin contraseña ni login) y la enlaza a su ficha.
+    // Se llama DESPUÉS de guardar la reserva, sin bloquear la confirmación.
+    // Si la cuenta se creó, se recuerda en este dispositivo (gs_my_account)
+    // para sugerirle sus datos la próxima vez. Nunca lanza: si la RPC aún no
+    // existe (migración sin aplicar) o falla, devuelve null y la reserva
+    // sigue como antes.
+    async function registerClientAccount(code) {
+        try {
+            const cleanCode = String(code || '').trim().toUpperCase();
+            if (!cleanCode) return null;
+            const client = await getClient();
+            if (!client) return null;
+            const { data, error } = await client.rpc('register_client_account', { p_code: cleanCode });
+            if (error) throw error;
+            const account = (data && typeof data === 'object') ? data : null;
+            if (account && window.GabyBooking && typeof window.GabyBooking.rememberMyAccount === 'function') {
+                window.GabyBooking.rememberMyAccount({
+                    name: account.name, email: account.email,
+                    lastService: account.last_service, preferredBarber: account.preferred_barber,
+                    clientId: account.client_id
+                });
+            }
+            return account;
+        } catch (error) {
+            console.warn('[GabyCloud] No se pudo crear la cuenta automática del cliente:', error && error.message ? error.message : error);
+            return null;
+        }
+    }
+
+    // Sugerencia al volver a reservar: busca la cuenta por correo EXACTO
+    // (RPC find_client_account). Devuelve {found, name, email, lastService,
+    // preferredBarber} o null si no hay coincidencia o la RPC no está
+    // disponible. Nunca lanza.
+    async function findClientAccount(email) {
+        try {
+            const clean = String(email || '').trim().toLowerCase();
+            if (!clean || !clean.includes('@')) return null;
+            const client = await getClient();
+            if (!client) return null;
+            const { data, error } = await client.rpc('find_client_account', { p_email: clean });
+            if (error) throw error;
+            if (!data || typeof data !== 'object' || !data.found) return null;
+            return {
+                found: true,
+                name: data.name || '',
+                email: data.email || clean,
+                lastService: data.last_service || '',
+                preferredBarber: data.preferred_barber || null
+            };
+        } catch (error) {
+            console.warn('[GabyCloud] No se pudo buscar la cuenta del cliente:', error && error.message ? error.message : error);
+            return null;
+        }
+    }
+
+    // Datos OPCIONALES del perfil (foto y cumpleaños) de la cuenta de ese
+    // correo (RPC update_client_account_profile). Nunca lanza.
+    async function updateClientAccountProfile(email, profile) {
+        try {
+            const clean = String(email || '').trim().toLowerCase();
+            if (!clean) return null;
+            const client = await getClient();
+            if (!client) return null;
+            const { data, error } = await client.rpc('update_client_account_profile', {
+                p_email: clean,
+                p_photo_url: profile && profile.photoUrl ? String(profile.photoUrl) : null,
+                p_birth_date: profile && profile.birthDate ? String(profile.birthDate) : null
+            });
+            if (error) throw error;
+            return (data && typeof data === 'object') ? data : null;
+        } catch (error) {
+            console.warn('[GabyCloud] No se pudo guardar el perfil de la cuenta:', error && error.message ? error.message : error);
+            return null;
+        }
+    }
+
+    // Sube la foto de perfil (data URL comprimida del widget) al bucket
+    // público «client-photos» y devuelve su URL pública. Si Storage no está
+    // disponible o la migración no creó el bucket, devuelve null y la cuenta
+    // queda sin foto (es opcional). Nunca lanza.
+    async function uploadClientPhoto(dataUrl) {
+        try {
+            if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return null;
+            const client = await getClient();
+            if (!client || !client.storage) return null;
+            const blob = await (await fetch(dataUrl)).blob();
+            const path = `perfiles/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.jpg`;
+            const { error } = await client.storage.from('client-photos').upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: false });
+            if (error) throw error;
+            const { data } = client.storage.from('client-photos').getPublicUrl(path);
+            return (data && data.publicUrl) ? data.publicUrl : null;
+        } catch (error) {
+            console.warn('[GabyCloud] No se pudo subir la foto de perfil:', error && error.message ? error.message : error);
+            return null;
+        }
+    }
+
+    // Avisos dirigidos a la cuenta de ese correo (RPC my_account_notifications):
+    // SOLO los de su ficha o de los códigos de sus citas. Devuelve null si la
+    // RPC no está disponible, para distinguirlo de «sin avisos».
+    async function myAccountNotifications(email) {
+        try {
+            const clean = String(email || '').trim().toLowerCase();
+            if (!clean) return null;
+            const client = await getClient();
+            if (!client) return null;
+            const { data, error } = await client.rpc('my_account_notifications', { p_email: clean });
+            if (error) throw error;
+            return (data || []).map(tables.notifications.fromRow);
+        } catch (error) {
+            console.warn('[GabyCloud] No se pudieron leer los avisos de tu cuenta:', error && error.message ? error.message : error);
+            return null;
+        }
+    }
+
+    // Marca como leídos SOLO los avisos de la cuenta de ese correo (RPC
+    // mark_my_account_notifications_read). Nunca lanza.
+    async function markAccountNotificationsRead(ids, email) {
+        try {
+            const list = Array.isArray(ids) ? ids.filter(Boolean) : [];
+            const clean = String(email || '').trim().toLowerCase();
+            if (!list.length || !clean) return 0;
+            const client = await getClient();
+            if (!client) return 0;
+            const { data, error } = await client.rpc('mark_my_account_notifications_read', { p_ids: list, p_email: clean });
+            if (error) throw error;
+            return Array.isArray(data) ? data.length : 0;
+        } catch (error) {
+            console.warn('[GabyCloud] No se pudieron marcar como leídos los avisos de tu cuenta:', error && error.message ? error.message : error);
+            return 0;
+        }
+    }
+
     // Aviso al barbero de una reserva en línea (migración 20261202). El aviso
     // del personal que crea el motor al reservar solo vive en este navegador:
     // el sync anónimo no lo puede insertar (notifications_staff_insert exige
@@ -1078,6 +1236,12 @@
         correctBookingNotice,
         registerPushToken,
         registerClientForAppointment,
+        registerClientAccount,
+        findClientAccount,
+        updateClientAccountProfile,
+        uploadClientPhoto,
+        myAccountNotifications,
+        markAccountNotificationsRead,
         notifyBarberOfBooking,
         myAppointmentCodes,
         transferClient,
