@@ -1,7 +1,8 @@
 (function () {
     // =========================================================================
     // GabySecurity: inicio de sesion seguro del personal (paneles de barberos).
-    // Los clientes no tienen cuentas: reservan y dejan resenas con su nombre completo.
+    // Los clientes no inician sesión: al reservar se les crea una cuenta
+    //   automática sin contraseña (nombre, correo y servicio).
     // - Contrasenas guardadas con hash PBKDF2-SHA256 (600,000 iteraciones + sal aleatoria),
     //   nunca en texto plano.
     // - 3 intentos fallidos => la cuenta se bloquea y aparece en el panel privado de Angel,

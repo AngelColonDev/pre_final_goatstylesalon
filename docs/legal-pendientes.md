@@ -1,6 +1,6 @@
 # Documentos legales de GOAT Style Salon — registro de cierre
 
-Este documento interno deja constancia de que los documentos legales de la plataforma quedaron completos y vigentes el **1 de diciembre de 2026**. Su función es registrar los valores finales utilizados, no solicitar tareas.
+Este documento interno deja constancia de que los documentos legales de la plataforma quedaron completos y vigentes el **19 de diciembre de 2026** (fecha oficial de publicación; actualizado desde el 1 de diciembre de 2026). Su función es registrar los valores finales utilizados, no solicitar tareas.
 
 ## Documentos vigentes
 
@@ -15,12 +15,12 @@ Este documento interno deja constancia de que los documentos legales de la plata
 
 ## Vigencia y versiones
 
-- Fecha de entrada en vigor: 1 de diciembre de 2026.
-- Última actualización: 1 de diciembre de 2026.
-- Versión de Términos: 2026-12-01.
-- Versión de Privacidad: 2026-12-01.
-- Versión de la Política de Reservas: 2026-12-01.
-- Versión de Cookies: 2026-12-01.
+- Fecha de entrada en vigor: 19 de diciembre de 2026.
+- Última actualización: 19 de diciembre de 2026.
+- Versión de Términos: 2026-12-19.
+- Versión de Privacidad: 2026-12-19.
+- Versión de la Política de Reservas: 2026-12-19.
+- Versión de Cookies: 2026-12-19.
 - Estado de la configuración (`draft` en `legal.js`): `false` — documentos vigentes.
 
 ## Valores finales utilizados
@@ -66,6 +66,18 @@ Redacciones finales coherentes con la Política de Privacidad aprobada (los dato
 - Datos tras una solicitud de eliminación: el nombre, el contacto y la ficha se borran; el historial de citas se conserva sin nombre ni contacto por el tiempo necesario para los registros comerciales.
 - Comunicaciones y solicitudes de soporte: mientras sean necesarias para atender la solicitud y mantener el registro del servicio; después se eliminan.
 - Solicitudes de empleo: mientras dure el proceso de evaluación; después se eliminan, salvo que la persona pida que se conserven para futuras vacantes.
+
+## Cambio del 9 de diciembre de 2026 — cuenta automática del cliente
+
+Por orden del dueño, al confirmar una cita en línea se crea la **cuenta automática** del cliente (nombre, correo electrónico y servicio escogido; sin contraseña ni inicio de sesión), para que los avisos dirigidos lleguen solo a ese cliente y para sugerirle sus datos en su próxima visita. La foto de perfil y el cumpleaños son opcionales. Para que las políticas sigan consistentes con el funcionamiento real, se actualizaron los textos que decían que los clientes no tenían cuenta:
+
+- `privacidad.html`: sección 2 (datos al reservar y datos opcionales de la cuenta; la cuenta queda enlazada a la ficha) y sección 10 (al borrar los datos también se borra la cuenta automática y su foto de perfil).
+- `terminos.html`: sección 4 (cuenta automática al confirmar, sin registro ni contraseña).
+- `policies.html`: sección 1 (la cuenta se crea automáticamente al confirmar).
+- `avisos.html`: aviso del formulario de reservar, política de eliminación (la cuenta se crea al reservar y se borra al pedir la eliminación) y lista de «Qué se elimina» (incluye la cuenta automática y su foto de perfil).
+- `legal.js`: el resumen antes de confirmar (`bookingSummaryHtml`) incluye la fila «Tu cuenta» con la misma explicación.
+
+Las versiones y la fecha de vigencia no cambian: este cambio entra con el lanzamiento del 19 de diciembre de 2026. El respaldo técnico es la migración `supabase/migrations/20261209000000_cuentas_clientes.sql` (tabla `client_accounts` y RPCs), pendiente de aplicar en Supabase junto con las demás.
 
 ## Verificación realizada al cierre
 

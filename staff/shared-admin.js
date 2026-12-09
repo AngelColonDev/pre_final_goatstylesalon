@@ -989,7 +989,6 @@
                                         <td>
                                             <button class="action-btn approve" data-client-edit="${client.id}">Editar</button>
                                             <button class="action-btn reject" data-client-view="${client.id}">Ver</button>
-                                            <button class="action-btn notify" data-client-crm="${client.id}">Ficha CRM</button>
                                         </td>
                                     </tr>
                                 `).join('') : '<tr><td colspan="5" class="empty">No hay clientes.</td></tr>'}
@@ -1074,21 +1073,6 @@
                 selectedClientId = button.dataset.clientView;
                 editingClientId = '';
                 renderSection();
-            });
-        });
-        document.querySelectorAll('[data-client-crm]').forEach(button => {
-            button.addEventListener('click', () => {
-                const client = getClientById(button.dataset.clientCrm);
-                if (!client) return;
-                const params = new URLSearchParams({
-                    id: client.id,
-                    name: client.name || '',
-                    phone: client.phone || '',
-                    email: client.email || '',
-                    birthDate: client.birthDate || '',
-                    barber: client.preferredBarber || 'gabriel'
-                });
-                window.open(`../../crm/dist/index.html?${params.toString()}`, `crm_${client.id}`, 'width=1400,height=900');
             });
         });
         const form = document.getElementById('client-form');
@@ -1803,12 +1787,6 @@
             calculateAge,
             renderBarberDirectLinks,
             notifyAppointmentClient,
-            openCrm: clientId => {
-                const client = getClientById(clientId);
-                if (!client) return;
-                const params = new URLSearchParams({ id: client.id, name: client.name || '', phone: client.phone || '', email: client.email || '', birthDate: client.birthDate || '', barber: client.preferredBarber || 'gabriel' });
-                window.open(`../../crm/dist/index.html?${params.toString()}`, `crm_${client.id}`, 'width=1400,height=900');
-            },
             renderReviewLink: () => `<div class="direct-links">${renderDirectLinkCard({ title: 'Link para pedir reseñas', description: 'Envíalo después del servicio: el cliente escribe su nombre, el servicio y su opinión. Tú la publicas desde aquí.', path: '../../index.html#resenas', icon: 'fa-star', shareText: 'Cuéntanos cómo te fue y deja tu reseña' })}</div>`,
             bindReviewLink: () => {}
         };
@@ -1955,6 +1933,30 @@
         window.GabyCloud.pull().catch(() => { /* si falla, el botón Actualizar lo reintenta */ });
     });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) window.setTimeout(showCancellationAlertPopup, 80); });
+
+    // Auto-actualización SILENCIOSA cada 10 segundos (dueño, 2026-12-09):
+    // con el panel abierto, los datos se vuelven a descargar de la nube sin
+    // recargar la página ni mostrar avisos, para que una cita nueva aparezca
+    // sola y cualquier dato que no hubiera subido se corrija desde la base
+    // de datos. El pull() dispara 'gabydatachange' y el panel se repinta con
+    // handleRealtimeAdminUpdate(), que ya espera a que se suelte el dedo o
+    // el mouse para no robar clics. No se interrumpe al barbero: se salta el
+    // ciclo si la pestaña no se ve, si hay una ventana modal abierta, si ya
+    // hay una actualización en curso o si está escribiendo en un campo (el
+    // próximo ciclo, o el pull al recuperar el foco, lo trae).
+    window.setInterval(() => {
+        if (document.hidden) return;
+        if (!window.GabyCloud || !window.GabyCloud.enabled) return;
+        if (!document.querySelector('.admin-shell')) return;
+        if (document.querySelector('.admin-modal-overlay.active')) return;
+        if (panelRefreshInFlight) return;
+        const active = document.activeElement;
+        if (active && document.querySelector('.admin-shell').contains(active)
+            && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT' || active.isContentEditable)) return;
+        lastPanelFocusPull = Date.now();
+        window.GabyCloud.pull().catch(() => { /* si falla, el próximo ciclo lo reintenta */ });
+    }, 10000);
+
     window.addEventListener('storage', event => {
         if (event.key === 'gs_crm') {
             handleRealtimeAdminUpdate();

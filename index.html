@@ -1784,7 +1784,8 @@
         renderProductsPublic();
         renderBarbersPublic();
         renderShopDirections();
-        // Reserva sin cuenta: el cliente escribe su nombre completo en el último paso.
+        // Reserva: el cliente escribe su nombre y correo en el último paso; al
+        // confirmar se le crea su cuenta automática (sin contraseña ni login).
         bookingWidget = window.GabyBookingWidget.mount(document.getElementById('booking-widget'), {});
 
         // Lightbox Logic

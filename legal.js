@@ -1,21 +1,21 @@
 (function () {
     // =========================================================================
     // CONFIGURACIÓN LEGAL — configuración completa y vigente desde el
-    // 1 de diciembre de 2026. Todos los valores de este bloque son finales
+    // 19 de diciembre de 2026. Todos los valores de este bloque son finales
     // y verdaderos, y se muestran en las páginas legales.
     // Ver docs/legal-pendientes.md para el registro de cierre con los
     // valores finales utilizados.
     // =========================================================================
     const config = {
-        // Documentos vigentes desde el 1 de diciembre de 2026.
+        // Documentos vigentes desde el 19 de diciembre de 2026.
         draft: false,
         // Cambia esta versión cada vez que haya un cambio material en Terminos/Privacidad.
-        termsVersion: '2026-12-01',
-        privacyVersion: '2026-12-01',
-        bookingPolicyVersion: '2026-12-01',
-        cookieVersion: '2026-12-01',
-        lastUpdated: '1 de diciembre de 2026',
-        effectiveDate: '1 de diciembre de 2026',
+        termsVersion: '2026-12-19',
+        privacyVersion: '2026-12-19',
+        bookingPolicyVersion: '2026-12-19',
+        cookieVersion: '2026-12-19',
+        lastUpdated: '19 de diciembre de 2026',
+        effectiveDate: '19 de diciembre de 2026',
 
         legalName: 'Gabriel Andres Ortiz',
         tradeName: 'Goat Style Salon',
@@ -477,6 +477,7 @@
             [list.length > 1 ? 'Servicios' : 'Servicio', list.length ? list.map(item => `${escapeHtml(item.name)} — <strong>${escapeHtml(item.price || '')}</strong>`).join('<br>') : 'Escoge al menos un servicio.'],
             ...(list.length > 1 && total ? [['Total estimado', `<strong>${escapeHtml(total)}</strong>`]] : []),
             ['Pago', 'Los servicios se pagan en la barbería o directamente al barbero. No se requiere depósito y esta página no procesa pagos.'],
+            ['Tu cuenta', 'Al confirmar tu cita creamos tu cuenta automáticamente con tu nombre, tu correo electrónico y el servicio que escogiste. No necesitas contraseña ni iniciar sesión: la cuenta sirve para que los avisos de tus citas te lleguen solo a ti y para sugerirte tus datos en tu próxima visita. La foto de perfil y el cumpleaños son opcionales.'],
             ['Cancelación gratuita', `Con ${display('freeCancelHours')} horas o más de anticipación.`],
             ['Cancelación tardía', `Si cancelas con menos de ${display('freeCancelHours')} horas de anticipación, el cargo es ${display('lateCancelFee')}.`],
             ['No-Show', display('noShowConsequence')],

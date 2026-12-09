@@ -859,7 +859,7 @@
             ${block ? `<div class="ap-danger"><strong>Reservas en línea bloqueadas.</strong> Motivo: ${esc(block.reason)} · ${fmtStamp(block.at)} · Responsable: ${esc(block.by)}</div>` : ''}
             ${level.level !== 'normal' ? `<div class="ap-warning">No-shows: ${s.noShows} · ${esc(level.label)}</div>` : ''}
             ${age !== null && age < 18 ? '<div class="ap-warning">Cliente menor de edad.</div>' : ''}
-            <div class="form-actions" style="justify-content:flex-start;">${contactButtons(client.phone, client.email)}<button class="action-btn notify" data-crm="${client.id}">Ficha CRM</button><button class="action-btn approve" data-new-for="${client.id}">Nueva cita</button>${canTransfer ? `<button class="action-btn notify" type="button" data-transfer-client>Transferir cliente</button>` : ''}</div>
+            <div class="form-actions" style="justify-content:flex-start;">${contactButtons(client.phone, client.email)}<button class="action-btn approve" data-new-for="${client.id}">Nueva cita</button>${canTransfer ? `<button class="action-btn notify" type="button" data-transfer-client>Transferir cliente</button>` : ''}</div>
             <div class="ap-kv" style="margin-top:10px;">
                 <div><small>Teléfono</small>${esc(client.phone || '—')}</div>
                 <div><small>Correo</small>${esc(client.email || '—')}</div>
@@ -955,7 +955,6 @@
     function bindClientProfile(ctx, client) {
         content().querySelector('[data-transfer-client]')?.addEventListener('click', () => openClientTransfer(ctx, client));
         bindCommon(ctx);
-        content().querySelector('[data-crm]')?.addEventListener('click', () => ctx.openCrm(client.id));
         content().querySelector('[data-new-for]')?.addEventListener('click', () => {
             openNewAppointment(ctx);
             const select = document.querySelector('#ap-new-client');
@@ -1414,7 +1413,12 @@
     // ---------------------------------------------------------------------
     function staffNotifications(ctx) {
         const db = ctx.getDb();
-        return (db.notifications || []).filter(n => n.audience === 'staff' && (ctx.isAdmin() || !n.barberId || n.barberId === ctx.config.role));
+        // Destinatario estricto (dueño, 2026-12-08): un aviso solo le aparece a
+        // quien va dirigido — el barbero de ESTE panel o, si no lleva barbero,
+        // a todo el personal (avisos generales de la barbería). Ni siquiera el
+        // panel del admin general mezcla aquí los avisos dirigidos a otro
+        // barbero: cada quien ve los suyos y los generales.
+        return (db.notifications || []).filter(n => n.audience === 'staff' && (!n.barberId || n.barberId === ctx.config.role));
     }
 
     // Citas próximas que el remitente puede avisar: el admin ve todas; cada
@@ -1708,9 +1712,21 @@
             ui.notifySelect = form.querySelector('#nt-select').value;
             sendManualNotification(ctx);
         });
-        content().querySelector('[data-read-all]').addEventListener('click', () => ctx.commit(s => {
-            s.notifications.forEach(n => { if (n.audience === 'staff') { n.readBy = n.readBy || []; if (!n.readBy.includes(key)) n.readBy.push(key); } });
-        }, { success: 'Notificaciones marcadas como leídas.', error: 'No se pudo actualizar.' }));
+        content().querySelector('[data-read-all]').addEventListener('click', async () => {
+            const ids = staffNotifications(ctx).map(n => n.id);
+            const saved = await ctx.commit(s => {
+                s.notifications.forEach(n => { if (n.audience === 'staff') { n.readBy = n.readBy || []; if (!n.readBy.includes(key)) n.readBy.push(key); } });
+            }, { success: 'Notificaciones marcadas como leídas.', error: 'No se pudo actualizar.' });
+            // Persistencia real (2026-12-08): el readBy local NO se sincroniza
+            // (la tabla notifications no tiene esa columna), así que al volver
+            // a descargar la lista lo marcado reaparecía como no leído. El
+            // leído de cada barbero se guarda ahora en la base de datos
+            // (notification_reads, RPC mark_staff_notifications_read) y pull()
+            // lo vuelve a pintar en readBy al abrir el panel.
+            if (saved && ids.length && window.GabyCloud && typeof window.GabyCloud.markStaffNotificationsRead === 'function') {
+                await window.GabyCloud.markStaffNotificationsRead(ids);
+            }
+        });
     }
 
     function unreadCount(ctx) {
