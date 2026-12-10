@@ -371,7 +371,7 @@
         style.id = 'booking-widget-styles';
         style.textContent = `
             .bw { --bw-gold: #d4af37; --bw-soft: #f3d68a; --bw-line: rgba(255,255,255,.1); --bw-card: rgba(255,255,255,.03); --bw-muted: #a59f90; --bw-text: inherit;
-                display: grid; gap: 1.1rem; font-family: 'Inter', system-ui, sans-serif; text-align: left; color: var(--bw-text); }
+                display: grid; gap: 1.1rem; font-family: 'Inter', system-ui, sans-serif; text-align: left; color: var(--bw-text); min-width: 0; }
             body.light-mode .bw { --bw-line: rgba(0,0,0,.1); --bw-card: #fff; --bw-muted: #5c5c5c; --bw-soft: #7a5c12; }
             .bw-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; }
             .bw-step { display: grid; gap: .35rem; font-size: .72rem; color: var(--bw-muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
@@ -423,11 +423,11 @@
             .bw-notify-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
             .bw-notify-status { font-weight: 600; color: var(--bw-gold); }
             .bw-notify-status:empty { display: none; }
-            .bw-field { display: grid; gap: .35rem; font-size: .85rem; font-weight: 600; }
-            .bw-field input, .bw-field select, .bw-field textarea { width: 100%; border-radius: 12px; border: 1px solid var(--bw-line); background: var(--bw-card); color: inherit; padding: .75rem .9rem; font: inherit; font-weight: 400; }
+            .bw-field { display: grid; gap: .35rem; font-size: .85rem; font-weight: 600; min-width: 0; }
+            .bw-field input, .bw-field select, .bw-field textarea { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; border-radius: 12px; border: 1px solid var(--bw-line); background: var(--bw-card); color: inherit; padding: .75rem .9rem; font: inherit; font-weight: 400; }
             body:not(.light-mode) .bw-field select option { background: #161616; color: #f5f1e8; }
             .bw-field textarea { min-height: 70px; resize: vertical; }
-            .bw-grid { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+            .bw-grid { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
             .bw-check { display: flex; gap: .6rem; align-items: flex-start; font-size: .85rem; line-height: 1.5; cursor: pointer; }
             .bw-check input { margin-top: .2rem; width: 17px; height: 17px; accent-color: var(--bw-gold); flex-shrink: 0; }
             .bw-turnstile { display: grid; justify-items: center; }

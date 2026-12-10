@@ -113,6 +113,7 @@
         .field {
             display: grid;
             gap: 8px;
+            min-width: 0;
         }
 
         .field label {
@@ -125,6 +126,9 @@
         .field input,
         .field select {
             width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
             height: 52px;
             border-radius: 16px;
             border: 1px solid rgba(212,175,55,.22);
@@ -354,7 +358,7 @@
 
         @media (max-width: 900px) {
             .top { flex-direction: column; }
-            .filters { grid-template-columns: 1fr 1fr; }
+            .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .footer-pro-inner { grid-template-columns: 1fr; }
         }
 
@@ -384,7 +388,7 @@
 
         @media (max-width: 640px) {
             .wrap { padding: 28px 16px 40px; }
-            .filters { grid-template-columns: 1fr; }
+            .filters { grid-template-columns: minmax(0, 1fr); }
             .filter-spacer { display: none; }
             .news-head { flex-direction: column; }
             .filter-actions { flex-direction: column; }

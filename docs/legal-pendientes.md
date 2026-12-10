@@ -99,3 +99,16 @@ Las versiones y la fecha de vigencia no cambian: este cambio entra con el lanzam
 - Cruce de claves `data-legal` usadas en las páginas contra las claves de `config` en `legal.js`: sin huecos; todas tienen valor final.
 - `app-info.html`: sin lenguaje de documento no vigente; su fecha corresponde a la actualización de la aplicación, no a la vigencia legal, por lo que se mantuvo.
 - `legal.html`: sin lenguaje de documento no vigente; su contenido proviene de la tabla `legal_documents`, ya sembrada con los cinco documentos completos.
+
+## Cambio del 10 de diciembre de 2026 (segunda ronda) — perfil, recordatorio único de 3 h, historial y borrado por support@
+
+Por orden del dueño, en esta ronda: (1) la cuenta del cliente vive en **Configuración → Mi perfil** (la tarjeta «Mi cuenta» de Configuración se retiró y el perfil es una pantalla propia, `profile.html`, con «Ver todas mis citas»); (2) el recordatorio de cita es **uno solo, 3 horas antes** (se eliminaron los de 24 h y 1 h; si el cliente desactiva los recordatorios, no se envía); (3) las citas **canceladas o completadas salen de la lista principal de «Mi cita»** y quedan en el historial del perfil; cada cita activa puede «Eliminarse de esta sesión» sin cancelarla; (4) al cancelar, **también se notifica al cliente**; (5) el borrado de cuenta se pide escribiendo a **support@goatstylesalon.com**; (6) las páginas legales respetan el idioma elegido (ES/EN) con el diccionario `legal-i18n.js`. Para que las políticas sigan consistentes con el funcionamiento real, se actualizaron:
+
+- `policies.html`: sección 1 (cuenta en Configuración → Mi perfil; borrado de cuenta por support@goatstylesalon.com; recordatorio único de 3 horas antes) y sección 2 (al cancelar, el cliente también recibe el aviso; canceladas/completadas quedan en el historial del perfil).
+- `terminos.html`: sección 4 (cuenta en Configuración → Mi perfil) y sección 18 (el recordatorio automático es uno solo, 3 horas antes, desactivable).
+- `privacidad.html`: sección 2 (cuenta en Configuración → Mi perfil), sección 3 (finalidad «un recordatorio 3 horas antes») y sección 10 (borrado de cuenta escribiendo a support@goatstylesalon.com).
+- `avisos.html`: aviso del formulario de reservar (cuenta en Configuración → Mi perfil) y sección 6 (borrado de cuenta por support@goatstylesalon.com).
+- `profile.html`: nota de borrado de cuenta con enlace a support@goatstylesalon.com.
+- `legal.js`: `config` y `configEn` incluyen `supportEmail` (support@goatstylesalon.com); la fila «Tu cuenta» del resumen antes de confirmar menciona Configuración → Mi perfil y que al cancelar el cliente también recibe el aviso; los textos del banner de cookies, el modal de cookies, la leyenda de campos y los mensajes de validación son bilingües.
+
+Las versiones y la fecha de vigencia no cambian: este cambio entra con el lanzamiento del 19 de diciembre de 2026. El respaldo técnico son las migraciones `supabase/migrations/20261210010000_mis_citas_cliente.sql` (RPC `my_appointments` para el historial completo del cliente) y `supabase/migrations/20261210020000_aviso_cliente_cancelacion.sql` (`cancel_my_appointment` crea también el aviso al cliente), pendientes de aplicar en Supabase.

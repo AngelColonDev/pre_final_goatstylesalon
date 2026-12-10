@@ -59,7 +59,7 @@
         const p = clientPref(state, code);
         if (!p) return true;
         if (p.bookingAlerts === false) return false;
-        if ((type === 'recordatorio-24h' || type === 'recordatorio-1h') && p.reminders === false) return false;
+        if ((type === 'recordatorio-3h' || type === 'recordatorio-24h' || type === 'recordatorio-1h') && p.reminders === false) return false;
         if ((type === 'manual' || type === 'mensaje') && p.messages === false) return false;
         return true;
     }
@@ -659,15 +659,84 @@
             code: appointment.code, status: appointment.status, service: appointment.service,
             dateTime: appointment.dateTime, barberName: appointment.barberName || '', drink: appointment.drink || '', savedAt: nowIso()
         };
+        // Una cita que llega con estado final (p. ej. la acaba de cancelar el
+        // propio cliente) va DIRECTA al historial local del perfil: no entra
+        // (ni se queda) en la lista principal de este dispositivo.
+        if (MAIN_HIDDEN_STATUSES.includes(entry.status)) {
+            archiveToHistory([entry]);
+            saveMine(readMine().filter(item => item.code !== appointment.code));
+            return;
+        }
         saveMine([entry, ...readMine().filter(item => item.code !== appointment.code)].slice(0, 10));
     }
 
     function forgetMyAppointment(code) {
+        // «Eliminar de esta sesión»: sale de la lista de este dispositivo SIN
+        // cancelar ni borrar la cita real. La entrada se conserva en el
+        // historial local (gs_my_appointments_history) para que el perfil la
+        // siga mostrando en este aparato; en el servidor no se toca nada.
+        const entry = readMine().find(item => item.code === code);
+        if (entry) archiveToHistory([entry]);
         saveMine(readMine().filter(item => item.code !== code));
+        return entry || null;
     }
 
-    // Citas que todavía no han pasado, la más cercana primero (incluye las rechazadas o canceladas
-    // para que el cliente vea el resultado hasta la fecha de la cita).
+    // Estados que YA no se muestran en la vista principal «Mi cita» (orden del
+    // dueño, 2026-12-10): una cita cancelada o completada sale de la lista
+    // principal y vive en el historial del perfil. La RECHAZADA se sigue
+    // mostrando aquí para que el cliente vea el resultado y pueda sacar otra.
+    const MAIN_HIDDEN_STATUSES = ['CANCELADA', 'COMPLETADA', 'NO_SHOW'];
+
+    // Citas de la vista principal: futuras y sin estado final (ver arriba).
+    function myActiveAppointments() {
+        const now = Date.now();
+        return readMine()
+            .filter(item => !MAIN_HIDDEN_STATUSES.includes(item.status))
+            .filter(item => { const start = parseLocal(item.dateTime); return start && start.getTime() > now; })
+            .sort((a, b) => String(a.dateTime).localeCompare(String(b.dateTime)));
+    }
+
+    // ---------------------------------------------------------------------
+    // Historial local del perfil: copia de respaldo en este dispositivo de
+    // las citas que ya salieron de la lista principal (canceladas,
+    // completadas o eliminadas de la sesión). La fuente principal del
+    // historial es el servidor (RPC my_appointments por la cuenta); esto es
+    // el respaldo sin conexión y mientras la RPC no esté aplicada.
+    // ---------------------------------------------------------------------
+    const HISTORY_KEY = 'gs_my_appointments_history';
+
+    function readHistory() {
+        try {
+            const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+            return Array.isArray(list) ? list.filter(item => item && item.code) : [];
+        } catch (_) {
+            return [];
+        }
+    }
+
+    function archiveToHistory(entries) {
+        if (!entries || !entries.length) return;
+        const byCode = new Map(readHistory().map(item => [item.code, item]));
+        entries.forEach(entry => { if (entry && entry.code) byCode.set(entry.code, { ...byCode.get(entry.code), ...entry }); });
+        const list = [...byCode.values()]
+            .sort((a, b) => String(b.dateTime).localeCompare(String(a.dateTime)))
+            .slice(0, 30);
+        try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list)); } catch (_) { /* almacenamiento bloqueado */ }
+    }
+
+    // Historial completo conocido en este dispositivo (principal + archivo),
+    // la más reciente primero. Lo usa el perfil cuando el servidor no
+    // responde o la RPC my_appointments aún no está aplicada.
+    function myAppointmentsHistory() {
+        const byCode = new Map();
+        readHistory().forEach(item => byCode.set(item.code, item));
+        readMine().forEach(item => byCode.set(item.code, { ...byCode.get(item.code), ...item }));
+        return [...byCode.values()].sort((a, b) => String(b.dateTime).localeCompare(String(a.dateTime)));
+    }
+
+    // Citas que todavía no han pasado, la más cercana primero (todos los
+    // estados; la vista principal usa myActiveAppointments, que esconde las
+    // de estado final).
     function myUpcomingAppointments() {
         const now = Date.now();
         return readMine()
@@ -689,9 +758,15 @@
             } catch (_) { /* sin conexión: se muestra lo último que se sabía */ }
         }
         const now = Date.now();
-        const kept = list.filter(item => { const start = parseLocal(item.dateTime); return start && start.getTime() > now - 86400000; });
+        // Antes de podar la lista principal, las citas con estado final se
+        // archivan en el historial local del perfil: no se pierde su rastro
+        // en este dispositivo aunque ya no salgan en «Mi cita».
+        archiveToHistory(list.filter(item => MAIN_HIDDEN_STATUSES.includes(item.status)));
+        const kept = list
+            .filter(item => !MAIN_HIDDEN_STATUSES.includes(item.status))
+            .filter(item => { const start = parseLocal(item.dateTime); return start && start.getTime() > now - 86400000; });
         if (changed || kept.length !== list.length) saveMine(kept);
-        return myUpcomingAppointments();
+        return myActiveAppointments();
     }
 
     // ---------------------------------------------------------------------
@@ -1307,7 +1382,7 @@
         clientAppointments, clientStats, noShowLevel, activeBlock, blockClient, unblockClient, transferClient, transferAppointment,
         requestTransfer, respondTransfer, pendingTransferRequest, acceptedTransferRequest, transferStatusFor, incomingTransferRequests, outgoingTransferRequests,
         validateBooking, createAppointment, cancelAppointment, rescheduleAppointment, setStatus, hoursUntil, matchClientByName, lookupByCode,
-        rememberMyAppointment, forgetMyAppointment, myUpcomingAppointments, refreshMyAppointments,
+        rememberMyAppointment, forgetMyAppointment, myUpcomingAppointments, myActiveAppointments, myAppointmentsHistory, refreshMyAppointments,
         rememberMyAccount, myAccount, accountSuggestion,
         addPublicReview, setReviewStatus, publicReviews, isLegacyReview, reviewBarber, barberRating, reviewServiceLabel,
         stats, notify, describe, barberLabel, googleCalendarUrl,

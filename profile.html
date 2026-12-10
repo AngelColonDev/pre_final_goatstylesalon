@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi perfil | Goat Style Salon</title>
+    <link rel="icon" type="image/png" href="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png">
+    <link rel="apple-touch-icon" href="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="shared-theme.css">
+    <style>
+        :root {
+            --bg: var(--theme-bg);
+            --panel: var(--theme-panel);
+            --text: var(--theme-text);
+            --muted: var(--theme-muted);
+            --gold: var(--theme-gold);
+            --border: var(--theme-line);
+            --shadow: var(--theme-shadow);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background:
+                radial-gradient(circle at top right, rgba(212,175,55,.12), transparent 22%),
+                linear-gradient(180deg, #090909 0%, #040404 100%);
+            color: var(--text);
+            min-height: 100vh;
+            padding-bottom: 92px;
+        }
+        body.light-mode { background: var(--bg); }
+        a { color: inherit; text-decoration: none; }
+        h1, h2, h3 { font-family: 'Cinzel', serif; }
+        .topbar {
+            position: sticky; top: 0; z-index: 20;
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 1rem 1.25rem;
+            background: rgba(8,8,8,.88); backdrop-filter: blur(18px);
+            border-bottom: 1px solid rgba(212,175,55,.10);
+        }
+        body.light-mode .topbar { background: rgba(245,245,247,.92); border-bottom-color: rgba(0,0,0,.05); }
+        .brand { color: var(--gold); font-weight: 800; letter-spacing: .12em; }
+        body.light-mode .brand { color: #111; }
+        .wrap { max-width: 820px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+        .hero { margin-bottom: 1.5rem; }
+        .eyebrow { color: var(--gold); font-size: .8rem; letter-spacing: .2em; text-transform: uppercase; display: block; margin-bottom: .8rem; }
+        h1 { font-size: clamp(2rem, 4vw, 3rem); margin-bottom: .75rem; }
+        .hero p { color: var(--muted); line-height: 1.8; }
+        .section-title { font-size: .95rem; color: var(--muted); text-transform: uppercase; letter-spacing: .14em; margin: 1.6rem 0 .8rem; }
+        .card {
+            background: linear-gradient(180deg, rgba(18,18,18,.98), rgba(11,11,11,.98));
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+        }
+        body.light-mode .card { background: var(--panel); }
+        .profile-body { padding: 1.4rem; display: grid; gap: 1.2rem; }
+        /* Cabecera del perfil: avatar perfectamente centrado y nombre en una
+           sola línea con ajuste correcto (la tarjeta anterior partía el
+           nombre y la inicial se salía del círculo). */
+        .profile-head { display: flex; gap: 1.1rem; align-items: center; min-width: 0; }
+        .profile-avatar { width: 76px; height: 76px; border-radius: 50%; flex: 0 0 auto; border: 2px solid var(--gold); }
+        img.profile-avatar { object-fit: cover; display: block; }
+        .profile-avatar-initial {
+            display: flex; align-items: center; justify-content: center;
+            font-family: 'Cinzel', serif; font-size: 1.9rem; line-height: 1;
+            color: var(--gold); background: rgba(212,175,55,.08);
+            padding-bottom: .1rem; /* centra ópticamente la inicial en Cinzel */
+        }
+        .profile-id { min-width: 0; }
+        .profile-name { font-size: 1.3rem; font-weight: 700; line-height: 1.25; overflow-wrap: break-word; }
+        .profile-email { color: var(--muted); font-size: .92rem; margin-top: .2rem; overflow-wrap: anywhere; }
+        .profile-fields { display: grid; gap: .55rem; border-top: 1px solid var(--border); padding-top: 1.1rem; }
+        .profile-fields div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: .75rem; font-size: .92rem; }
+        .profile-fields dt { color: var(--muted); }
+        .profile-fields dd { font-weight: 600; overflow-wrap: break-word; }
+        .profile-edit { border-top: 1px solid var(--border); padding-top: 1.1rem; display: grid; gap: .75rem; }
+        .profile-edit > strong { font-size: .95rem; }
+        .profile-photo-row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+        .profile-edit label.field { display: grid; gap: .4rem; font-size: .86rem; color: var(--muted); min-width: 0; }
+        .profile-edit input[type="date"] {
+            width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box;
+            border: 1px solid var(--border); border-radius: 12px; padding: .6rem .7rem;
+            background: transparent; color: inherit; font: inherit;
+        }
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: .55rem;
+            border-radius: 999px; padding: .7rem 1.2rem; font: inherit; font-weight: 600; cursor: pointer;
+            border: 1px solid rgba(212,175,55,.35); background: transparent; color: inherit;
+        }
+        .btn.primary { background: linear-gradient(135deg, #f6dfa0 0%, #d4af37 62%, #87640f 100%); color: #111; border: 0; }
+        .btn:disabled { opacity: .55; cursor: not-allowed; }
+        .profile-msg { font-size: .88rem; line-height: 1.6; color: var(--muted); }
+        .profile-note { font-size: .86rem; line-height: 1.65; color: var(--muted); border-top: 1px solid var(--border); padding-top: 1.1rem; }
+        .profile-note a { color: var(--gold); text-decoration: underline; }
+        .history-list { display: grid; gap: .9rem; }
+        .history-item { border: 1px solid rgba(212,175,55,.28); border-radius: 18px; padding: 1.1rem; display: grid; gap: .7rem; background: rgba(212,175,55,.05); }
+        .history-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+        .history-head h3 { font-size: 1.05rem; }
+        .history-code { color: var(--muted); font-size: .82rem; margin-top: .2rem; }
+        .status-pill { display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .8rem; border-radius: 999px; font-size: .74rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+        .status-pill.pending { background: rgba(247,199,107,.15); color: #f3d68a; }
+        .status-pill.ok { background: rgba(63,185,80,.16); color: #53d67b; }
+        .status-pill.bad { background: rgba(220,53,69,.16); color: #f07171; }
+        .status-pill.done { background: rgba(255,255,255,.1); color: var(--text); }
+        body.light-mode .status-pill.pending { color: #8a6200; }
+        body.light-mode .status-pill.ok { color: #1f7a33; }
+        body.light-mode .status-pill.bad { color: #b42318; }
+        .history-item dl { display: grid; gap: .45rem; }
+        .history-item dl div { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: .75rem; font-size: .9rem; }
+        .history-item dt { color: var(--muted); }
+        .history-item dd { font-weight: 600; }
+        .empty-note { padding: 1.2rem; color: var(--muted); line-height: 1.7; font-size: .92rem; }
+        .mobile-bottom-nav {
+            position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+            display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .25rem;
+            padding: .8rem .7rem calc(.8rem + env(safe-area-inset-bottom));
+            background: rgba(8,8,8,.96); backdrop-filter: blur(16px);
+            border-top: 1px solid rgba(212,175,55,.15);
+        }
+        body.light-mode .mobile-bottom-nav { background: rgba(255,255,255,.96); border-top-color: rgba(0,0,0,.08); }
+        .mobile-bottom-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; color: #d8d2c3; font-size: .68rem; font-weight: 600; }
+        body.light-mode .mobile-bottom-nav a { color: #6b7280; }
+        .mobile-bottom-nav i { color: var(--gold); font-size: 1.05rem; }
+        .mobile-bottom-nav .active { color: var(--gold); }
+        @media (min-width: 969px) { body { padding-bottom: 0; } .mobile-bottom-nav { display: none; } }
+    </style>
+</head>
+<body>
+    <div class="topbar" data-mobile-topbar>
+        <a class="brand" href="index.html">GOAT STYLE SALON</a>
+        <div style="display:flex; gap:1rem; align-items:center;"><a href="settings.html" data-i18n="backSettings">← Configuración</a></div>
+    </div>
+
+    <main class="wrap">
+        <section class="hero">
+            <span class="eyebrow" data-i18n="eyebrow">Goat Style Salon</span>
+            <h1 data-i18n="title">Mi perfil</h1>
+            <p data-i18n="subtitle">Tu cuenta automática de cliente: tus datos, tus datos opcionales y el historial completo de tus citas.</p>
+        </section>
+
+        <div id="profile-root"></div>
+
+        <div class="section-title" data-i18n="historySection">Mis citas</div>
+        <div class="card">
+            <div class="profile-body">
+                <p class="profile-msg" data-i18n="historyIntro">Aquí están todas tus citas: las activas, las canceladas y las completadas. Las canceladas y completadas no aparecen en la lista principal de «Mi cita», pero siempre quedan en este historial.</p>
+                <div><button class="btn primary" type="button" id="history-toggle"><i class="fas fa-list"></i> <span data-i18n="historyBtn">Ver todas mis citas</span></button></div>
+                <div class="history-list" id="history-list" hidden></div>
+            </div>
+        </div>
+    </main>
+
+    <footer data-site-footer></footer>
+
+    <div class="mobile-bottom-nav">
+        <a href="index.html"><i class="fas fa-house"></i><span data-i18n="homeTab">Inicio</span></a>
+        <a href="services.html"><i class="fas fa-scissors"></i><span data-i18n="servicesTab">Servicios</span></a>
+        <a href="booking.html"><i class="fas fa-calendar-check"></i><span data-i18n="bookingTab">Cita</span></a>
+        <a href="news.html"><i class="fas fa-newspaper"></i><span data-i18n="newsTab">Noticias</span></a>
+        <a href="settings.html" class="active"><i class="fas fa-gear"></i><span data-i18n="configTab">Config</span></a>
+    </div>
+
+    <script src="supabase-config.js?v=20261124b"></script>
+    <script src="shared-data.js?v=20261202f"></script>
+    <script src="supabase-sync.js?v=20261202f"></script>
+    <script src="site-guard.js?v=20261124b"></script>
+    <script src="shared-preferences.js?v=20261124b"></script>
+    <script src="booking-engine.js?v=20261202f"></script>
+    <script src="legal.js?v=20261202f"></script>
+    <script src="site-chrome.js?v=20261124f"></script>
+    <script>
+        const SUPPORT_EMAIL = 'support@goatstylesalon.com';
+        const translations = {
+            es: {
+                eyebrow: 'Goat Style Salon',
+                title: 'Mi perfil',
+                subtitle: 'Tu cuenta automática de cliente: tus datos, tus datos opcionales y el historial completo de tus citas.',
+                backSettings: '← Configuración',
+                accountNoneTitle: 'Todavía no tienes cuenta en este dispositivo',
+                accountNoneText: 'Tu cuenta se crea automáticamente cuando reservas en línea: no necesitas registrarte ni crear una contraseña.',
+                accountNoneBtn: 'Reservar una cita',
+                accEmail: 'Correo',
+                accLastService: 'Último servicio',
+                accBarber: 'Barbero preferido',
+                accBirth: 'Cumpleaños',
+                accEditTitle: 'Datos opcionales',
+                accPhotoChange: 'Cambiar foto',
+                accPhotoAdd: 'Añadir foto',
+                accBirthLabel: 'Cumpleaños',
+                accSave: 'Guardar',
+                accSaved: 'Tu perfil se actualizó.',
+                accSaveError: 'No se pudo guardar en este momento. Inténtalo de nuevo.',
+                accPhotoError: 'No se pudo leer esa foto.',
+                deleteNote: 'Si quieres borrar tu cuenta y tus datos, escríbenos a',
+                deleteNoteEnd: 'con tu nombre completo y, si lo tienes, el código de una de tus citas.',
+                historySection: 'Mis citas',
+                historyIntro: 'Aquí están todas tus citas: las activas, las canceladas y las completadas. Las canceladas y completadas no aparecen en la lista principal de «Mi cita», pero siempre quedan en este historial.',
+                historyBtn: 'Ver todas mis citas',
+                historyHide: 'Ocultar mis citas',
+                historyEmpty: 'Todavía no tienes citas registradas.',
+                historyLoading: 'Cargando tus citas…',
+                codeWord: 'Código', dateLabel: 'Fecha', timeLabel: 'Hora', barberLabel: 'Barbero', drinkLabel: 'Bebida',
+                homeTab: 'Inicio', servicesTab: 'Servicios', bookingTab: 'Cita', newsTab: 'Noticias', configTab: 'Config'
+            },
+            en: {
+                eyebrow: 'Goat Style Salon',
+                title: 'My profile',
+                subtitle: 'Your automatic client account: your details, your optional details, and the full history of your appointments.',
+                backSettings: '← Settings',
+                accountNoneTitle: 'You do not have an account on this device yet',
+                accountNoneText: 'Your account is created automatically when you book online: you do not need to sign up or create a password.',
+                accountNoneBtn: 'Book an appointment',
+                accEmail: 'Email',
+                accLastService: 'Last service',
+                accBarber: 'Preferred barber',
+                accBirth: 'Birthday',
+                accEditTitle: 'Optional details',
+                accPhotoChange: 'Change photo',
+                accPhotoAdd: 'Add photo',
+                accBirthLabel: 'Birthday',
+                accSave: 'Save',
+                accSaved: 'Your profile was updated.',
+                accSaveError: 'We could not save right now. Please try again.',
+                accPhotoError: 'That photo could not be read.',
+                deleteNote: 'If you want to delete your account and your data, email us at',
+                deleteNoteEnd: 'with your full name and, if you have it, the code of one of your appointments.',
+                historySection: 'My appointments',
+                historyIntro: 'Here are all your appointments: active, cancelled, and completed. Cancelled and completed ones do not appear in the main “My booking” list, but they always stay in this history.',
+                historyBtn: 'See all my appointments',
+                historyHide: 'Hide my appointments',
+                historyEmpty: 'You have no appointments recorded yet.',
+                historyLoading: 'Loading your appointments…',
+                codeWord: 'Code', dateLabel: 'Date', timeLabel: 'Time', barberLabel: 'Barber', drinkLabel: 'Drink',
+                homeTab: 'Home', servicesTab: 'Services', bookingTab: 'Booking', newsTab: 'News', configTab: 'Settings'
+            }
+        };
+
+        const B = window.GabyBooking;
+        const lang = () => (window.GabyPreferences && window.GabyPreferences.getPreferredLanguage()) || 'es';
+        const t = key => (translations[lang()] && translations[lang()][key]) || translations.es[key] || key;
+        const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        const toast = message => { if (window.GabyData && typeof window.GabyData.toast === 'function') window.GabyData.toast(message); };
+
+        let localAccount = null;
+        try {
+            const parsed = JSON.parse(localStorage.getItem('gs_my_account') || 'null');
+            if (parsed && parsed.email && String(parsed.email).includes('@')) localAccount = parsed;
+        } catch (_) { localAccount = null; }
+
+        const barberName = id => {
+            if (!id) return '';
+            try {
+                const barber = ((window.GabyData.getState() || {}).barbers || []).find(item => item.id === id);
+                if (!barber) return '';
+                return barber.alias && barber.alias !== barber.name ? `${barber.name} (${barber.alias})` : barber.name;
+            } catch (_) { return ''; }
+        };
+        const formatBirth = value => {
+            if (!value) return '';
+            const date = new Date(`${value}T12:00:00`);
+            if (Number.isNaN(date.getTime())) return value;
+            return new Intl.DateTimeFormat(lang() === 'en' ? 'en-US' : 'es-PR', { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+        };
+
+        // ---------------- Tarjeta del perfil ----------------
+        (function initProfile() {
+            const root = document.getElementById('profile-root');
+            if (!root) return;
+            if (!localAccount) {
+                root.innerHTML = `
+                    <div class="card"><div class="profile-body">
+                        <div class="profile-head">
+                            <span class="profile-avatar profile-avatar-initial" aria-hidden="true"><i class="fas fa-user" style="font-size:1.6rem;"></i></span>
+                            <div class="profile-id"><div class="profile-name">${esc(t('accountNoneTitle'))}</div></div>
+                        </div>
+                        <p class="profile-msg">${esc(t('accountNoneText'))}</p>
+                        <div><a class="btn primary" href="booking.html"><i class="fas fa-calendar-check"></i> ${esc(t('accountNoneBtn'))}</a></div>
+                    </div></div>`;
+                return;
+            }
+            let pendingPhoto = '';
+            function render(account) {
+                const initial = (account.name || account.email || '?').trim().charAt(0).toUpperCase();
+                root.innerHTML = `
+                    <div class="card"><div class="profile-body">
+                        <div class="profile-head">
+                            ${account.photoUrl
+                                ? `<img class="profile-avatar" src="${esc(account.photoUrl)}" alt="">`
+                                : `<span class="profile-avatar profile-avatar-initial" aria-hidden="true">${esc(initial)}</span>`}
+                            <div class="profile-id">
+                                <div class="profile-name">${esc(account.name || '')}</div>
+                                <div class="profile-email">${esc(account.email)}</div>
+                            </div>
+                        </div>
+                        <dl class="profile-fields">
+                            <div><dt>${esc(t('accEmail'))}</dt><dd>${esc(account.email)}</dd></div>
+                            ${account.lastService ? `<div><dt>${esc(t('accLastService'))}</dt><dd>${esc(account.lastService)}</dd></div>` : ''}
+                            ${barberName(account.preferredBarber) ? `<div><dt>${esc(t('accBarber'))}</dt><dd>${esc(barberName(account.preferredBarber))}</dd></div>` : ''}
+                            ${account.birthDate ? `<div><dt>${esc(t('accBirth'))}</dt><dd>${esc(formatBirth(account.birthDate))}</dd></div>` : ''}
+                        </dl>
+                        <div class="profile-edit">
+                            <strong>${esc(t('accEditTitle'))}</strong>
+                            <div class="profile-photo-row">
+                                <label class="btn" style="position:relative;"><i class="fas fa-camera"></i> ${esc(account.photoUrl ? t('accPhotoChange') : t('accPhotoAdd'))}<input type="file" id="pf-photo" accept="image/*" hidden></label>
+                                <span class="profile-msg" data-pf-photo-name></span>
+                            </div>
+                            <label class="field">${esc(t('accBirthLabel'))}<input type="date" id="pf-birth" value="${esc(account.birthDate || '')}"></label>
+                            <p class="profile-msg" data-pf-msg hidden></p>
+                            <div><button class="btn primary" type="button" data-pf-save>${esc(t('accSave'))}</button></div>
+                        </div>
+                        <p class="profile-note">${esc(t('deleteNote'))} <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> ${esc(t('deleteNoteEnd'))}</p>
+                    </div></div>`;
+                root.querySelector('#pf-photo').addEventListener('change', async event => {
+                    const file = event.target.files && event.target.files[0];
+                    if (!file) return;
+                    try {
+                        pendingPhoto = await compressPhoto(file);
+                        root.querySelector('[data-pf-photo-name]').textContent = file.name;
+                    } catch (_) {
+                        toast(t('accPhotoError'));
+                    }
+                });
+                root.querySelector('[data-pf-save]').addEventListener('click', async () => {
+                    const saveBtn = root.querySelector('[data-pf-save]');
+                    const msg = root.querySelector('[data-pf-msg]');
+                    saveBtn.disabled = true;
+                    const patch = {};
+                    const birth = root.querySelector('#pf-birth').value;
+                    if (birth && birth !== (account.birthDate || '')) patch.birthDate = birth;
+                    let failed = false;
+                    try {
+                        if (pendingPhoto) {
+                            const url = (window.GabyCloud && typeof window.GabyCloud.uploadClientPhoto === 'function')
+                                ? await window.GabyCloud.uploadClientPhoto(pendingPhoto) : null;
+                            if (url) patch.photoUrl = url; else failed = true;
+                        }
+                        if (!failed && Object.keys(patch).length) {
+                            const saved = (window.GabyCloud && typeof window.GabyCloud.updateClientAccountProfile === 'function')
+                                ? await window.GabyCloud.updateClientAccountProfile(account.email, patch) : null;
+                            if (!saved) failed = true;
+                        }
+                    } catch (_) { failed = true; }
+                    saveBtn.disabled = false;
+                    if (failed) {
+                        msg.textContent = t('accSaveError');
+                        msg.hidden = false;
+                        return;
+                    }
+                    if (Object.keys(patch).length) {
+                        const merged = { ...account, photoUrl: patch.photoUrl || account.photoUrl || '', birthDate: patch.birthDate || account.birthDate || '' };
+                        try {
+                            const stored = JSON.parse(localStorage.getItem('gs_my_account') || 'null') || {};
+                            localStorage.setItem('gs_my_account', JSON.stringify({ ...stored, photoUrl: merged.photoUrl, birthDate: merged.birthDate }));
+                        } catch (_) { /* la memoria local nunca bloquea */ }
+                        pendingPhoto = '';
+                        render(merged);
+                        toast(t('accSaved'));
+                    }
+                });
+            }
+
+            // Comprime la foto en el navegador (máximo 512 px, JPEG) antes de
+            // subirla al bucket client-photos, igual que en el resto de la app.
+            function compressPhoto(file) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onerror = reject;
+                    reader.onload = () => {
+                        const img = new Image();
+                        img.onerror = reject;
+                        img.onload = () => {
+                            const scale = Math.min(1, 512 / Math.max(img.width, img.height));
+                            const canvas = document.createElement('canvas');
+                            canvas.width = Math.round(img.width * scale);
+                            canvas.height = Math.round(img.height * scale);
+                            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                            resolve(canvas.toDataURL('image/jpeg', 0.85));
+                        };
+                        img.src = reader.result;
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            render({
+                name: localAccount.name || '', email: localAccount.email,
+                lastService: localAccount.lastService || '', preferredBarber: localAccount.preferredBarber || null,
+                photoUrl: localAccount.photoUrl || '', birthDate: localAccount.birthDate || ''
+            });
+            if (window.GabyCloud && typeof window.GabyCloud.findClientAccount === 'function') {
+                window.GabyCloud.findClientAccount(localAccount.email).then(found => {
+                    if (!found) return;
+                    render({
+                        name: found.name || localAccount.name || '', email: found.email || localAccount.email,
+                        lastService: found.lastService || localAccount.lastService || '',
+                        preferredBarber: found.preferredBarber || localAccount.preferredBarber || null,
+                        photoUrl: found.photoUrl || localAccount.photoUrl || '',
+                        birthDate: found.birthDate || localAccount.birthDate || ''
+                    });
+                }).catch(() => { /* sin conexión: se queda la cuenta recordada en el dispositivo */ });
+            }
+        })();
+
+        // ---------------- Historial completo de citas ----------------
+        function statusClass(status) {
+            if (status === 'APROBADA') return 'ok';
+            if (status === 'COMPLETADA') return 'done';
+            if (['RECHAZADA', 'CANCELADA', 'NO_SHOW'].includes(status)) return 'bad';
+            return 'pending';
+        }
+        function formatWhen(dateTime) {
+            const d = new Date(dateTime);
+            if (Number.isNaN(d.getTime())) return { date: String(dateTime || ''), time: '' };
+            const localeTag = lang() === 'en' ? 'en-US' : 'es-PR';
+            const date = d.toLocaleDateString(localeTag, { weekday: 'long', day: 'numeric', month: 'long' });
+            const time = d.toLocaleTimeString(localeTag, { hour: 'numeric', minute: '2-digit' });
+            return { date: date.charAt(0).toUpperCase() + date.slice(1), time };
+        }
+        function renderHistory(items) {
+            const box = document.getElementById('history-list');
+            if (!items.length) {
+                box.innerHTML = `<p class="empty-note">${esc(t('historyEmpty'))}</p>`;
+                return;
+            }
+            box.innerHTML = items.map(item => {
+                const when = formatWhen(item.dateTime);
+                return `
+                    <article class="history-item">
+                        <div class="history-head">
+                            <div>
+                                <h3>${esc(item.service)}</h3>
+                                <div class="history-code">${esc(t('codeWord'))} ${esc(item.code)}</div>
+                            </div>
+                            <span class="status-pill ${statusClass(item.status)}">${esc(B ? B.statusLabel(item.status) : item.status)}</span>
+                        </div>
+                        <dl>
+                            <div><dt>${esc(t('dateLabel'))}</dt><dd>${esc(when.date)}</dd></div>
+                            ${when.time ? `<div><dt>${esc(t('timeLabel'))}</dt><dd>${esc(when.time)}</dd></div>` : ''}
+                            ${item.barberName ? `<div><dt>${esc(t('barberLabel'))}</dt><dd>${esc(item.barberName)}</dd></div>` : ''}
+                            ${item.drink ? `<div><dt>${esc(t('drinkLabel'))}</dt><dd>${esc(B && B.drinkLabel ? B.drinkLabel(item.drink) : item.drink)}</dd></div>` : ''}
+                        </dl>
+                    </article>`;
+            }).join('');
+        }
+        (function initHistory() {
+            const toggle = document.getElementById('history-toggle');
+            const box = document.getElementById('history-list');
+            if (!toggle || !box) return;
+            let loaded = false;
+            toggle.addEventListener('click', async () => {
+                if (!box.hidden) {
+                    box.hidden = true;
+                    toggle.querySelector('span').textContent = t('historyBtn');
+                    return;
+                }
+                box.hidden = false;
+                toggle.querySelector('span').textContent = t('historyHide');
+                if (loaded) return;
+                loaded = true;
+                box.innerHTML = `<p class="empty-note">${esc(t('historyLoading'))}</p>`;
+                // Fuente principal: el servidor, por la cuenta (RPC
+                // my_appointments: todas sus citas con su estado). Si la RPC
+                // aún no está aplicada o no hay conexión, se usa el historial
+                // que este dispositivo conoce (memoria local + archivo).
+                let items = null;
+                if (localAccount && window.GabyCloud && typeof window.GabyCloud.myAppointments === 'function') {
+                    try { items = await window.GabyCloud.myAppointments(localAccount.email); } catch (_) { items = null; }
+                }
+                if (!items) {
+                    items = (B && typeof B.myAppointmentsHistory === 'function') ? B.myAppointmentsHistory() : [];
+                } else {
+                    // El servidor manda; la memoria local solo añade códigos
+                    // que el servidor no devolvió (p. ej. citas muy recientes).
+                    const local = (B && typeof B.myAppointmentsHistory === 'function') ? B.myAppointmentsHistory() : [];
+                    const seen = new Set(items.map(item => item.code));
+                    items = [...items, ...local.filter(item => !seen.has(item.code))]
+                        .sort((a, b) => String(b.dateTime).localeCompare(String(a.dateTime)));
+                }
+                renderHistory(items);
+            });
+        })();
+
+        window.GabyPreferences.initPreferences({ translations });
+    </script>
+</body>
+</html>

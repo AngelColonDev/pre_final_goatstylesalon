@@ -12,101 +12,103 @@
     <link rel="stylesheet" href="legal-pages.css">
 </head>
 <body>
-    <div class="top" data-mobile-topbar><div class="top-inner"><a class="brand" href="index.html">GOAT STYLE SALON</a><a href="settings.html">← Volver</a></div></div>
+    <div class="top" data-mobile-topbar><div class="top-inner"><a class="brand" href="index.html">GOAT STYLE SALON</a><a href="settings.html" data-i18n="legalBack">← Volver</a></div></div>
 
     <main class="wrap">
 
         <header class="doc-head">
-            <span class="eyebrow">Antes de reservar</span>
-            <h1>Política de Reservaciones</h1>
+            <span class="eyebrow" data-i18n="polEyebrow">Antes de reservar</span>
+            <h1 data-i18n="polTitle">Política de Reservaciones</h1>
             <div class="doc-meta">
-                <span>Fecha de entrada en vigor: <strong data-legal="effectiveDate"></strong></span>
-                <span>Última actualización: <strong data-legal="lastUpdated"></strong></span>
+                <span data-i18n="legalEffective">Fecha de entrada en vigor: <strong data-legal="effectiveDate"></strong></span>
+                <span data-i18n="legalUpdated">Última actualización: <strong data-legal="lastUpdated"></strong></span>
             </div>
-            <p class="doc-intro">Cancelaciones, reprogramaciones, tardanzas y no-show, explicado en corto. Esta misma información aparece resumida en el formulario antes de confirmar cada cita.</p>
+            <p class="doc-intro" data-i18n="polIntro">Cancelaciones, reprogramaciones, tardanzas y no-show, explicado en corto. Esta misma información aparece resumida en el formulario antes de confirmar cada cita.</p>
         </header>
 
         <section class="summary-card" aria-label="Resumen">
             <dl>
-                <div><dt>Servicio</dt><dd>El precio de cada servicio aparece en el <a href="services.html">menú de servicios</a> y junto al servicio que escojas al reservar.</dd></div>
-                <div><dt>Depósito</dt><dd>Los servicios no requieren depósito.</dd></div>
-                <div><dt>Cancelación gratuita</dt><dd>Con <span data-legal="freeCancelHours"></span> horas o más de anticipación.</dd></div>
-                <div><dt>Cancelación tardía</dt><dd>Si cancelas con menos de <span data-legal="freeCancelHours"></span> horas de anticipación, el cargo es <span data-legal="lateCancelFee"></span>.</dd></div>
-                <div><dt>No-Show</dt><dd><span data-legal="noShowConsequence"></span></dd></div>
-                <div><dt>Tardanza máxima</dt><dd><span data-legal="graceMinutes"></span> minutos.</dd></div>
-                <div><dt>Reprogramaciones</dt><dd>Según disponibilidad. <span data-legal="rescheduleRule"></span></dd></div>
+                <div><dt data-i18n="polSumServiceLabel">Servicio</dt><dd data-i18n="polSumService">El precio de cada servicio aparece en el <a href="services.html">menú de servicios</a> y junto al servicio que escojas al reservar.</dd></div>
+                <div><dt data-i18n="polSumDepositLabel">Depósito</dt><dd data-i18n="polSumDeposit">Los servicios no requieren depósito.</dd></div>
+                <div><dt data-i18n="polSumFreeLabel">Cancelación gratuita</dt><dd data-i18n="polSumFree">Con <span data-legal="freeCancelHours"></span> horas o más de anticipación.</dd></div>
+                <div><dt data-i18n="polSumLateLabel">Cancelación tardía</dt><dd data-i18n="polSumLate">Si cancelas con menos de <span data-legal="freeCancelHours"></span> horas de anticipación, el cargo es <span data-legal="lateCancelFee"></span>.</dd></div>
+                <div><dt data-i18n="polSumNoShowLabel">No-Show</dt><dd data-i18n="polSumNoShow"><span data-legal="noShowConsequence"></span></dd></div>
+                <div><dt data-i18n="polSumGraceLabel">Tardanza máxima</dt><dd data-i18n="polSumGrace"><span data-legal="graceMinutes"></span> minutos.</dd></div>
+                <div><dt data-i18n="polSumReschedLabel">Reprogramaciones</dt><dd data-i18n="polSumResched">Según disponibilidad. <span data-legal="rescheduleRule"></span></dd></div>
 
             </dl>
         </section>
 
         <section class="doc-section" id="r1">
-            <h2>1. Cómo funciona una reservación</h2>
+            <h2 data-i18n="polS1Title">1. Cómo funciona una reservación</h2>
             <ul>
-                <li>Escoges servicio, barbero, fecha y hora, escribes tu nombre completo y tu correo electrónico y envías la solicitud. No necesitas registrarte ni crear una contraseña: al confirmar, <strong>tu cuenta se crea automáticamente</strong> con tu nombre, tu correo y el servicio escogido, para que los avisos de tu cita te lleguen solo a ti. Puedes ver tu cuenta en <strong>Configuración</strong> y, si quieres, añadir tu foto de perfil y tu cumpleaños.</li>
-                <li>Tu cita queda <strong>pendiente</strong> hasta que el barbero la apruebe. Consulta el estado con tu código de reserva (por ejemplo, GS-123456).</li>
-                <li>La cita está confirmada cuando su estado es <strong>APROBADA</strong>.</li>
+                <li data-i18n="polS1A">Escoges servicio, barbero, fecha y hora, escribes tu nombre completo y tu correo electrónico y envías la solicitud. No necesitas registrarte ni crear una contraseña: al confirmar, <strong>tu cuenta se crea automáticamente</strong> con tu nombre, tu correo y el servicio escogido, para que los avisos de tu cita te lleguen solo a ti. Puedes ver tu cuenta en <strong>Configuración → Mi perfil</strong> y, si quieres, añadir tu foto de perfil y tu cumpleaños. Si quieres borrar tu cuenta, escríbenos a <a data-legal-mail="supportEmail" href="#"><span data-legal="supportEmail"></span></a>.</li>
+                <li data-i18n="polS1B">Tu cita queda <strong>pendiente</strong> hasta que el barbero la apruebe. Consulta el estado con tu código de reserva (por ejemplo, GS-123456).</li>
+                <li data-i18n="polS1C">La cita está confirmada cuando su estado es <strong>APROBADA</strong>.</li>
+                <li data-i18n="polS1D">Te enviamos <strong>un solo recordatorio</strong> de tu cita, <strong>3 horas antes</strong>. Si lo desactivas en tus ajustes de notificaciones, no se envía.</li>
             </ul>
         </section>
 
         <section class="doc-section" id="r2">
-            <h2>2. Cómo cancelar</h2>
+            <h2 data-i18n="polS2Title">2. Cómo cancelar</h2>
             <ul>
-                <li>Cancela tú mismo desde <strong>«Mi cita»</strong> en esta página, con el botón <strong>«Cancelar mi cita»</strong>: la cancelación es inmediata y tu barbero recibe el aviso. También puedes comunicarte con tu barbero o con la barbería al <span data-legal="phone"></span> y decirnos tu nombre y el código de tu cita.</li>
-                <li>Para cambiar la fecha o la hora de tu cita, comunícate con la barbería.</li>
-                <li>Para calcular el plazo, cuenta la hora en que cancelas en la página o en que nos comunicas la cancelación.</li>
-                <li>Cancelar con <span data-legal="freeCancelHours"></span> horas o más de anticipación no tiene costo.</li>
-                <li>Si cancelas con menos de <span data-legal="freeCancelHours"></span> horas de anticipación, el cargo es <span data-legal="lateCancelFee"></span>.</li>
+                <li data-i18n="polS2A">Cancela tú mismo desde <strong>«Mi cita»</strong> en esta página, con el botón <strong>«Cancelar mi cita»</strong>: la cancelación es inmediata, tu barbero recibe el aviso y <strong>tú también recibes el aviso de tu cancelación</strong>. También puedes comunicarte con tu barbero o con la barbería al <span data-legal="phone"></span> y decirnos tu nombre y el código de tu cita.</li>
+                <li data-i18n="polS2B">Las citas canceladas o completadas salen de la lista principal de «Mi cita» y quedan en tu historial, en <strong>Configuración → Mi perfil → «Ver todas mis citas»</strong>.</li>
+                <li data-i18n="polS2C">Para cambiar la fecha o la hora de tu cita, comunícate con la barbería.</li>
+                <li data-i18n="polS2D">Para calcular el plazo, cuenta la hora en que cancelas en la página o en que nos comunicas la cancelación.</li>
+                <li data-i18n="polS2E">Cancelar con <span data-legal="freeCancelHours"></span> horas o más de anticipación no tiene costo.</li>
+                <li data-i18n="polS2F">Si cancelas con menos de <span data-legal="freeCancelHours"></span> horas de anticipación, el cargo es <span data-legal="lateCancelFee"></span>.</li>
             </ul>
         </section>
 
         <section class="doc-section" id="r3">
-            <h2>3. Tardanzas</h2>
+            <h2 data-i18n="polS3Title">3. Tardanzas</h2>
             <ul>
-                <li>Te recomendamos llegar unos 5 minutos antes.</li>
-                <li>Hay un período de tolerancia de <span data-legal="graceMinutes"></span> minutos.</li>
-                <li>Si llegas después de ese período, el barbero puede: hacer un servicio más corto si el tiempo que queda lo permite (te lo dirá antes de empezar), o reprogramar la cita.</li>
+                <li data-i18n="polS3A">Te recomendamos llegar unos 5 minutos antes.</li>
+                <li data-i18n="polS3B">Hay un período de tolerancia de <span data-legal="graceMinutes"></span> minutos.</li>
+                <li data-i18n="polS3C">Si llegas después de ese período, el barbero puede: hacer un servicio más corto si el tiempo que queda lo permite (te lo dirá antes de empezar), o reprogramar la cita.</li>
 
-                <li>Nosotros también procuramos respetar tu horario. Algunos servicios pueden extenderse de forma inesperada; si tu turno se atrasa, te avisaremos.</li>
+                <li data-i18n="polS3D">Nosotros también procuramos respetar tu horario. Algunos servicios pueden extenderse de forma inesperada; si tu turno se atrasa, te avisaremos.</li>
             </ul>
         </section>
 
         <section class="doc-section" id="r4">
-            <h2>4. No-Show (no presentarse)</h2>
-            <p>Una cita se considera <strong>No-Show</strong> cuando no llegas dentro del período de tolerancia de <span data-legal="graceMinutes"></span> minutos y no hiciste una cancelación válida antes.</p>
-            <p>Posibles consecuencias, solo si se te mostraron antes de confirmar la cita: <span data-legal="noShowConsequence"></span>.</p>
+            <h2 data-i18n="polS4Title">4. No-Show (no presentarse)</h2>
+            <p data-i18n="polS4A">Una cita se considera <strong>No-Show</strong> cuando no llegas dentro del período de tolerancia de <span data-legal="graceMinutes"></span> minutos y no hiciste una cancelación válida antes.</p>
+            <p data-i18n="polS4B">Posibles consecuencias, solo si se te mostraron antes de confirmar la cita: <span data-legal="noShowConsequence"></span>.</p>
         </section>
 
         <section class="doc-section" id="r5">
-            <h2>5. Si la barbería cancela o cambia tu cita</h2>
-            <p>Si tenemos que cancelar o mover tu cita, te avisaremos lo antes posible y te ofreceremos otra fecha. No te cobraremos cargos por cancelación en ese caso.</p>
+            <h2 data-i18n="polS5Title">5. Si la barbería cancela o cambia tu cita</h2>
+            <p data-i18n="polS5A">Si tenemos que cancelar o mover tu cita, te avisaremos lo antes posible y te ofreceremos otra fecha. No te cobraremos cargos por cancelación en ese caso.</p>
         </section>
 
         <section class="doc-section" id="r6">
-            <h2>6. Excepciones razonables y revisión de cargos</h2>
-            <p>Entendemos que pasan cosas: emergencias médicas, accidentes, situaciones de clima u otras circunstancias fuera de tu control. Como no cobramos cargo por cancelar, en esos casos solo te pedimos que nos avises cuando puedas para liberar el espacio. Si necesitas cambiar tu cita, escríbenos a <a data-legal-mail="claimsEmail" href="#"><span data-legal="claimsEmail"></span></a> con el código de la cita y lo revisaremos.</p>
+            <h2 data-i18n="polS6Title">6. Excepciones razonables y revisión de cargos</h2>
+            <p data-i18n="polS6A">Entendemos que pasan cosas: emergencias médicas, accidentes, situaciones de clima u otras circunstancias fuera de tu control. Como no cobramos cargo por cancelar, en esos casos solo te pedimos que nos avises cuando puedas para liberar el espacio. Si necesitas cambiar tu cita, escríbenos a <a data-legal-mail="claimsEmail" href="#"><span data-legal="claimsEmail"></span></a> con el código de la cita y lo revisaremos.</p>
         </section>
 
         <section class="doc-section" id="r7">
-            <h2>7. Pagos</h2>
-            <p>Los servicios se pagan en la barbería o directamente con el barbero. La plataforma no procesa pagos. Nunca se aplicará un cargo que no se haya mostrado antes de confirmar la cita.</p>
+            <h2 data-i18n="polS7Title">7. Pagos</h2>
+            <p data-i18n="polS7A">Los servicios se pagan en la barbería o directamente con el barbero. La plataforma no procesa pagos. Nunca se aplicará un cargo que no se haya mostrado antes de confirmar la cita.</p>
         </section>
 
         <section class="doc-section" id="r8">
-            <h2>8. Servicio VIP a domicilio</h2>
-            <p>Debes dar una dirección y una descripción correctas del lugar. Si no es posible llegar o el lugar no es seguro, el servicio puede cancelarse o reprogramarse. Cualquier cargo de traslado se informa antes de confirmar.</p>
+            <h2 data-i18n="polS8Title">8. Servicio VIP a domicilio</h2>
+            <p data-i18n="polS8A">Debes dar una dirección y una descripción correctas del lugar. Si no es posible llegar o el lugar no es seguro, el servicio puede cancelarse o reprogramarse. Cualquier cargo de traslado se informa antes de confirmar.</p>
         </section>
 
         <section class="doc-section" id="r9">
-            <h2>9. Conducta</h2>
+            <h2 data-i18n="polS9Title">9. Conducta</h2>
             <ul>
-                <li>Se espera respeto hacia el barbero y los demás clientes en todo momento.</li>
-                <li>Responde las llamadas, mensajes o emails del barbero sobre tu cita.</li>
-                <li>La barbería puede cancelar o detener un servicio por conducta abusiva o inapropiada.</li>
+                <li data-i18n="polS9A">Se espera respeto hacia el barbero y los demás clientes en todo momento.</li>
+                <li data-i18n="polS9B">Responde las llamadas, mensajes o emails del barbero sobre tu cita.</li>
+                <li data-i18n="polS9C">La barbería puede cancelar o detener un servicio por conducta abusiva o inapropiada.</li>
             </ul>
             <div class="related">
-                <a href="terminos.html"><i class="fas fa-scale-balanced"></i> Términos y Condiciones</a>
-                <a href="privacidad.html"><i class="fas fa-lock"></i> Política de Privacidad</a>
-                <a class="doc-btn solid" href="booking.html"><i class="fas fa-calendar-check"></i> Entendido, reservar cita</a>
+                <a href="terminos.html" data-i18n="legalLinkTerms"><i class="fas fa-scale-balanced"></i> Términos y Condiciones</a>
+                <a href="privacidad.html" data-i18n="legalLinkPrivacy"><i class="fas fa-lock"></i> Política de Privacidad</a>
+                <a class="doc-btn solid" href="booking.html" data-i18n="polBookBtn"><i class="fas fa-calendar-check"></i> Entendido, reservar cita</a>
             </div>
         </section>
     </main>
@@ -114,11 +116,11 @@
     <footer data-site-footer></footer>
 
     <div class="mobile-bottom-nav">
-        <a href="index.html"><i class="fas fa-house"></i><span>Inicio</span></a>
-        <a href="services.html"><i class="fas fa-scissors"></i><span>Servicios</span></a>
-        <a href="booking.html"><i class="fas fa-calendar-check"></i><span>Cita</span></a>
-        <a href="news.html"><i class="fas fa-newspaper"></i><span>Noticias</span></a>
-        <a href="settings.html"><i class="fas fa-gear"></i><span>Config</span></a>
+        <a href="index.html" data-i18n="navHome"><i class="fas fa-house"></i><span>Inicio</span></a>
+        <a href="services.html" data-i18n="navServices"><i class="fas fa-scissors"></i><span>Servicios</span></a>
+        <a href="booking.html" data-i18n="navBooking"><i class="fas fa-calendar-check"></i><span>Cita</span></a>
+        <a href="news.html" data-i18n="navNews"><i class="fas fa-newspaper"></i><span>Noticias</span></a>
+        <a href="settings.html" data-i18n="navSettings"><i class="fas fa-gear"></i><span>Config</span></a>
     </div>
 
     <script src="supabase-config.js?v=20261124b"></script>
@@ -128,6 +130,7 @@
     <script src="shared-preferences.js?v=20261124b"></script>
     <script src="legal.js?v=20261201a"></script>
     <script src="site-chrome.js?v=20261201a"></script>
-    <script>window.GabyPreferences.initPreferences({});</script>
+    <script src="legal-i18n.js?v=20261210a"></script>
+    <script>window.GabyPreferences.initPreferences({ translations: window.GabyLegalI18n, onApplied: function (r) { document.documentElement.lang = r.lang; if (r.lang === 'en') document.title = 'Booking Policy | Goat Style Salon'; } });</script>
 </body>
 </html>

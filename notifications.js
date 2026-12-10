@@ -8,7 +8,8 @@
     // - Con Firebase: push con la página cerrada (FCM) y notificaciones del
     //   navegador. La clave del servidor de FCM NUNCA va en este código.
     // - Los recordatorios se generan con un barrido al abrir la página y cada
-    //   15 minutos mientras esté abierta. Con la página cerrada los genera la
+    //   15 minutos mientras esté abierta: UN solo recordatorio al cliente,
+    //   3 horas antes de su cita. Con la página cerrada los genera la
     //   Edge Function supabase/functions/send-push (ver docs/supabase-setup.md).
     // =========================================================================
     const MY_KEY = 'gs_my_appointments';
@@ -64,14 +65,14 @@
     // cancelación, el de cancelaciones; el resto de avisos de la cita, el de reservas.
     function clientWantsNotice(code, type) {
         const p = prefs();
-        if (type === 'recordatorio-24h' || type === 'recordatorio-1h') { if (!p.reminders) return false; }
+        if (type === 'recordatorio-3h' || type === 'recordatorio-24h' || type === 'recordatorio-1h') { if (!p.reminders) return false; }
         else if (type === 'manual' || type === 'mensaje') { if (!p.messages) return false; }
         else if (type === 'cancelada') { if (!p.cancellations) return false; }
         else if (!p.bookings) return false;
         const s = serverClientPref(code);
         if (!s) return true;
         if (s.bookingAlerts === false) return false;
-        if ((type === 'recordatorio-24h' || type === 'recordatorio-1h') && s.reminders === false) return false;
+        if ((type === 'recordatorio-3h' || type === 'recordatorio-24h' || type === 'recordatorio-1h') && s.reminders === false) return false;
         if ((type === 'manual' || type === 'mensaje') && s.messages === false) return false;
         return true;
     }
@@ -240,11 +241,15 @@
 
     // -------------------------------------------------------------------------
     // Recordatorios: barrido al abrir la página y cada 15 minutos.
-    // 24 h antes (settings.booking.reminderHours) y 1 h antes, sin repetir:
-    // se marca en la cita (reminderSentAt / reminder1hSentAt) y se comprueba que
-    // no exista ya el aviso. El recordatorio de 1 h al barbero también se genera
-    // aquí cuando el personal tiene la página abierta.
+    // UN SOLO recordatorio al cliente, 3 horas antes de su cita (regla del
+    // dueño, 2026-12-10; antes eran dos: 24 h y 1 h). Sin repetir: se marca
+    // en la cita (reminderSentAt) y se comprueba que no exista ya el aviso.
+    // Si el cliente desactivó los recordatorios en sus preferencias, no se
+    // crea. El mismo barrido lo hace en el servidor la Edge Function
+    // supabase/functions/send-push con la página cerrada.
     // -------------------------------------------------------------------------
+    const REMINDER_HOURS = 3;
+    const REMINDER_TYPE = 'recordatorio-3h';
     function addNotification(state, { audience, barberId, clientId, type, title, body, code }) {
         // Misma forma que booking-engine.js notify(): no duplicar el formato.
         state.notifications = state.notifications || [];
@@ -288,9 +293,7 @@
         if (!p.reminders) return [];
         const out = [];
         const now = Date.now();
-        const hours = Number(state.settings.booking.reminderHours) || 24;
         const staff = isStaff();
-        const mine = myBarberId();
         const codes = staff ? [] : myCodes();
         (state.appointments || []).forEach(appt => {
             if (!appt || !appt.code || !['PENDIENTE', 'APROBADA'].includes(appt.status)) return;
@@ -298,20 +301,11 @@
             if (!start || start <= now) return;
             const hoursUntil = (start - now) / 3600000;
             const exists = (type, audience) => (state.notifications || []).some(n => n.appointmentCode === appt.code && n.type === type && n.audience === audience);
-            // Cliente: 24 h y 1 h antes (solo sus citas, por código).
+            // Cliente: UN solo recordatorio, 3 horas antes (solo sus citas, por código).
             if (!staff && codes.includes(appt.code)) {
                 const when = `${appt.service} con ${appt.barberName || ''} · ${formatWhen(appt.dateTime)}`;
-                if (hoursUntil <= hours && !appt.reminderSentAt && !exists('recordatorio-24h', 'client') && clientWantsNotice(appt.code, 'recordatorio-24h')) {
-                    out.push({ appt, type: 'recordatorio-24h', audience: 'client', title: lang() === 'en' ? 'Reminder: your appointment' : 'Recordatorio de tu cita', body: when });
-                }
-                if (hoursUntil <= 1 && !appt.reminder1hSentAt && !exists('recordatorio-1h', 'client') && clientWantsNotice(appt.code, 'recordatorio-1h')) {
-                    out.push({ appt, type: 'recordatorio-1h', audience: 'client', title: lang() === 'en' ? 'Your appointment is in 1 hour' : 'Tu cita es en 1 hora', body: when });
-                }
-            }
-            // Barbero: 1 h antes de sus citas.
-            if (staff && appt.barber === mine) {
-                if (hoursUntil <= 1 && !appt.reminder1hSentAt && !exists('recordatorio-1h', 'staff') && barberWantsReminder()) {
-                    out.push({ appt, type: 'recordatorio-1h', audience: 'staff', title: lang() === 'en' ? 'Appointment in 1 hour' : 'Cita en 1 hora', body: `${appt.client} · ${appt.service} · ${formatWhen(appt.dateTime)}` });
+                if (hoursUntil <= REMINDER_HOURS && !appt.reminderSentAt && !exists(REMINDER_TYPE, 'client') && clientWantsNotice(appt.code, REMINDER_TYPE)) {
+                    out.push({ appt, type: REMINDER_TYPE, audience: 'client', title: lang() === 'en' ? 'Your appointment is in 3 hours' : 'Tu cita es en 3 horas', body: when });
                 }
             }
         });
@@ -331,13 +325,11 @@
                 // pendientes: una cita cancelada o rechazada nunca recibe recordatorio.
                 if (!['PENDIENTE', 'APROBADA'].includes(current.status)) return;
                 // Re-comprobación dentro del cambio: otra pestaña pudo generarlo antes.
-                if (item.type === 'recordatorio-24h' && current.reminderSentAt) return;
-                if (item.type === 'recordatorio-1h' && current.reminder1hSentAt) return;
+                if (item.type === REMINDER_TYPE && current.reminderSentAt) return;
                 if ((state.notifications || []).some(n => n.appointmentCode === current.code && n.type === item.type && n.audience === item.audience)) return;
                 addNotification(state, { audience: item.audience, barberId: item.audience === 'staff' ? current.barber : null, clientId: current.clientId, type: item.type, code: current.code, title: item.title, body: item.body });
                 created.push(item);
-                if (item.type === 'recordatorio-24h') current.reminderSentAt = new Date().toISOString();
-                else current.reminder1hSentAt = new Date().toISOString();
+                current.reminderSentAt = new Date().toISOString();
             });
         });
         created.forEach(item => showBrowserNotification(item.title, item.body));

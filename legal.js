@@ -25,6 +25,9 @@
         email: 'gaby@goatstylesalon.com',
         claimsEmail: 'gaby@goatstylesalon.com',
         privacyEmail: 'gaby@goatstylesalon.com',
+        // Correo oficial de soporte de la app (dueño, 2026-12-10): a este
+        // correo escribe el cliente que quiere borrar su cuenta.
+        supportEmail: 'support@goatstylesalon.com',
         phone: '787-218-1068',
         year: String(new Date().getFullYear()),
 
@@ -50,6 +53,30 @@
         retentionDeleted: 'el tiempo necesario para nuestros registros comerciales'
     };
 
+    // Versiones en inglés de los valores que son FRASES (los datos —nombre,
+    // teléfono, correos, dirección— no cambian). Las páginas legales respetan
+    // el idioma elegido en la app: con EN activo, todo su texto sale en
+    // inglés, incluidos estos valores.
+    const configEn = {
+        lastUpdated: 'December 19, 2026',
+        effectiveDate: 'December 19, 2026',
+        lateCancelFee: 'none: we do not charge a cancellation fee; we only ask you to let us know at least 2 hours in advance',
+        noShowConsequence: 'Repeated no-shows without notice may limit your ability to book online in the future.',
+        rescheduleRule: 'You can cancel your appointment yourself from “My booking” in the app, with the “Cancel my appointment” button, or by calling 787-218-1068, ideally at least 2 hours in advance. To change the date or time, contact the barbershop, subject to availability.',
+        emailProvider: 'Supabase with the goatstylesalon.com domain’s own SMTP',
+        smsProvider: 'We do not use SMS; notices arrive by push notification, email, and WhatsApp',
+        analytics: 'We do not use third-party analytics',
+        otherProviders: 'None besides those mentioned',
+        retentionAppointments: 'As long as needed to provide the service and keep our business records; afterwards they are deleted or anonymized',
+        retentionBilling: 'As long as needed for our business records and to meet the accounting and tax obligations applicable in Puerto Rico; afterwards they are deleted or anonymized',
+        retentionLogs: 'For a limited period, only as long as needed for the security and operation of the platform; afterwards they are deleted',
+        retentionDeleted: 'the time needed for our business records'
+    };
+
+    function lang() {
+        try { return (window.GabyData && window.GabyData.getState().settings.defaultLanguage) === 'en' ? 'en' : 'es'; } catch (_) { return 'es'; }
+    }
+
     const placeholders = {
         effectiveDate: 'FECHA DE ENTRADA EN VIGOR',
         legalName: 'NOMBRE LEGAL DE LA BARBERÍA',
@@ -60,6 +87,7 @@
         email: 'EMAIL',
         claimsEmail: 'EMAIL PARA RECLAMACIONES',
         privacyEmail: 'EMAIL DE PRIVACIDAD',
+        supportEmail: 'EMAIL DE SOPORTE',
         phone: 'TELÉFONO',
         freeCancelHours: 'X',
         lateCancelFee: 'CARGO POR CANCELACIÓN TARDÍA',
@@ -90,14 +118,26 @@
             const rules = window.GabyData && window.GabyData.getState().settings.booking;
             if (!rules) return '';
             const noShow = rules.noShowRules || {};
+            const en = lang() === 'en';
+            // El cargo por cancelación tardía lo escribe el panel en español:
+            // se traducen las dos redacciones conocidas; un texto distinto
+            // del panel es un dato del negocio y se respeta tal cual.
+            const feeEs = rules.lateCancelFee;
+            const feeEn = feeEs === 'el precio total de los servicios reservados'
+                ? 'the full price of the booked services'
+                : (feeEs === config.lateCancelFee ? configEn.lateCancelFee : feeEs);
             const map = {
                 freeCancelHours: rules.cancelPolicyHours,
-                lateCancelFee: rules.lateCancelFee,
+                lateCancelFee: en ? feeEn : feeEs,
                 graceMinutes: rules.graceMinutes,
                 noShowConsequence: noShow.enabled
-                    ? `Se registra en tu historial. Con ${noShow.blockAt} no-shows se pausan las reservaciones en línea hasta que la barbería lo revise.`
-                    : 'Se registra en tu historial.',
-                rescheduleRule: `Comunícate con la barbería hasta ${rules.onlineChangeMinHours} hora(s) antes de la cita, según disponibilidad.`
+                    ? (en
+                        ? `It is recorded in your history. With ${noShow.blockAt} no-shows, online booking is paused until the barbershop reviews it.`
+                        : `Se registra en tu historial. Con ${noShow.blockAt} no-shows se pausan las reservaciones en línea hasta que la barbería lo revise.`)
+                    : (en ? 'It is recorded in your history.' : 'Se registra en tu historial.'),
+                rescheduleRule: en
+                    ? `Contact the barbershop up to ${rules.onlineChangeMinHours} hour(s) before the appointment, subject to availability.`
+                    : `Comunícate con la barbería hasta ${rules.onlineChangeMinHours} hora(s) antes de la cita, según disponibilidad.`
             };
             return map[key] !== undefined && map[key] !== null && map[key] !== '' ? String(map[key]) : '';
         } catch (error) {
@@ -106,7 +146,10 @@
     }
 
     function value(key) {
-        return bookingValue(key) || config[key] || '';
+        const fromPanel = bookingValue(key);
+        if (fromPanel) return fromPanel;
+        if (lang() === 'en' && configEn[key]) return configEn[key];
+        return config[key] || '';
     }
 
     function display(key) {
@@ -235,19 +278,76 @@
             if (!form.querySelector('[required]') || form.querySelector('.required-legend')) return;
             const legend = document.createElement('p');
             legend.className = 'required-legend';
-            legend.innerHTML = 'Los campos marcados con <b>*</b> son obligatorios.';
+            legend.innerHTML = L().requiredLegend;
             form.insertBefore(legend, form.firstElementChild);
         });
     }
+
+    // Textos de la interfaz legal (banner y preferencias de cookies,
+    // leyendas de formularios, avisos de campos): salen en el idioma activo.
+    const txt = {
+        es: {
+            requiredLegend: 'Los campos marcados con <b>*</b> son obligatorios.',
+            bannerAria: 'Aviso de cookies',
+            bannerTitle: 'Usamos cookies y almacenamiento local',
+            bannerLong: 'Usamos almacenamiento estrictamente necesario para que puedas reservar y para recordar tus preferencias. Con tu permiso, también cargamos contenido de terceros (como el mapa). Puedes aceptar, rechazar lo no esencial o escoger por categoría. Más información en la <a href="cookies.html">Política de Cookies</a>.',
+            bannerShort: 'Usamos lo necesario para que el sitio funcione y, con tu permiso, el mapa de Google. <a href="cookies.html">Más información</a>',
+            acceptAll: 'Aceptar todas',
+            rejectNonEssential: 'Rechazar no esenciales',
+            customize: 'Personalizar',
+            modalTitle: 'Preferencias de cookies',
+            modalIntro: 'Escoge qué categorías permites. Las opcionales están desactivadas hasta que las actives. Puedes cambiar esto cuando quieras desde "Preferencias de cookies" en el pie de página.',
+            catNecessary: 'Estrictamente necesarias',
+            catNecessaryDesc: 'Reservaciones, preferencias, seguridad y recordar esta misma elección. Siempre activas porque sin ellas el sitio no funciona.',
+            catNecessaryAria: 'Necesarias (siempre activas)',
+            catFunctional: 'Funcionales',
+            catFunctionalDesc: 'Contenido de terceros que mejora la experiencia, como el mapa de Google Maps. Google puede usar sus propias cookies al cargarlo.',
+            catAnalytics: 'Analíticas',
+            catAnalyticsDesc: 'Estadísticas de uso del sitio. Actualmente no usamos herramientas de analítica; si se añaden, solo se activarán con tu permiso.',
+            savePrefs: 'Guardar mis preferencias',
+            embedText: 'El mapa lo provee Google Maps, que puede usar sus propias cookies.<br>Por tu privacidad no lo cargamos sin tu permiso.',
+            showMap: 'Mostrar mapa',
+            invalidCheckbox: 'Debes marcar la casilla de confirmación para continuar.',
+            invalidFieldPrefix: 'Completa el campo obligatorio'
+        },
+        en: {
+            requiredLegend: 'Fields marked with <b>*</b> are required.',
+            bannerAria: 'Cookie notice',
+            bannerTitle: 'We use cookies and local storage',
+            bannerLong: 'We use strictly necessary storage so you can book and so we can remember your preferences. With your permission, we also load third-party content (such as the map). You can accept, reject the non-essential, or choose by category. More information in the <a href="cookies.html">Cookie Policy</a>.',
+            bannerShort: 'We use what is necessary for the site to work and, with your permission, the Google map. <a href="cookies.html">More information</a>',
+            acceptAll: 'Accept all',
+            rejectNonEssential: 'Reject non-essential',
+            customize: 'Customize',
+            modalTitle: 'Cookie preferences',
+            modalIntro: 'Choose which categories you allow. The optional ones stay off until you turn them on. You can change this at any time from "Cookie preferences" in the footer of each page.',
+            catNecessary: 'Strictly necessary',
+            catNecessaryDesc: 'Bookings, preferences, security, and remembering this very choice. Always on, because the site does not work without them.',
+            catNecessaryAria: 'Necessary (always on)',
+            catFunctional: 'Functional',
+            catFunctionalDesc: 'Third-party content that improves the experience, such as the Google Maps map. Google may use its own cookies when it loads.',
+            catAnalytics: 'Analytics',
+            catAnalyticsDesc: 'Site usage statistics. We currently do not use analytics tools; if any are added, they will only run with your permission.',
+            savePrefs: 'Save my preferences',
+            embedText: 'The map is provided by Google Maps, which may use its own cookies.<br>For your privacy, we do not load it without your permission.',
+            showMap: 'Show map',
+            invalidCheckbox: 'You must check the confirmation box to continue.',
+            invalidFieldPrefix: 'Complete the required field'
+        }
+    };
+    const L = () => txt[lang()];
 
     // ---------------------------------------------------------------------
     // Consentimiento de cookies
     // ---------------------------------------------------------------------
     const CONSENT_KEY = 'gs_cookie_consent';
-    const optionalCategories = [
-        { id: 'functional', name: 'Funcionales', desc: 'Contenido de terceros que mejora la experiencia, como el mapa de Google Maps. Google puede usar sus propias cookies al cargarlo.' },
-        { id: 'analytics', name: 'Analíticas', desc: 'Estadísticas de uso del sitio. Actualmente no usamos herramientas de analítica; si se añaden, solo se activarán con tu permiso.' }
-    ];
+    function optionalCategories() {
+        const s = L();
+        return [
+            { id: 'functional', name: s.catFunctional, desc: s.catFunctionalDesc },
+            { id: 'analytics', name: s.catAnalytics, desc: s.catAnalyticsDesc }
+        ];
+    }
 
     function readConsent() {
         try {
@@ -314,15 +414,16 @@
         banner.id = 'cookie-banner';
         banner.className = 'cookie-banner';
         banner.setAttribute('role', 'region');
-        banner.setAttribute('aria-label', 'Aviso de cookies');
+        const s = L();
+        banner.setAttribute('aria-label', s.bannerAria);
         banner.innerHTML = `
-            <h2>Usamos cookies y almacenamiento local</h2>
-            <p class="cookie-text-long">Usamos almacenamiento estrictamente necesario para que puedas reservar y para recordar tus preferencias. Con tu permiso, también cargamos contenido de terceros (como el mapa). Puedes aceptar, rechazar lo no esencial o escoger por categoría. Más información en la <a href="cookies.html">Política de Cookies</a>.</p>
-            <p class="cookie-text-short">Usamos lo necesario para que el sitio funcione y, con tu permiso, el mapa de Google. <a href="cookies.html">Más información</a></p>
+            <h2>${s.bannerTitle}</h2>
+            <p class="cookie-text-long">${s.bannerLong}</p>
+            <p class="cookie-text-short">${s.bannerShort}</p>
             <div class="cookie-actions">
-                <button type="button" class="cookie-btn solid" data-cookie-accept>Aceptar todas</button>
-                <button type="button" class="cookie-btn solid" data-cookie-reject>Rechazar no esenciales</button>
-                <button type="button" class="cookie-btn" data-cookie-customize>Personalizar</button>
+                <button type="button" class="cookie-btn solid" data-cookie-accept>${s.acceptAll}</button>
+                <button type="button" class="cookie-btn solid" data-cookie-reject>${s.rejectNonEssential}</button>
+                <button type="button" class="cookie-btn" data-cookie-customize>${s.customize}</button>
             </div>
         `;
         document.body.appendChild(banner);
@@ -341,24 +442,25 @@
         modal.setAttribute('role', 'dialog');
         modal.setAttribute('aria-modal', 'true');
         modal.setAttribute('aria-labelledby', 'cookie-modal-title');
+        const s = L();
         modal.innerHTML = `
             <div class="cookie-modal-card">
-                <h2 id="cookie-modal-title">Preferencias de cookies</h2>
-                <p>Escoge qué categorías permites. Las opcionales están desactivadas hasta que las actives. Puedes cambiar esto cuando quieras desde "Preferencias de cookies" en el pie de página.</p>
+                <h2 id="cookie-modal-title">${s.modalTitle}</h2>
+                <p>${s.modalIntro}</p>
                 <div class="cookie-cat">
-                    <div><strong>Estrictamente necesarias</strong><small>Reservaciones, preferencias, seguridad y recordar esta misma elección. Siempre activas porque sin ellas el sitio no funciona.</small></div>
-                    <label class="cookie-switch" aria-label="Necesarias (siempre activas)"><input type="checkbox" checked disabled><span></span></label>
+                    <div><strong>${s.catNecessary}</strong><small>${s.catNecessaryDesc}</small></div>
+                    <label class="cookie-switch" aria-label="${s.catNecessaryAria}"><input type="checkbox" checked disabled><span></span></label>
                 </div>
-                ${optionalCategories.map(cat => `
+                ${optionalCategories().map(cat => `
                     <div class="cookie-cat">
                         <div><strong>${cat.name}</strong><small>${cat.desc}</small></div>
                         <label class="cookie-switch" aria-label="${cat.name}"><input type="checkbox" data-cookie-cat="${cat.id}"><span></span></label>
                     </div>
                 `).join('')}
                 <div class="cookie-actions">
-                    <button type="button" class="cookie-btn solid" data-cookie-save>Guardar mis preferencias</button>
-                    <button type="button" class="cookie-btn" data-cookie-reject-all>Rechazar no esenciales</button>
-                    <button type="button" class="cookie-btn" data-cookie-accept-all>Aceptar todas</button>
+                    <button type="button" class="cookie-btn solid" data-cookie-save>${s.savePrefs}</button>
+                    <button type="button" class="cookie-btn" data-cookie-reject-all>${s.rejectNonEssential}</button>
+                    <button type="button" class="cookie-btn" data-cookie-accept-all>${s.acceptAll}</button>
                 </div>
             </div>
         `;
@@ -414,8 +516,8 @@
             if (node.querySelector('.consent-embed-placeholder')) return;
             node.innerHTML = `
                 <div class="consent-embed-placeholder">
-                    <div>El mapa lo provee Google Maps, que puede usar sus propias cookies.<br>Por tu privacidad no lo cargamos sin tu permiso.</div>
-                    <button type="button">Mostrar mapa</button>
+                    <div>${L().embedText}</div>
+                    <button type="button">${L().showMap}</button>
                 </div>
             `;
             node.querySelector('button').addEventListener('click', () => loadEmbed(node));
@@ -451,8 +553,8 @@
                 : field.validity && field.validity.customError
                 ? escapeHtml(field.validationMessage)
                 : field.type === 'checkbox'
-                ? 'Debes marcar la casilla de confirmación para continuar.'
-                : `Completa el campo obligatorio${name ? `: <strong>${escapeHtml(name.slice(0, 60))}</strong>` : ''}${/[?.!]$/.test(name) ? '' : '.'}`;
+                ? L().invalidCheckbox
+                : `${L().invalidFieldPrefix}${name ? `: <strong>${escapeHtml(name.slice(0, 60))}</strong>` : ''}${/[?.!]$/.test(name) ? '' : '.'}`;
             if (window.GabyToast) window.GabyToast.show(message, 'warning');
         }, true);
     }
@@ -470,14 +572,26 @@
 
     // Resumen de la política que se muestra justo antes de confirmar una cita.
     // Acepta un servicio o una lista de servicios (selección multiple).
+    // Sale en el idioma activo de la app, como el resto de textos legales.
     function bookingSummaryHtml(serviceOrList) {
+        const en = lang() === 'en';
         const list = (Array.isArray(serviceOrList) ? serviceOrList : [serviceOrList]).filter(Boolean);
         const total = window.GabyForms ? window.GabyForms.estimateTotal(list).label : '';
-        const rows = [
+        const rows = en ? [
+            [list.length > 1 ? 'Services' : 'Service', list.length ? list.map(item => `${escapeHtml(item.name)} — <strong>${escapeHtml(item.price || '')}</strong>`).join('<br>') : 'Choose at least one service.'],
+            ...(list.length > 1 && total ? [['Estimated total', `<strong>${escapeHtml(total)}</strong>`]] : []),
+            ['Payment', 'Services are paid at the barbershop or directly to the barber. No deposit is required and this page does not process payments.'],
+            ['Your account', 'When you confirm your appointment we create your account automatically with your name, your email address, and the service you chose. You do not need a password or to sign in: the account exists so that your appointment notices reach only you and to suggest your details on your next visit. You can see your account under Settings → My profile. A profile photo and your birthday are optional. When you cancel, you also receive a notice of your cancellation.'],
+            ['Free cancellation', `With ${display('freeCancelHours')} hours or more in advance.`],
+            ['Late cancellation', `If you cancel with less than ${display('freeCancelHours')} hours in advance, the fee is ${display('lateCancelFee')}.`],
+            ['No-Show', display('noShowConsequence')],
+            ['Maximum lateness', `${display('graceMinutes')} minutes. After that, the barber decides whether to serve you, reschedule, or mark a no-show.`],
+            ['Changes', display('rescheduleRule')]
+        ] : [
             [list.length > 1 ? 'Servicios' : 'Servicio', list.length ? list.map(item => `${escapeHtml(item.name)} — <strong>${escapeHtml(item.price || '')}</strong>`).join('<br>') : 'Escoge al menos un servicio.'],
             ...(list.length > 1 && total ? [['Total estimado', `<strong>${escapeHtml(total)}</strong>`]] : []),
             ['Pago', 'Los servicios se pagan en la barbería o directamente al barbero. No se requiere depósito y esta página no procesa pagos.'],
-            ['Tu cuenta', 'Al confirmar tu cita creamos tu cuenta automáticamente con tu nombre, tu correo electrónico y el servicio que escogiste. No necesitas contraseña ni iniciar sesión: la cuenta sirve para que los avisos de tus citas te lleguen solo a ti y para sugerirte tus datos en tu próxima visita. Puedes ver tu cuenta en Configuración. La foto de perfil y el cumpleaños son opcionales.'],
+            ['Tu cuenta', 'Al confirmar tu cita creamos tu cuenta automáticamente con tu nombre, tu correo electrónico y el servicio que escogiste. No necesitas contraseña ni iniciar sesión: la cuenta sirve para que los avisos de tus citas te lleguen solo a ti y para sugerirte tus datos en tu próxima visita. Puedes ver tu cuenta en Configuración → Mi perfil. La foto de perfil y el cumpleaños son opcionales. Al cancelar una cita, también recibes el aviso de tu cancelación.'],
             ['Cancelación gratuita', `Con ${display('freeCancelHours')} horas o más de anticipación.`],
             ['Cancelación tardía', `Si cancelas con menos de ${display('freeCancelHours')} horas de anticipación, el cargo es ${display('lateCancelFee')}.`],
             ['No-Show', display('noShowConsequence')],
@@ -485,9 +599,9 @@
             ['Cambios', display('rescheduleRule')]
         ];
         return `
-            <div class="booking-summary-title">Resumen antes de confirmar</div>
+            <div class="booking-summary-title">${en ? 'Summary before you confirm' : 'Resumen antes de confirmar'}</div>
             <dl>${rows.map(([label, text]) => `<div><dt>${label}</dt><dd>${text}</dd></div>`).join('')}</dl>
-            <a href="policies.html" target="_blank">Ver la Política de Reservaciones completa</a>
+            <a href="policies.html" target="_blank">${en ? 'See the full Booking Policy' : 'Ver la Política de Reservaciones completa'}</a>
         `;
     }
 

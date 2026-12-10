@@ -12,10 +12,10 @@
 //       (aviso general a toda la app), a TODOS los tokens registrados en
 //       public.push_tokens, aunque el dispositivo nunca haya sacado una cita.
 //   { "mode": "reminders" }
-//       Barrido de recordatorios (para pg_cron cada 15 minutos): crea el aviso
-//       de 24 h y el de 1 h para las citas APROBADA/PENDIENTE que los necesiten
-//       y los envía por push. Usa las mismas reglas que notifications.js, para
-//       no duplicar avisos: marca reminder_sent_at / reminder_1h_sent_at y
+//       Barrido de recordatorios (para pg_cron cada 15 minutos): crea UN solo
+//       aviso, el de 3 horas antes, para las citas APROBADA/PENDIENTE que lo
+//       necesiten y lo envía por push. Usa las mismas reglas que
+//       notifications.js, para no duplicar avisos: marca reminder_sent_at y
 //       comprueba que el aviso no exista ya. El estado se vuelve a comprobar
 //       justo antes de crear cada aviso: una cita cancelada o rechazada después
 //       de la selección nunca recibe recordatorio.
@@ -162,7 +162,7 @@ function wantsNotice(
     return true;
   }
   if (pref.booking_alerts === false) return false;
-  if ((note.type === 'recordatorio-24h' || note.type === 'recordatorio-1h') && pref.reminders === false) return false;
+  if ((note.type === 'recordatorio-3h' || note.type === 'recordatorio-24h' || note.type === 'recordatorio-1h') && pref.reminders === false) return false;
   if ((note.type === 'manual' || note.type === 'mensaje') && pref.messages === false) return false;
   return true;
 }
@@ -195,14 +195,16 @@ async function sendOne(supabase: ReturnType<typeof createClient>, body: Record<s
 
 async function sendReminders(supabase: ReturnType<typeof createClient>) {
   const now = new Date();
-  const in24h = new Date(now.getTime() + 24 * 3600000).toISOString();
-  const in1h = new Date(now.getTime() + 1 * 3600000).toISOString();
+  // UN solo recordatorio al cliente: 3 horas antes de la cita (regla del
+  // dueño, 2026-12-10; antes eran dos, de 24 h y de 1 h). Se marca en
+  // reminder_sent_at, la misma columna que usa el barrido local.
+  const in3h = new Date(now.getTime() + 3 * 3600000).toISOString();
   const { data: appointments, error } = await supabase
     .from('appointments')
     .select('code, client_id, client_name, service, barber_id, barber_name, date_time, reminder_sent_at, reminder_1h_sent_at')
     .in('status', ['PENDIENTE', 'APROBADA'])
     .gte('date_time', now.toISOString())
-    .lte('date_time', in24h);
+    .lte('date_time', in3h);
   if (error) return json({ error: error.message }, 500);
   let created = 0;
   let sent = 0;
@@ -213,13 +215,9 @@ async function sendReminders(supabase: ReturnType<typeof createClient>) {
     // cita cancelada o rechazada nunca reciba uno.
     const { data: fresh } = await supabase.from('appointments').select('status').eq('code', appt.code).maybeSingle();
     if (!fresh || !['PENDIENTE', 'APROBADA'].includes(fresh.status)) continue;
-    const start = new Date(appt.date_time).getTime();
     const jobs: { type: string; field: string; title: string }[] = [];
-    if (start <= new Date(in24h).getTime() && !appt.reminder_sent_at) {
-      jobs.push({ type: 'recordatorio-24h', field: 'reminder_sent_at', title: 'Recordatorio de tu cita' });
-    }
-    if (start <= new Date(in1h).getTime() && !appt.reminder_1h_sent_at) {
-      jobs.push({ type: 'recordatorio-1h', field: 'reminder_1h_sent_at', title: 'Tu cita es en 1 hora' });
+    if (!appt.reminder_sent_at) {
+      jobs.push({ type: 'recordatorio-3h', field: 'reminder_sent_at', title: 'Tu cita es en 3 horas' });
     }
     for (const job of jobs) {
       // No duplicar: si el aviso ya existe (lo creó el barrido local), no se crea otro.

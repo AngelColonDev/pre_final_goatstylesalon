@@ -1039,6 +1039,34 @@
         }
     }
 
+    // Historial completo de citas de la cuenta de ese correo (RPC
+    // my_appointments, migración 20261210010000): TODAS sus citas con su
+    // estado (activas, canceladas y completadas), la más reciente primero.
+    // Devuelve null si la RPC aún no está aplicada o no hay conexión, para
+    // que el perfil degrade a la memoria local del dispositivo. Nunca lanza.
+    async function myAppointments(email) {
+        try {
+            const clean = String(email || '').trim().toLowerCase();
+            if (!clean || !clean.includes('@')) return null;
+            const client = await getClient();
+            if (!client) return null;
+            const { data, error } = await client.rpc('my_appointments', { p_email: clean });
+            if (error) throw error;
+            if (!Array.isArray(data)) return null;
+            return data.map(row => ({
+                code: row.code || '',
+                service: row.service || '',
+                status: row.status || '',
+                dateTime: row.date_time ? String(row.date_time).replace(' ', 'T') : '',
+                barberName: row.barber_name || '',
+                drink: row.drink || ''
+            })).filter(item => item.code);
+        } catch (error) {
+            console.warn('[GabyCloud] No se pudo leer el historial de citas de la cuenta:', error && error.message ? error.message : error);
+            return null;
+        }
+    }
+
     // Datos OPCIONALES del perfil (foto y cumpleaños) de la cuenta de ese
     // correo (RPC update_client_account_profile). Nunca lanza.
     async function updateClientAccountProfile(email, profile) {
@@ -1267,6 +1295,7 @@
         registerClientAccount,
         cancelMyAppointment,
         findClientAccount,
+        myAppointments,
         updateClientAccountProfile,
         uploadClientPhoto,
         myAccountNotifications,

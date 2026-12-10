@@ -48,13 +48,13 @@
                 lateCancelFee: 'el precio total de los servicios reservados',
                 onlineChangeMinHours: 2,
                 graceMinutes: 10,
-                reminderHours: 24,
+                reminderHours: 3,
                 frequentClientVisits: 5,
                 noShowRules: { enabled: true, warnAt: 1, alertAt: 2, blockAt: 3 }
             },
             // Preferencias de avisos del cliente (notificaciones.html y settings-notifications.html).
             notifications: {
-                reminders: true,       // recordatorios 24 h y 1 h antes de la cita
+                reminders: true,       // un solo recordatorio, 3 horas antes de la cita
                 bookings: true,        // confirmación, aprobación y cambios de mis citas
                 cancellations: true,   // cancelaciones de mis citas
                 messages: true,        // mensajes de la barbería

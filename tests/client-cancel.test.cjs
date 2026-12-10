@@ -1,18 +1,23 @@
-// Pruebas del 2026-12-10: el cliente cancela SU cita desde «Mi cita» y ve su
-// cuenta en Configuración (tarjeta «Mi cuenta»).
-// - Wrappers de supabase-sync.js en Node (vm): cancelMyAppointment llama a la
-//   RPC cancel_my_appointment con el código exacto y el motivo, y degrada a
-//   null sin la migración; findClientAccount mapea foto y cumpleaños.
-// - Memoria local de la cuenta (motor): la foto y el cumpleaños se conservan.
-// - DOM real con jsdom (páginas y scripts del repo, sin red): el botón
-//   «Cancelar mi cita» aparece solo en citas cancelables, la confirmación
-//   muestra servicio/fecha/hora, al confirmar se llama a la RPC y la tarjeta
-//   pasa a CANCELADA sin recargar; sin la RPC se muestra el mensaje de
-//   comunicarse con la barbería y la cita no se toca. En settings.html, la
-//   tarjeta «Mi cuenta» se pinta con y sin cuenta.
-// La parte del servidor (RPC cancel_my_appointment) vive en
-// supabase/migrations/20261210000000_cancelar_cita_cliente.sql y se prueba
-// contra Supabase cuando la migración esté aplicada.
+// Pruebas de la cancelación de cita por el propio cliente (2026-12-10) y,
+// desde la ronda v51, de la lista «Mi cita» solo con citas activas y del
+// perfil en su pantalla propia (profile.html; la tarjeta «Mi cuenta» de
+// Configuración se retiró y quedó la fila «Mi perfil»).
+//
+// Qué se verifica aquí, sin tocar Supabase de verdad:
+//   - GabyCloud.cancelMyAppointment llama a la RPC cancel_my_appointment con
+//     el código exacto y el motivo (o null sin motivo), y degrada a null si la
+//     RPC aún no existe (migración sin aplicar).
+//   - find_client_account devuelve también la foto de perfil y el cumpleaños,
+//     y la cuenta recordada los conserva sin borrarlos al volver a reservar.
+//   - En booking.html (DOM real con jsdom), la lista principal pinta SOLO las
+//     citas activas: la cancelada sembrada no aparece y queda archivada en el
+//     historial local. El botón «Cancelar mi cita» abre la confirmación; al
+//     confirmar, la RPC recibe el código y el motivo, y la tarjeta DESAPARECE
+//     de la lista principal (la cita queda en el historial como CANCELADA);
+//     sin la RPC se muestra el mensaje de comunicarse con la barbería y la
+//     cita no se toca.
+//   - En settings.html (DOM real) ya NO existe la tarjeta «Mi cuenta»: solo la
+//     fila «Mi perfil» que enlaza a profile.html.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
@@ -247,21 +252,27 @@ function seedAppointments(window) {
 
 const domSkip = !JSDOM;
 
-test('Mi cita (DOM): el botón «Cancelar mi cita» solo aparece en citas PENDIENTE o APROBADA', { skip: domSkip, timeout: 60000 }, async () => {
+test('Mi cita (DOM): la lista principal solo pinta citas activas; la CANCELADA queda en el historial local', { skip: domSkip, timeout: 60000 }, async () => {
     const dom = await loadPage('booking.html', seedAppointments);
     const { document } = dom.window;
     try {
         let cards = [];
-        for (let i = 0; i < 40 && cards.length < 3; i++) { await sleep(250); cards = [...document.querySelectorAll('.my-appointment')]; }
-        assert.equal(cards.length, 3, 'Se pintan las tres citas guardadas');
+        for (let i = 0; i < 40 && cards.length < 2; i++) { await sleep(250); cards = [...document.querySelectorAll('.my-appointment')]; }
+        await sleep(500);
+        cards = [...document.querySelectorAll('.my-appointment')];
+        assert.equal(cards.length, 2, 'Solo se pintan las dos citas activas');
         const byCode = code => cards.find(card => card.textContent.includes(code));
         assert.ok(byCode('GS-111111').querySelector('[data-cancel-open]'), 'La PENDIENTE tiene botón de cancelar');
         assert.ok(byCode('GS-222222').querySelector('[data-cancel-open]'), 'La APROBADA tiene botón de cancelar');
-        assert.equal(byCode('GS-333333').querySelector('[data-cancel-open]'), null, 'La CANCELADA no tiene botón de cancelar');
+        assert.equal(byCode('GS-333333'), undefined, 'La CANCELADA no aparece en la lista principal');
+        const history = JSON.parse(dom.window.localStorage.getItem('gs_my_appointments_history') || '[]');
+        assert.ok(history.some(a => a.code === 'GS-333333' && a.status === 'CANCELADA'), 'La CANCELADA quedó archivada en el historial local');
+        const main = JSON.parse(dom.window.localStorage.getItem('gs_my_appointments') || '[]');
+        assert.equal(main.some(a => a.code === 'GS-333333'), false, 'La CANCELADA salió de la memoria principal');
     } finally { dom.window.close(); }
 });
 
-test('Mi cita (DOM): confirmar la cancelación llama a la RPC con el código exacto y la tarjeta pasa a CANCELADA', { skip: domSkip, timeout: 60000 }, async () => {
+test('Mi cita (DOM): confirmar la cancelación llama a la RPC con el código exacto y la tarjeta sale de la lista', { skip: domSkip, timeout: 60000 }, async () => {
     const dom = await loadPage('booking.html', seedAppointments);
     const { window } = dom;
     const { document } = window;
@@ -280,15 +291,16 @@ test('Mi cita (DOM): confirmar la cancelación llama a la RPC con el código exa
         for (let i = 0; i < 40; i++) {
             await sleep(250);
             card = [...document.querySelectorAll('.my-appointment')].find(c => c.textContent.includes('GS-111111'));
-            if (card && /CANCELADA/i.test(card.textContent)) break;
+            if (!card) break;
         }
         const calls = (window.__rpcCalls || []).filter(c => c.name === 'cancel_my_appointment');
         assert.equal(calls.length, 1, 'La RPC se llamó una vez');
         assert.deepEqual(plain(calls[0].args), { p_code: 'GS-111111', p_reason: 'No puedo llegar' });
-        assert.ok(card && /CANCELADA/i.test(card.textContent), 'La tarjeta muestra CANCELADA sin recargar');
-        assert.equal(card.querySelector('[data-cancel-open]'), null, 'El botón de cancelar desaparece');
-        const stored = JSON.parse(window.localStorage.getItem('gs_my_appointments'));
-        assert.equal(stored.find(a => a.code === 'GS-111111').status, 'CANCELADA', 'La memoria del dispositivo refleja la cancelación');
+        assert.equal(card, undefined, 'La tarjeta cancelada desaparece de la lista principal sin recargar');
+        const stored = JSON.parse(window.localStorage.getItem('gs_my_appointments') || '[]');
+        assert.equal(stored.some(a => a.code === 'GS-111111'), false, 'La cita cancelada sale de la memoria principal');
+        const history = JSON.parse(window.localStorage.getItem('gs_my_appointments_history') || '[]');
+        assert.equal(history.find(a => a.code === 'GS-111111').status, 'CANCELADA', 'La cita cancelada queda en el historial como CANCELADA');
     } finally { window.close(); }
 });
 
@@ -316,58 +328,14 @@ test('Mi cita (DOM): sin la RPC disponible se muestra el mensaje de la barbería
     } finally { window.close(); }
 });
 
-test('Configuración (DOM): la tarjeta «Mi cuenta» muestra los datos de la cuenta, su foto y su cumpleaños', { skip: domSkip, timeout: 60000 }, async () => {
-    const dom = await loadPage('settings.html', window => {
-        window.localStorage.setItem('gs_my_account', JSON.stringify({
-            name: 'Carlos Prueba', email: 'carlos@example.com', lastService: 'Classic Cut',
-            preferredBarber: 'gabriel', clientId: 'cl-test', photoUrl: '', birthDate: '', savedAt: new Date().toISOString()
-        }));
-        window.__FIND_ACCOUNT = { found: true, name: 'Carlos Prueba', email: 'carlos@example.com', last_service: 'Classic Cut', preferred_barber: 'gabriel', photo_url: 'http://goat.test/foto-carlos.jpg', birth_date: '1990-05-17' };
-    });
-    const { document } = dom.window;
-    try {
-        let root = null;
-        for (let i = 0; i < 40; i++) {
-            await sleep(250);
-            root = document.getElementById('my-account-root');
-            if (root && root.querySelector('.account-avatar')) break;
-        }
-        assert.ok(root, 'La tarjeta de la cuenta se pinta');
-        assert.match(root.textContent, /Carlos Prueba/);
-        assert.match(root.textContent, /carlos@example\.com/);
-        assert.match(root.textContent, /Classic Cut/);
-        assert.match(root.textContent, /Gaby|Gabriel/, 'Muestra el barbero preferido');
-        const img = root.querySelector('.account-avatar');
-        assert.ok(img && img.getAttribute('src') === 'http://goat.test/foto-carlos.jpg', 'Muestra la foto de perfil del servidor');
-        assert.match(root.textContent, /1990|mayo|May/, 'Muestra el cumpleaños');
-        // Guardar un cumpleaños nuevo llama a update_client_account_profile y actualiza la memoria local.
-        const birth = root.querySelector('#acc-birth');
-        birth.value = '1991-06-18';
-        root.querySelector('[data-acc-save]').dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }));
-        let saved = null;
-        for (let i = 0; i < 40; i++) {
-            await sleep(250);
-            saved = JSON.parse(dom.window.localStorage.getItem('gs_my_account') || 'null');
-            if (saved && saved.birthDate === '1991-06-18') break;
-        }
-        assert.equal(saved && saved.birthDate, '1991-06-18', 'El cumpleaños guardado queda en la cuenta recordada');
-        const profileCalls = (dom.window.__rpcCalls || []).filter(c => c.name === 'update_client_account_profile');
-        assert.ok(profileCalls.some(c => c.args.p_birth_date === '1991-06-18'), 'La RPC de perfil recibió el cumpleaños nuevo');
-    } finally { dom.window.close(); }
-});
-
-test('Configuración (DOM): sin cuenta se muestra la nota honesta de cómo se crea', { skip: domSkip, timeout: 60000 }, async () => {
+test('Configuración (DOM): ya no hay tarjeta «Mi cuenta»; solo la fila «Mi perfil» hacia profile.html', { skip: domSkip, timeout: 60000 }, async () => {
     const dom = await loadPage('settings.html', () => {});
     const { document } = dom.window;
     try {
-        let root = null;
-        for (let i = 0; i < 40; i++) {
-            await sleep(250);
-            root = document.getElementById('my-account-root');
-            if (root && root.textContent.trim()) break;
-        }
-        assert.ok(root, 'La sección Mi cuenta se pinta');
-        assert.match(root.textContent, /se crea automáticamente cuando reservas en línea/);
-        assert.equal(root.querySelector('[data-acc-save]'), null, 'Sin cuenta no hay formulario de edición');
+        await sleep(1000);
+        assert.equal(document.getElementById('my-account-root'), null, 'La tarjeta «Mi cuenta» ya no existe en Configuración');
+        const row = [...document.querySelectorAll('a.settings-row')].find(a => (a.getAttribute('href') || '').includes('profile.html'));
+        assert.ok(row, 'Existe la fila «Mi perfil» que enlaza a profile.html');
+        assert.match(row.textContent, /Mi perfil/);
     } finally { dom.window.close(); }
 });
