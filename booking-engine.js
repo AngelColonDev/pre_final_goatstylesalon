@@ -706,12 +706,19 @@
 
     function rememberMyAccount(account) {
         if (!account || !isValidEmail(account.email || '')) return null;
+        // Foto y cumpleaños (opcionales): si la llamada no los trae, se
+        // conserva lo que ya hubiera guardado de antes (p. ej. al volver a
+        // reservar no se borra la foto que el cliente añadió en Configuración).
+        const previous = myAccount();
+        const sameEmail = previous && cleanEmail(account.email) === previous.email;
         const entry = {
             name: String(account.name || '').trim(),
             email: cleanEmail(account.email),
             lastService: String(account.lastService || account.last_service || '').trim(),
             preferredBarber: account.preferredBarber || account.preferred_barber || null,
             clientId: account.clientId || account.client_id || null,
+            photoUrl: String(account.photoUrl || account.photo_url || (sameEmail ? previous.photoUrl : '') || ''),
+            birthDate: String(account.birthDate || account.birth_date || (sameEmail ? previous.birthDate : '') || ''),
             savedAt: nowIso()
         };
         try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(entry)); } catch (_) { /* almacenamiento bloqueado */ }
@@ -728,6 +735,8 @@
                 lastService: String(parsed.lastService || ''),
                 preferredBarber: parsed.preferredBarber || null,
                 clientId: parsed.clientId || null,
+                photoUrl: String(parsed.photoUrl || ''),
+                birthDate: String(parsed.birthDate || ''),
                 savedAt: parsed.savedAt || null
             };
         } catch (_) {

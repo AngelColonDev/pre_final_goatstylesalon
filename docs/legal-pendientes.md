@@ -79,6 +79,19 @@ Por orden del dueño, al confirmar una cita en línea se crea la **cuenta autom�
 
 Las versiones y la fecha de vigencia no cambian: este cambio entra con el lanzamiento del 19 de diciembre de 2026. El respaldo técnico es la migración `supabase/migrations/20261209000000_cuentas_clientes.sql` (tabla `client_accounts` y RPCs), pendiente de aplicar en Supabase junto con las demás.
 
+## Cambio del 10 de diciembre de 2026 — el cliente cancela su cita y ve su cuenta
+
+Por orden del dueño, el cliente ya puede **cancelar su propia cita desde «Mi cita»** (botón «Cancelar mi cita», con confirmación y motivo opcional) y **ver su cuenta en Configuración** (tarjeta «Mi cuenta», con foto de perfil y cumpleaños editables). Cambiar la fecha o la hora sigue siendo comunicándose con la barbería. Para que las políticas sigan consistentes con el funcionamiento real, se actualizaron:
+
+- `policies.html`: sección 1 (la cuenta se consulta en Configuración) y sección 2 «Cómo cancelar» (cancelación desde «Mi cita»; el cambio de fecha/hora sigue por la barbería; el plazo cuenta desde la cancelación en la página o la comunicación).
+- `terminos.html`: sección 4 (cuenta visible en Configuración; cancelar desde «Mi cita»; cambiar fecha/hora por la barbería).
+- `privacidad.html`: sección 2 (la cuenta se puede consultar en Configuración).
+- `avisos.html`: aviso del formulario de reservar (cuenta visible en Configuración; cancelación desde «Mi cita»; cambios por la barbería).
+- `legal.js`: la fila «Tu cuenta» del resumen antes de confirmar menciona Configuración, y la regla de cambios (`rescheduleRule`) dice que cancelar es desde «Mi cita» o por teléfono y que cambiar fecha/hora es con la barbería.
+- `booking.html` y `booking-widget.js`: la nota de la vista «Mi cita», los consejos de la página de reserva y los textos del paso de revisión/confirmación dicen lo mismo.
+
+Las versiones y la fecha de vigencia no cambian: este cambio entra con el lanzamiento del 19 de diciembre de 2026. El respaldo técnico es la migración `supabase/migrations/20261210000000_cancelar_cita_cliente.sql` (RPC `cancel_my_appointment` y `find_client_account` con foto y cumpleaños), pendiente de aplicar en Supabase.
+
 ## Verificación realizada al cierre
 
 - `node --check` sobre `legal.js`: correcto.

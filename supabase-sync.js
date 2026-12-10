@@ -975,7 +975,8 @@
                 window.GabyBooking.rememberMyAccount({
                     name: account.name, email: account.email,
                     lastService: account.last_service, preferredBarber: account.preferred_barber,
-                    clientId: account.client_id
+                    clientId: account.client_id,
+                    photoUrl: account.photo_url, birthDate: account.birth_date
                 });
             }
             return account;
@@ -985,10 +986,35 @@
         }
     }
 
+    // El cliente cancela SU cita desde «Mi cita» (migración 20261210, RPC
+    // cancel_my_appointment): la prueba de propiedad es el código de la cita;
+    // el servidor marca la cita CANCELADA y avisa solo a su barbero. Devuelve
+    // la cita actualizada (jsonb) o null si no se pudo cancelar. Nunca lanza:
+    // si la RPC aún no existe (migración sin aplicar) o falla, devuelve null
+    // y la vista conserva el camino de siempre (comunicarse con la barbería).
+    async function cancelMyAppointment(code, reason) {
+        try {
+            const cleanCode = String(code || '').trim().toUpperCase();
+            if (!cleanCode) return null;
+            const client = await getClient();
+            if (!client) return null;
+            const cleanReason = String(reason || '').trim().slice(0, 300);
+            const { data, error } = await client.rpc('cancel_my_appointment', {
+                p_code: cleanCode,
+                p_reason: cleanReason || null
+            });
+            if (error) throw error;
+            return (data && typeof data === 'object') ? data : null;
+        } catch (error) {
+            console.warn('[GabyCloud] No se pudo cancelar la cita en el servidor:', error && error.message ? error.message : error);
+            return null;
+        }
+    }
+
     // Sugerencia al volver a reservar: busca la cuenta por correo EXACTO
     // (RPC find_client_account). Devuelve {found, name, email, lastService,
-    // preferredBarber} o null si no hay coincidencia o la RPC no está
-    // disponible. Nunca lanza.
+    // preferredBarber, photoUrl, birthDate} o null si no hay coincidencia o
+    // la RPC no está disponible. Nunca lanza.
     async function findClientAccount(email) {
         try {
             const clean = String(email || '').trim().toLowerCase();
@@ -1003,7 +1029,9 @@
                 name: data.name || '',
                 email: data.email || clean,
                 lastService: data.last_service || '',
-                preferredBarber: data.preferred_barber || null
+                preferredBarber: data.preferred_barber || null,
+                photoUrl: data.photo_url || '',
+                birthDate: data.birth_date || ''
             };
         } catch (error) {
             console.warn('[GabyCloud] No se pudo buscar la cuenta del cliente:', error && error.message ? error.message : error);
@@ -1237,6 +1265,7 @@
         registerPushToken,
         registerClientForAppointment,
         registerClientAccount,
+        cancelMyAppointment,
         findClientAccount,
         updateClientAccountProfile,
         uploadClientPhoto,

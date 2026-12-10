@@ -33,7 +33,7 @@
         lateCancelFee: 'ninguno: no cobramos cargo por cancelar; solo te pedimos avisar con al menos 2 horas de anticipación',
         graceMinutes: '10',
         noShowConsequence: 'Las ausencias repetidas sin aviso pueden limitar tu posibilidad de reservar en línea en el futuro.',
-        rescheduleRule: 'Puedes cancelar o cambiar tu cita desde la aplicación o llamando al 787-218-1068, idealmente con al menos 2 horas de anticipación, sujeto a disponibilidad.',
+        rescheduleRule: 'Puedes cancelar tu cita desde «Mi cita» en la aplicación, con el botón «Cancelar mi cita», o llamando al 787-218-1068, idealmente con al menos 2 horas de anticipación. Para cambiar la fecha o la hora, comunícate con la barbería, sujeto a disponibilidad.',
 
         // Proveedores
         hosting: 'GitHub Pages',
@@ -477,7 +477,7 @@
             [list.length > 1 ? 'Servicios' : 'Servicio', list.length ? list.map(item => `${escapeHtml(item.name)} — <strong>${escapeHtml(item.price || '')}</strong>`).join('<br>') : 'Escoge al menos un servicio.'],
             ...(list.length > 1 && total ? [['Total estimado', `<strong>${escapeHtml(total)}</strong>`]] : []),
             ['Pago', 'Los servicios se pagan en la barbería o directamente al barbero. No se requiere depósito y esta página no procesa pagos.'],
-            ['Tu cuenta', 'Al confirmar tu cita creamos tu cuenta automáticamente con tu nombre, tu correo electrónico y el servicio que escogiste. No necesitas contraseña ni iniciar sesión: la cuenta sirve para que los avisos de tus citas te lleguen solo a ti y para sugerirte tus datos en tu próxima visita. La foto de perfil y el cumpleaños son opcionales.'],
+            ['Tu cuenta', 'Al confirmar tu cita creamos tu cuenta automáticamente con tu nombre, tu correo electrónico y el servicio que escogiste. No necesitas contraseña ni iniciar sesión: la cuenta sirve para que los avisos de tus citas te lleguen solo a ti y para sugerirte tus datos en tu próxima visita. Puedes ver tu cuenta en Configuración. La foto de perfil y el cumpleaños son opcionales.'],
             ['Cancelación gratuita', `Con ${display('freeCancelHours')} horas o más de anticipación.`],
             ['Cancelación tardía', `Si cancelas con menos de ${display('freeCancelHours')} horas de anticipación, el cargo es ${display('lateCancelFee')}.`],
             ['No-Show', display('noShowConsequence')],

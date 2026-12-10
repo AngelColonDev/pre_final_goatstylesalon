@@ -163,6 +163,16 @@
         .my-appointment dd { font-weight: 600; }
         .my-appointment-note { color: var(--muted); font-size: .86rem; line-height: 1.6; }
         .new-booking-btn { justify-self: start; }
+        .btn-danger { border: 1px solid rgba(220,53,69,.55); background: rgba(220,53,69,.12); color: #f07171; }
+        body.light-mode .btn-danger { color: #b42318; }
+        .my-cancel-btn { justify-self: start; }
+        .my-cancel { border: 1px solid rgba(220,53,69,.35); border-radius: 16px; padding: 1rem; display: grid; gap: .7rem; background: rgba(220,53,69,.05); }
+        .my-cancel[hidden] { display: none; }
+        .my-cancel-text { font-size: .92rem; line-height: 1.6; }
+        .my-cancel-label { display: grid; gap: .4rem; font-size: .86rem; color: var(--muted); }
+        .my-cancel-label textarea { border: 1px solid var(--border, rgba(212,175,55,.25)); border-radius: 12px; padding: .6rem .7rem; background: transparent; color: inherit; font: inherit; resize: vertical; min-height: 3.2rem; }
+        .my-cancel-msg { font-size: .88rem; line-height: 1.6; }
+        .my-cancel-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
     </style>
 </head>
 <body>
@@ -183,7 +193,7 @@
                 <!-- Mi cita: aparece si en este dispositivo se reservó una cita que todavía no ha pasado. -->
                 <section class="card my-appointments" id="my-appointments" hidden aria-labelledby="booking-title">
                     <div id="my-appointments-list" class="my-appointments"></div>
-                    <p class="my-appointment-note" data-i18n="myApptNote">Para cambiar o cancelar tu cita, comunícate con la barbería.</p>
+                    <p class="my-appointment-note" data-i18n="myApptNote">Puedes cancelar tu cita aquí mismo con el botón «Cancelar mi cita». Para cambiar la fecha o la hora, comunícate con la barbería.</p>
                     <button class="btn btn-ghost new-booking-btn" type="button" id="new-booking-btn"><i class="fas fa-plus"></i> <span data-i18n="newBooking">Sacar otra cita</span></button>
                 </section>
                 <section class="card booking-card" id="booking-card">
@@ -214,8 +224,8 @@
                     <div class="tip-list">
                         <div class="tip"><strong data-i18n="tipPayTitle">Pago presencial</strong><span data-i18n="tipPayText">Los precios son informativos. Pagas en la barbería; esta página no cobra nada.</span></div>
                         <div class="tip"><strong data-i18n="tipHoursTitle">Horarios reales</strong><span data-i18n="tipHoursText">Solo verás horas en que tu barbero realmente está libre.</span></div>
-                        <div class="tip"><strong data-i18n="tipAccountTitle">Sin cuenta</strong><span data-i18n="tipAccountText">Solo escribes tu nombre completo al final. Guarda el código de tu cita para consultar su estado.</span></div>
-                        <div class="tip"><strong data-i18n="tipChangesTitle">Cambios y cancelaciones</strong><span data-i18n="tipChangesText">Comunícate con la barbería para reprogramar o cancelar tu cita según la política.</span></div>
+                        <div class="tip"><strong data-i18n="tipAccountTitle">Tu cuenta automática</strong><span data-i18n="tipAccountText">Al confirmar tu cita, tu cuenta se crea sola con tu nombre y tu correo (sin contraseña) y la puedes ver en Configuración. Guarda el código de tu cita para consultar su estado.</span></div>
+                        <div class="tip"><strong data-i18n="tipChangesTitle">Cambios y cancelaciones</strong><span data-i18n="tipChangesText">Cancela tu cita desde aquí, en «Tu cita», con el botón «Cancelar mi cita». Para cambiar la fecha o la hora, comunícate con la barbería.</span></div>
                     </div>
                 </div>
             </aside>
@@ -251,7 +261,15 @@
                 bookTitle: 'Reserva tu cita', myTitleOne: 'Tu cita', myTitleMany: 'Tus citas',
                 bookSub: 'Escoge el servicio, tu barbero, la fecha y la hora. Solo necesitas tu nombre completo.',
                 mySub: 'Aquí ves el estado de la cita que reservaste en este dispositivo.',
-                myApptNote: 'Para cambiar o cancelar tu cita, comunícate con la barbería.',
+                myApptNote: 'Puedes cancelar tu cita aquí mismo con el botón «Cancelar mi cita». Para cambiar la fecha o la hora, comunícate con la barbería.',
+                cancelBtn: 'Cancelar mi cita',
+                cancelTitle: '¿Seguro que quieres cancelar esta cita?',
+                cancelReasonLabel: 'Motivo (opcional)',
+                cancelReasonPlaceholder: 'Cuéntanos si quieres; no es obligatorio.',
+                cancelConfirm: 'Sí, cancelar mi cita',
+                cancelBack: 'Volver',
+                cancelDone: 'Tu cita fue cancelada.',
+                cancelUnavailable: 'No se pudo cancelar desde aquí en este momento. Para cancelar tu cita, comunícate con la barbería.',
                 newBooking: 'Sacar otra cita',
                 checkStatusTitle: 'Consultar estado', codeLabel: 'Código', search: 'Buscar',
                 consultHint: 'Usa tu código para ver el estado de la solicitud.',
@@ -259,8 +277,8 @@
                 beforeBookingTitle: 'Antes de reservar',
                 tipPayTitle: 'Pago presencial', tipPayText: 'Los precios son informativos. Pagas en la barbería; esta página no cobra nada.',
                 tipHoursTitle: 'Horarios reales', tipHoursText: 'Solo verás horas en que tu barbero realmente está libre.',
-                tipAccountTitle: 'Sin cuenta', tipAccountText: 'Solo escribes tu nombre completo al final. Guarda el código de tu cita para consultar su estado.',
-                tipChangesTitle: 'Cambios y cancelaciones', tipChangesText: 'Comunícate con la barbería para reprogramar o cancelar tu cita según la política.',
+                tipAccountTitle: 'Tu cuenta automática', tipAccountText: 'Al confirmar tu cita, tu cuenta se crea sola con tu nombre y tu correo (sin contraseña) y la puedes ver en Configuración. Guarda el código de tu cita para consultar su estado.',
+                tipChangesTitle: 'Cambios y cancelaciones', tipChangesText: 'Cancela tu cita desde aquí, en «Tu cita», con el botón «Cancelar mi cita». Para cambiar la fecha o la hora, comunícate con la barbería.',
                 navHome: 'Inicio', navServices: 'Servicios', navBooking: 'Cita', navNews: 'Noticias', navSettings: 'Config',
                 codeWord: 'Código', dateLabel: 'Fecha', timeLabel: 'Hora', barberLabel: 'Barbero', drinkLabel: 'Bebida',
                 bookWith: 'Reservar con', noSlotsSoon: 'Sin espacios en los próximos días.',
@@ -277,7 +295,15 @@
                 bookTitle: 'Book your appointment', myTitleOne: 'Your appointment', myTitleMany: 'Your appointments',
                 bookSub: 'Choose the service, your barber, the date and the time. You only need your full name.',
                 mySub: 'Here you can see the status of the appointment you booked on this device.',
-                myApptNote: 'To change or cancel your appointment, contact the barbershop.',
+                myApptNote: 'You can cancel your appointment right here with the “Cancel my appointment” button. To change the date or time, contact the barbershop.',
+                cancelBtn: 'Cancel my appointment',
+                cancelTitle: 'Are you sure you want to cancel this appointment?',
+                cancelReasonLabel: 'Reason (optional)',
+                cancelReasonPlaceholder: 'Tell us if you like; it is not required.',
+                cancelConfirm: 'Yes, cancel my appointment',
+                cancelBack: 'Go back',
+                cancelDone: 'Your appointment was cancelled.',
+                cancelUnavailable: 'We could not cancel it from here right now. To cancel your appointment, contact the barbershop.',
                 newBooking: 'Book another appointment',
                 checkStatusTitle: 'Check status', codeLabel: 'Code', search: 'Search',
                 consultHint: 'Use your code to see the status of your request.',
@@ -285,8 +311,8 @@
                 beforeBookingTitle: 'Before you book',
                 tipPayTitle: 'Pay in person', tipPayText: 'Prices are for reference. You pay at the barbershop; this page charges nothing.',
                 tipHoursTitle: 'Real availability', tipHoursText: 'You will only see times when your barber is actually free.',
-                tipAccountTitle: 'No account', tipAccountText: 'You only write your full name at the end. Keep your appointment code to check its status.',
-                tipChangesTitle: 'Changes and cancellations', tipChangesText: 'Contact the barbershop to reschedule or cancel your appointment according to the policy.',
+                tipAccountTitle: 'Your automatic account', tipAccountText: 'When you confirm your appointment, your account is created automatically with your name and email (no password) and you can see it in Settings. Keep your appointment code to check its status.',
+                tipChangesTitle: 'Changes and cancellations', tipChangesText: 'Cancel your appointment right here, in “Your appointment”, with the “Cancel my appointment” button. To change the date or time, contact the barbershop.',
                 navHome: 'Home', navServices: 'Services', navBooking: 'Booking', navNews: 'News', navSettings: 'Settings',
                 codeWord: 'Code', dateLabel: 'Date', timeLabel: 'Time', barberLabel: 'Barber', drinkLabel: 'Drink',
                 bookWith: 'Book with', noSlotsSoon: 'No openings in the next few days.',
@@ -363,8 +389,52 @@
                             ${item.drink ? `<div><dt>${t('drinkLabel')}</dt><dd>${escapeHtml(B.drinkLabel(item.drink))}</dd></div>` : ''}
                         </dl>
                         <p class="my-appointment-note">${escapeHtml(STATUS_NOTES[item.status] || '')}</p>
+                        ${['PENDIENTE', 'APROBADA'].includes(item.status) ? `
+                        <button class="btn btn-danger my-cancel-btn" type="button" data-cancel-open="${escapeHtml(item.code)}"><i class="fas fa-ban"></i> ${escapeHtml(t('cancelBtn'))}</button>
+                        <div class="my-cancel" data-cancel-box="${escapeHtml(item.code)}" hidden>
+                            <p class="my-cancel-text"><strong>${escapeHtml(t('cancelTitle'))}</strong><br>${escapeHtml(item.service)} · ${escapeHtml(capitalize(B.formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })))} · ${escapeHtml(B.formatTime(time))}</p>
+                            <label class="my-cancel-label">${escapeHtml(t('cancelReasonLabel'))}<textarea data-cancel-reason maxlength="300" placeholder="${escapeHtml(t('cancelReasonPlaceholder'))}"></textarea></label>
+                            <p class="my-cancel-msg" data-cancel-msg hidden></p>
+                            <div class="my-cancel-actions">
+                                <button class="btn btn-ghost" type="button" data-cancel-back>${escapeHtml(t('cancelBack'))}</button>
+                                <button class="btn btn-danger" type="button" data-cancel-confirm>${escapeHtml(t('cancelConfirm'))}</button>
+                            </div>
+                        </div>` : ''}
                     </article>`;
             }).join('');
+            // Cancelación hecha por el propio cliente: el botón solo aparece en
+            // citas PENDIENTE o APROBADA. Al confirmar, el servidor cancela la
+            // cita (RPC cancel_my_appointment) y avisa solo a su barbero; la
+            // tarjeta se repinta como CANCELADA sin recargar la página. Si la
+            // RPC no está disponible (migración sin aplicar) o no hay conexión,
+            // se muestra el mensaje de siempre y la cita no se toca.
+            panel.querySelectorAll('[data-cancel-open]').forEach(openBtn => {
+                const code = openBtn.getAttribute('data-cancel-open');
+                const box = panel.querySelector(`[data-cancel-box="${code}"]`);
+                if (!box) return;
+                const item = items.find(entry => entry.code === code);
+                openBtn.addEventListener('click', () => { box.hidden = false; openBtn.hidden = true; });
+                box.querySelector('[data-cancel-back]').addEventListener('click', () => { box.hidden = true; openBtn.hidden = false; });
+                box.querySelector('[data-cancel-confirm]').addEventListener('click', async () => {
+                    const confirmBtn = box.querySelector('[data-cancel-confirm]');
+                    confirmBtn.disabled = true;
+                    let updated = null;
+                    try {
+                        if (window.GabyCloud && typeof window.GabyCloud.cancelMyAppointment === 'function') {
+                            updated = await window.GabyCloud.cancelMyAppointment(code, box.querySelector('[data-cancel-reason]').value);
+                        }
+                    } catch (_) { updated = null; }
+                    if (updated) {
+                        B.rememberMyAppointment({ ...item, status: updated.status || 'CANCELADA' });
+                        if (window.GabyData && typeof window.GabyData.toast === 'function') window.GabyData.toast(t('cancelDone'), 'success');
+                    } else {
+                        const msg = box.querySelector('[data-cancel-msg]');
+                        msg.textContent = t('cancelUnavailable');
+                        msg.hidden = false;
+                        confirmBtn.disabled = false;
+                    }
+                });
+            });
         }
         document.getElementById('new-booking-btn').addEventListener('click', () => {
             showingNewBooking = true;
