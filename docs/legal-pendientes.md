@@ -123,3 +123,11 @@ Por orden del dueño: (1) **anti-doble-reserva garantizado** — al reservar, la
 - `legal-i18n.js`: claves EN nuevas/actualizadas `polS1E`, `termS5C` y `avS2C`.
 
 Las versiones y la fecha de vigencia no cambian: este cambio entra con el lanzamiento del 19 de diciembre de 2026. El respaldo técnico de la hora bloqueada es la migración `supabase/migrations/20261210030000_anti_doble_reserva.sql` (restricción `appointments_no_overlap`, columna `end_time` con su trigger y RPC `booking_busy_slots` dentro de la cadena de migraciones), pendiente de aplicar en Supabase. El ruteo de formularios a support@ depende de un paso en el panel de Formspark (Formspark no permite añadir destinatarios desde el código): pasos exactos y estado en `docs/formularios-destinatarios.md`.
+
+## Adenda v55 (2026-12-10) — menores y alcohol
+
+Sin cambiar la vigencia (19 de diciembre de 2026):
+
+- **Avisos → Aviso sobre menores de edad** (`avisos.html`, claves `avS5E`/`avS5F` en ES y EN): los menores no pueden pedir bebidas alcohólicas (bloqueadas al reservar en línea para cuentas de menores y nunca se les venden en persona); el adulto que pide alcohol presenta su identificación al llegar y la cita queda marcada para verificar el ID; con un cliente menor, cualquier bebida se sirve solo al adulto acompañante con su ID.
+- **Política de Reservaciones** (`policies.html`, fila «Bebidas» `polSumDrinkLabel`/`polSumDrink`): la misma regla resumida. La introducción ya no dice que la política «aparece resumida en el formulario»: el bloque «Resumen antes de confirmar» se eliminó del flujo de reserva por orden del dueño (es responsabilidad del cliente leer los términos y políticas; la aceptación se mantiene).
+- **Protocolo de menores** (`protocolo-menores.html`, nuevo): reglas internas del personal al atender menores (acompañamiento, nada de alcohol, bebida solo al adulto con ID, lenguaje apropiado, trato profesional, nunca a solas, fotos solo con autorización, ID ante la duda, coordinación con el adulto, aviso al administrador y reporte según la ley). Enlazado desde el icono ⓘ junto al sello «Menor de edad» en el perfil del cliente y en el panel del personal, y desde el Aviso sobre menores.

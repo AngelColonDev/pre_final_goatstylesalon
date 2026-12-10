@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Protocolo de menores | Goat Style Salon</title>
+    <link rel="icon" type="image/png" href="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png">
+    <link rel="apple-touch-icon" href="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="shared-theme.css">
+    <style>
+        :root { --bg: var(--theme-bg); --panel: var(--theme-panel); --text: var(--theme-text); --muted: var(--theme-muted); --gold: var(--theme-gold); --border: var(--theme-line); }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Inter', sans-serif; background: radial-gradient(circle at top right, rgba(212,175,55,.12), transparent 22%), linear-gradient(180deg,#090909 0%,#040404 100%); color: var(--text); min-height: 100vh; padding-bottom: 92px; }
+        body.light-mode { background: var(--bg); }
+        a { color: inherit; text-decoration: none; }
+        h1 { font-family: 'Cinzel', serif; font-size: clamp(1.8rem, 4vw, 2.6rem); margin-bottom: .6rem; }
+        .top { position: sticky; top: 0; background: rgba(8,8,8,.88); backdrop-filter: blur(18px); padding: 1rem; border-bottom: 1px solid rgba(212,175,55,.10); z-index: 50; }
+        body.light-mode .top { background: rgba(245,245,247,.92); border-bottom-color: rgba(0,0,0,.06); }
+        .wrap { max-width: 860px; margin: 0 auto; padding: 1.2rem 1rem 3rem; }
+        .back-link { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; padding: .55rem 0; color: var(--gold); }
+        body.light-mode .back-link { color: #8a6200; }
+        .intro { color: var(--muted); line-height: 1.7; margin-bottom: 1rem; }
+        .minor-stamp { display: inline-flex; align-items: center; gap: .5rem; border: 3px double #e5484d; color: #ff6b6f; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; padding: .4rem .75rem; border-radius: 8px; transform: rotate(-2deg); font-size: .9rem; background: rgba(229,72,77,.08); margin-bottom: 1.1rem; }
+        body.light-mode .minor-stamp { color: #b42318; border-color: #b42318; background: rgba(180,35,24,.06); }
+        .card { background: linear-gradient(180deg, rgba(18,18,18,.98), rgba(11,11,11,.98)); border: 1px solid var(--border); border-radius: 20px; padding: 1.3rem; box-shadow: 0 12px 28px rgba(0,0,0,.24); margin-top: 1rem; }
+        body.light-mode .card { background: var(--panel); box-shadow: 0 10px 24px rgba(16,24,40,.08); }
+        .rules { list-style: none; display: grid; gap: 1rem; counter-reset: rule; }
+        .rules li { display: grid; gap: .3rem; line-height: 1.65; }
+        .rules li strong { color: var(--gold); }
+        body.light-mode .rules li strong { color: #8a6200; }
+        .rules .num { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; background: var(--gold); color: #141414; font-weight: 800; align-items: center; justify-content: center; font-size: .85rem; margin-right: .5rem; flex: 0 0 auto; }
+        .rules .head { display: flex; align-items: center; }
+        .note { color: var(--muted); line-height: 1.7; margin-top: 1.2rem; font-size: .92rem; }
+        .mobile-bottom-nav { display: none; }
+        .mobile-bottom-nav a { background: transparent; border: none; color: #d8d2c3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; font-size: .68rem; font-weight: 600; letter-spacing: .02em; min-width: 0; cursor: pointer; }
+        .mobile-bottom-nav i { font-size: 1.05rem; color: #d4af37; }
+        .mobile-bottom-nav .active { color: #d4af37; }
+        body.light-mode .mobile-bottom-nav { background: rgba(255,255,255,.96); border-top-color: rgba(0,0,0,.08); box-shadow: 0 -12px 30px rgba(0,0,0,.12); }
+        body.light-mode .mobile-bottom-nav a { color: #6b7280; }
+        body.light-mode .mobile-bottom-nav .active { color: var(--gold); }
+        @media (max-width: 968px) { .mobile-bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2500; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .25rem; padding: .8rem .7rem calc(.8rem + env(safe-area-inset-bottom)); background: rgba(8,8,8,.96); backdrop-filter: blur(16px); border-top: 1px solid rgba(212,175,55,.15); box-shadow: 0 -12px 30px rgba(0,0,0,.3); } }
+        @media (min-width: 969px) { body { padding-bottom: 0; } .mobile-bottom-nav { display: none; } }
+    </style>
+</head>
+<body>
+    <div class="top" data-mobile-topbar>
+        <div style="max-width:860px; margin:0 auto; display:flex; justify-content:space-between; align-items:center; gap:1rem;">
+            <a href="index.html">GOAT STYLE SALON</a>
+            <a href="index.html" data-i18n="homeTab">Inicio</a>
+        </div>
+    </div>
+
+    <main class="wrap">
+        <a class="back-link" href="profile.html" data-back data-i18n="back">← Volver</a>
+        <h1 data-i18n="title">Protocolo de menores</h1>
+        <p class="intro" data-i18n="intro">Reglas obligatorias para todo el personal de GOAT Style Salon al atender a un cliente menor de edad. Existen para proteger al menor, a su familia y al negocio. Si tienes dudas en el momento, pregunta al administrador antes de actuar.</p>
+        <div><span class="minor-stamp"><span data-i18n="stamp">Menor de edad</span></span></div>
+        <p class="intro" data-i18n="stampText">Este sello aparece en el perfil del cliente menor y en el panel del barbero junto a su cita. Cuando lo veas, aplica este protocolo completo.</p>
+
+        <div class="card">
+            <ol class="rules" id="rules-list"></ol>
+            <p class="note" data-i18n="closing">Este protocolo forma parte de las políticas internas de GOAT Style Salon. Incumplirlo puede conllevar medidas disciplinarias. Última actualización: 19 de diciembre de 2026.</p>
+        </div>
+    </main>
+
+    <footer data-site-footer></footer>
+
+    <div class="mobile-bottom-nav"><a href="index.html"><i class="fas fa-house"></i><span data-i18n="homeTab">Inicio</span></a><a href="services.html"><i class="fas fa-scissors"></i><span data-i18n="servicesTab">Servicios</span></a><a href="booking.html"><i class="fas fa-calendar-check"></i><span data-i18n="bookingTab">Cita</span></a><a href="news.html"><i class="fas fa-newspaper"></i><span data-i18n="newsTab">Noticias</span></a><a href="settings.html"><i class="fas fa-gear"></i><span data-i18n="configTab">Config</span></a></div>
+
+    <script src="supabase-config.js?v=20261124b"></script>
+    <script src="shared-data.js?v=20261202f"></script>
+    <script src="supabase-sync.js?v=20261202f"></script>
+    <script src="site-guard.js?v=20261124b"></script>
+    <script src="shared-preferences.js?v=20261124b"></script>
+    <script src="legal.js?v=20261202f"></script>
+    <script src="site-chrome.js?v=20261124f"></script>
+    <script>
+        const RULES = {
+            es: [
+                ['Acompañado siempre', 'Todo menor debe venir acompañado por un adulto: su padre, su madre, su tutor legal o un adulto responsable autorizado por ellos. Si el menor llega solo, no se comienza el servicio hasta comunicarse con el adulto responsable.'],
+                ['Nada de alcohol para el menor', 'Nunca se le vende, ofrece ni sirve bebida alcohólica a un menor de edad, ni «para probar». La reserva en línea ya bloquea las bebidas alcohólicas en las cuentas de menores; en persona la regla es la misma, sin excepciones.'],
+                ['La bebida es solo del adulto', 'Cualquier bebida alcohólica la pide, la paga y la recibe únicamente el adulto acompañante, presentando su identificación. Nunca se entrega al menor, ni siquiera para que la lleve a la mesa o la sostenga.'],
+                ['Lenguaje apropiado', 'Frente al menor no se dicen malas palabras ni lenguaje vulgar, no se hacen chistes subidos de tono ni se tocan temas inapropiados. Si otro cliente cercano lo hace, se le pide respeto con amabilidad.'],
+                ['Trato profesional en todo momento', 'El trato con el menor es respetuoso, apropiado y profesional siempre. No hay contacto físico más allá del estrictamente necesario para realizar el servicio.'],
+                ['Nunca a solas', 'El menor no se queda a solas con un solo empleado en un área cerrada o privada. El servicio se hace en el área abierta del salón, a la vista.'],
+                ['Fotos solo con autorización', 'No se toman ni se publican fotos o videos del menor sin la autorización del padre, la madre o el tutor. Esto incluye redes sociales del negocio y del personal.'],
+                ['Identificación ante la duda', 'Si hay cualquier duda sobre la edad de una persona, se le pide identificación antes de servirle cualquier bebida. Sin identificación no se sirve bebida alcohólica.'],
+                ['Todo se coordina con el adulto', 'Los cambios de cita, los pagos, los mensajes y cualquier decisión sobre el servicio del menor se tratan con el adulto responsable, no con el menor.'],
+                ['Si algo no se siente correcto, avisa', 'Si el menor parece incómodo, si el acompañante no parece ser quien dice ser, o si ocurre cualquier situación extraña, detén el servicio y avisa de inmediato al administrador (Gabriel) antes de continuar.'],
+                ['Emergencias y protección', 'Ante una emergencia se llama al 911. Si se sospecha maltrato o negligencia contra un menor, la ley de Puerto Rico exige reportarlo a las autoridades (Departamento de la Familia): avisa al administrador de inmediato para hacer el reporte.']
+            ],
+            en: [
+                ['Always accompanied', 'Every minor must be accompanied by an adult: their father, mother, legal guardian, or a responsible adult authorized by them. If the minor arrives alone, the service does not start until the responsible adult has been contacted.'],
+                ['No alcohol for the minor', 'An alcoholic drink is never sold, offered, or served to a minor, not even "just a taste". Online booking already blocks alcoholic drinks on minor accounts; in person the rule is the same, with no exceptions.'],
+                ['Drinks belong to the adult only', 'Any alcoholic drink is ordered, paid for, and received only by the accompanying adult, who must present their ID. It is never handed to the minor, not even to carry it to the table or hold it.'],
+                ['Appropriate language', 'No profanity or vulgar language in front of the minor, no off-color jokes, and no inappropriate topics. If a nearby client does it, they are kindly asked to be respectful.'],
+                ['Professional treatment at all times', 'Treatment of the minor is respectful, appropriate, and professional at all times. There is no physical contact beyond what is strictly necessary to perform the service.'],
+                ['Never alone', 'The minor is never left alone with a single employee in a closed or private area. The service is done in the open area of the salon, in plain sight.'],
+                ['Photos only with authorization', 'No photos or videos of the minor are taken or published without the authorization of the father, mother, or guardian. This includes the business\'s and the staff\'s social media.'],
+                ['ID whenever in doubt', 'If there is any doubt about a person\'s age, ask for ID before serving them any drink. Without an ID, no alcoholic drink is served.'],
+                ['Everything goes through the adult', 'Appointment changes, payments, messages, and any decision about the minor\'s service are handled with the responsible adult, not with the minor.'],
+                ['If something feels wrong, speak up', 'If the minor seems uncomfortable, if the accompanying person does not seem to be who they claim to be, or if anything unusual happens, stop the service and notify the administrator (Gabriel) immediately before continuing.'],
+                ['Emergencies and protection', 'In an emergency, call 911. If abuse or neglect of a minor is suspected, Puerto Rico law requires reporting it to the authorities (Department of the Family): notify the administrator immediately so the report is made.']
+            ]
+        };
+        const translations = {
+            es: { back: '← Volver', title: 'Protocolo de menores', intro: 'Reglas obligatorias para todo el personal de GOAT Style Salon al atender a un cliente menor de edad. Existen para proteger al menor, a su familia y al negocio. Si tienes dudas en el momento, pregunta al administrador antes de actuar.', stamp: 'Menor de edad', stampText: 'Este sello aparece en el perfil del cliente menor y en el panel del barbero junto a su cita. Cuando lo veas, aplica este protocolo completo.', closing: 'Este protocolo forma parte de las políticas internas de GOAT Style Salon. Incumplirlo puede conllevar medidas disciplinarias. Última actualización: 19 de diciembre de 2026.', homeTab: 'Inicio', servicesTab: 'Servicios', bookingTab: 'Cita', newsTab: 'Noticias', configTab: 'Config' },
+            en: { back: '← Back', title: 'Minors protocol', intro: 'Mandatory rules for all GOAT Style Salon staff when serving an underage client. They exist to protect the minor, their family, and the business. If you are unsure in the moment, ask the administrator before acting.', stamp: 'Underage', stampText: 'This stamp appears on the underage client\'s profile and in the barber\'s panel next to their appointment. When you see it, apply this full protocol.', closing: 'This protocol is part of GOAT Style Salon\'s internal policies. Breaking it may lead to disciplinary measures. Last updated: December 19, 2026.', homeTab: 'Home', servicesTab: 'Services', bookingTab: 'Booking', newsTab: 'News', configTab: 'Settings' }
+        };
+        function paintRules() {
+            const lang = (window.GabyPreferences && window.GabyPreferences.getPreferredLanguage()) || 'es';
+            const list = document.getElementById('rules-list');
+            if (!list) return;
+            list.innerHTML = (RULES[lang] || RULES.es).map((rule, i) => `<li><span class="head"><span class="num">${i + 1}</span><strong>${rule[0]}</strong></span><span>${rule[1]}</span></li>`).join('');
+        }
+        paintRules();
+        window.GabyPreferences.initPreferences({ translations, onApplied: paintRules });
+        // Volver: si se llegó desde el panel del personal o desde el perfil,
+        // el botón regresa a la pantalla anterior.
+        const backLink = document.querySelector('[data-back]');
+        if (backLink) backLink.addEventListener('click', event => {
+            if (window.history.length > 1 && document.referrer) { event.preventDefault(); window.history.back(); }
+        });
+    </script>
+</body>
+</html>

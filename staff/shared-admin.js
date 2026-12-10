@@ -177,6 +177,25 @@
         return age !== null && age < 18;
     }
 
+    // Sello llamativo de MENOR DE EDAD (v55): el mismo que ve el cliente en
+    // su perfil. El ⓘ lleva al Protocolo de menores del personal. Devuelve
+    // '' si el cliente no es menor o no se conoce su fecha de nacimiento.
+    function minorStampHtml(client, compact = false) {
+        if (!isClientMinor(client)) return '';
+        return `<span class="minor-stamp${compact ? ' minor-stamp-sm' : ''}"><span>Menor de edad</span><a href="../../protocolo-menores.html" aria-label="Protocolo de menores" title="Protocolo de menores">ⓘ</a></span>`;
+    }
+
+    // Cliente de una cita buscando también por nombre/correo (la ficha de
+    // las reservas en línea puede no estar enlazada por id todavía).
+    function clientForAppointment(appointment) {
+        if (!appointment) return null;
+        const db = getDb();
+        return db.clients.find(client => client.id === appointment.clientId)
+            || db.clients.find(client => client.name === appointment.client)
+            || (appointment.clientEmail ? db.clients.find(client => client.email && client.email === appointment.clientEmail) : null)
+            || null;
+    }
+
     function daysUntilBirthday(birthDate) {
         const birth = parseLocalDate(birthDate);
         if (!birth) return null;
@@ -422,7 +441,7 @@
     function contactAppointmentClient(code) {
         const client = getClientFromAppointment(code);
         const appointment = getAppointmentByCode(code);
-        const phone = normalizePhoneNumber(client?.phone);
+        const phone = normalizePhoneNumber(client?.phone || appointment?.clientPhone);
         if (phone) {
             window.location.href = `tel:+${phone}`;
             return;
@@ -443,7 +462,7 @@
         }
         const client = getClientFromAppointment(code);
         const message = buildCancellationChargeMessage(appointment, client);
-        const phone = normalizePhoneNumber(client?.phone);
+        const phone = normalizePhoneNumber(client?.phone || appointment.clientPhone);
         if (phone) {
             window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
             return;
@@ -476,8 +495,12 @@
     }
 
     function renderPersistentCancellationNotice() {
-        const appointment = getPendingCancellationAlert() || getLatestClientCancellation();
+        const pending = getPendingCancellationAlert();
+        const appointment = pending || getLatestClientCancellation();
         if (!appointment) return '';
+        // Si ya no está pendiente para este usuario es porque ya tocó OK:
+        // no se le vuelve a mostrar el mismo aviso.
+        if (!pending && (appointment.cancellationAlertSeenBy || []).includes(cancellationAlertKey())) return '';
         const client = getClientFromAppointment(appointment.code);
         return `
             <div class="cancel-persistent-alert">
@@ -733,6 +756,26 @@
         app.querySelector('[data-staff-logout]')?.addEventListener('click', staffLogout);
         app.querySelector('[data-panels-open]')?.addEventListener('click', openPanelsSelector);
         bindCancellationAlertActions();
+        bindPersistentCancellationNotice();
+    }
+
+    // Botones del aviso persistente de cancelación (el que se ve al entrar
+    // al panel). Se enlazan tras pintar el shell, igual que los de la
+    // ventana modal: OK marca el aviso como visto por este usuario y lo
+    // quita; Contactar llama al teléfono del cliente; Mandar mensaje abre
+    // WhatsApp con el mensaje de cancelación ya escrito.
+    function bindPersistentCancellationNotice() {
+        app.querySelector('[data-persistent-cancel-ok]')?.addEventListener('click', event => {
+            markCancellationAlertSeen(event.currentTarget.dataset.persistentCancelOk);
+            renderShell();
+            renderSection();
+        });
+        app.querySelector('[data-persistent-cancel-contact]')?.addEventListener('click', event => {
+            contactAppointmentClient(event.currentTarget.dataset.persistentCancelContact);
+        });
+        app.querySelector('[data-persistent-cancel-message]')?.addEventListener('click', event => {
+            sendCancellationChargeMessage(event.currentTarget.dataset.persistentCancelMessage);
+        });
     }
 
     // PR #17 (A): un solo botón "Todos los paneles" que abre un selector con
@@ -1052,6 +1095,7 @@
                         ${age !== null ? `<span class="status-pill ${minor ? 'offline' : 'online'}" style="margin-left: 8px; padding: 2px 8px;">${minor ? 'Menor de edad' : 'Mayor de edad'}</span>` : ''}
                     </div>
                     <div class="item-meta" style="margin-top: 8px;">${client.birthDate ? `Nacio el ${formatBirthDate(client.birthDate)} · ${formatBirthdayCountdown(client.birthDate)}` : 'Fecha de nacimiento no disponible'}</div>
+                    ${minor ? `<div style="margin-top: 10px;">${minorStampHtml(client)}</div>` : ''}
                     ${minor ? '<div class="status-pill offline" style="margin-top: 10px; display: block;">Aviso: cliente menor de edad. Evita lenguaje fuerte y temas delicados frente a esta persona.</div>' : ''}
                 </div>
                 <div class="mini-card"><strong>Perfil</strong><div class="item-meta" style="margin-top: 8px;">Recorte ${client.haircut || '-'}</div><div class="item-meta" style="margin-top: 8px;">Barba ${client.beard || '-'}</div><div class="item-meta" style="margin-top: 8px;">Miembro desde hace ${formatMembershipDuration(daysWithBarbershop(client))} (${daysWithBarbershop(client)} días)</div></div>
@@ -1785,6 +1829,9 @@
             barberName,
             actorName: barberName(config.role),
             calculateAge,
+            isClientMinor,
+            minorStampHtml,
+            clientForAppointment,
             renderBarberDirectLinks,
             notifyAppointmentClient,
             renderReviewLink: () => `<div class="direct-links">${renderDirectLinkCard({ title: 'Link para pedir reseñas', description: 'Envíalo después del servicio: el cliente escribe su nombre, el servicio y su opinión. Tú la publicas desde aquí.', path: '../../index.html#resenas', icon: 'fa-star', shareText: 'Cuéntanos cómo te fue y deja tu reseña' })}</div>`,

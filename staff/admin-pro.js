@@ -100,7 +100,7 @@
             <div class="section-title">Cita ${esc(a.code)} ${statusBadge(a.status)}${transferBadgeFor(ctx, a)}</div>
             ${late ? `<div class="ap-warning"><strong>El cliente pasó el periodo de tolerancia (${grace} min).</strong> Puedes atenderlo igual, reprogramar, cancelar o marcar no-show.</div>` : ''}
             <div class="ap-kv ap-kv-boxes">
-                <div class="wide"><small>Cliente</small>${esc(a.client)}${client ? '' : ' <span class="ap-badge amber">Sin ficha</span>'}</div>
+                <div class="wide"><small>Cliente</small>${esc(a.client)}${client ? '' : ' <span class="ap-badge amber">Sin ficha</span>'}${ctx.minorStampHtml ? `<div style="margin-top:8px;">${ctx.minorStampHtml(ctx.clientForAppointment ? ctx.clientForAppointment(a) : client)}</div>` : ''}</div>
                 <div class="wide"><small>Fecha y hora</small><span style="text-transform:capitalize;">${esc(fmtDateTime(a))}</span></div>
                 <div><small>Servicio</small>${esc(a.service)}</div>
                 <div><small>Duración</small>${B().formatDuration(B().appointmentDuration(a, db))}</div>
@@ -112,7 +112,7 @@
                 <div class="wide"><small>Correo</small>${esc((client && client.email) || a.clientEmail || '—')}</div>
                 <div class="wide"><small>Origen</small>${a.source === 'manual' ? 'Creada por el personal' : 'Reserva en línea'}</div>
                 ${a.notes ? `<div class="wide"><small>Nota del cliente</small>${esc(a.notes)}</div>` : ''}
-                ${a.drink ? `<div><small>Bebida</small><span><i class="fas ${esc(B().drinkIcon(a.drink))}" aria-hidden="true"></i> ${esc(a.drink)}</span><br><span class="item-meta">Tenerla lista cuando llegue</span></div>` : ''}
+                ${a.drink ? `<div><small>Bebida</small><span><i class="fas ${esc(B().drinkIcon(a.drink))}" aria-hidden="true"></i> ${esc(a.drink)}</span><br><span class="item-meta">Tenerla lista cuando llegue</span>${B().isAlcoholDrink(a.drink) ? '<br><span class="ap-badge red" style="margin-top:6px;">Verificar ID al llegar</span>' : ''}</div>` : ''}
                 ${a.drinkIdPhoto && (/^data:image\/(jpeg|png|webp);base64,/.test(a.drinkIdPhoto) || /^https:\/\//.test(a.drinkIdPhoto)) ? `<div class="wide"><small>Identificación · Bebida alcohólica (18+)</small><img class="ap-request-photo" src="${a.drinkIdPhoto}" alt="Identificación del cliente"><br><span class="item-meta">Verifica la edad cuando el cliente llegue</span></div>` : ''}
                 ${a.unknownCut ? '<div class="wide"><small>Recorte</small><span class="ap-badge amber" style="margin-left:0;">El cliente no sabe el nombre</span> Defínelo con el cliente o con la foto.</div>' : ''}
                 ${a.vipDetails ? `<div class="wide"><small>VIP a domicilio</small>${esc([a.vipDetails.town, a.vipDetails.address, a.vipDetails.guests ? `${a.vipDetails.guests} persona(s)` : ''].filter(Boolean).join(' · '))}</div>` : ''}
@@ -798,7 +798,7 @@
                 </div>
                 <div class="table-wrap"><table>
                     <thead><tr><th>Fecha y hora</th><th>Cliente</th><th>Servicio</th><th>Barbero</th><th>Estado</th><th>Código</th><th></th></tr></thead>
-                    <tbody>${list.map(a => `<tr class="${B().transferStatusFor(db, a.code) ? 'ap-row-transferred' : ''}"><td style="text-transform:capitalize;">${esc(fmtDateTime(a))}</td><td>${esc(a.client)}</td><td>${esc(a.service)}${a.drink ? `<br><span class="item-meta">${drinkFragment(a)}</span>` : ''}</td><td>${esc(ctx.barberName(a.barber))}</td><td>${statusBadge(a.status)}${transferBadgeFor(ctx, a)}</td><td>${esc(a.code)}</td><td><div class="ap-row-actions">${a.status === 'PENDIENTE' ? `<button class="action-btn approve" type="button" data-decide-code="${esc(a.code)}" data-decide="APROBADA">Aprobar</button><button class="action-btn reject" type="button" data-decide-code="${esc(a.code)}" data-decide="RECHAZADA">Rechazar</button>` : `<button class="action-btn notify" type="button" data-open="${esc(a.code)}">Ver</button>`}${B().ACTIVE.includes(a.status) ? `<button class="action-btn notify" type="button" data-notify-code="${esc(a.code)}">Avisar</button>` : ''}${moreButton(a.code)}</div></td></tr>`).join('') || '<tr><td colspan="7" class="empty">No hay citas con estos filtros.</td></tr>'}</tbody>
+                    <tbody>${list.map(a => `<tr class="${B().transferStatusFor(db, a.code) ? 'ap-row-transferred' : ''}"><td style="text-transform:capitalize;">${esc(fmtDateTime(a))}</td><td>${esc(a.client)}${ctx.minorStampHtml ? ctx.minorStampHtml(ctx.clientForAppointment ? ctx.clientForAppointment(a) : null, true) : ''}</td><td>${esc(a.service)}${a.drink ? `<br><span class="item-meta">${drinkFragment(a)}</span>` : ''}${B().isAlcoholDrink(a.drink) ? '<br><span class="ap-badge red">Verificar ID</span>' : ''}</td><td>${esc(ctx.barberName(a.barber))}</td><td>${statusBadge(a.status)}${transferBadgeFor(ctx, a)}</td><td>${esc(a.code)}</td><td><div class="ap-row-actions">${a.status === 'PENDIENTE' ? `<button class="action-btn approve" type="button" data-decide-code="${esc(a.code)}" data-decide="APROBADA">Aprobar</button><button class="action-btn reject" type="button" data-decide-code="${esc(a.code)}" data-decide="RECHAZADA">Rechazar</button>` : `<button class="action-btn notify" type="button" data-open="${esc(a.code)}">Ver</button>`}${B().ACTIVE.includes(a.status) ? `<button class="action-btn notify" type="button" data-notify-code="${esc(a.code)}">Avisar</button>` : ''}${moreButton(a.code)}</div></td></tr>`).join('') || '<tr><td colspan="7" class="empty">No hay citas con estos filtros.</td></tr>'}</tbody>
                 </table></div>
                 <div class="item-meta" style="margin-top:10px;">${list.length} cita(s)</div>
             </section>
@@ -858,7 +858,7 @@
             <div class="section-title">${esc(client.name)}${s.isFrequent ? `<span class="ap-badge gold">Cliente frecuente · ${s.completed} visitas</span>` : ''}</div>
             ${block ? `<div class="ap-danger"><strong>Reservas en línea bloqueadas.</strong> Motivo: ${esc(block.reason)} · ${fmtStamp(block.at)} · Responsable: ${esc(block.by)}</div>` : ''}
             ${level.level !== 'normal' ? `<div class="ap-warning">No-shows: ${s.noShows} · ${esc(level.label)}</div>` : ''}
-            ${age !== null && age < 18 ? '<div class="ap-warning">Cliente menor de edad.</div>' : ''}
+            ${age !== null && age < 18 ? `<div style="margin:4px 0 10px;">${ctx.minorStampHtml ? ctx.minorStampHtml(client) : '<span class="ap-badge red">Menor de edad</span>'}</div>` : ''}
             <div class="form-actions" style="justify-content:flex-start;">${contactButtons(client.phone, client.email)}<button class="action-btn approve" data-new-for="${client.id}">Nueva cita</button>${canTransfer ? `<button class="action-btn notify" type="button" data-transfer-client>Transferir cliente</button>` : ''}</div>
             <div class="ap-kv" style="margin-top:10px;">
                 <div><small>Teléfono</small>${esc(client.phone || '—')}</div>

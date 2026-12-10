@@ -49,11 +49,13 @@
         @media(max-width:760px){.grid{grid-template-columns:1fr}}
         @media (max-width: 968px){body{padding-bottom:92px}.mobile-bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:2500;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.25rem;padding:.8rem .7rem calc(.8rem + env(safe-area-inset-bottom));background:rgba(8,8,8,.96);backdrop-filter:blur(16px);border-top:1px solid rgba(212,175,55,.15);box-shadow:0 -12px 30px rgba(0,0,0,.3)}}
         @media(min-width:969px){body{padding-bottom:0}.mobile-bottom-nav{display:none}}
+            .back-link { display:inline-flex; align-items:center; gap:.4rem; font-weight:700; padding:.55rem 0; color:var(--gold, #d4af37); }
     </style>
 </head>
 <body>
     <div class="top" data-mobile-topbar><a href="settings.html">← Volver</a></div>
     <main class="wrap">
+        <a class="back-link" href="settings.html">← Volver</a>
         <span class="eyebrow">Goat Style Salon · Únete a nuestro equipo</span>
         <h1>Conviértete en barbero</h1>
         <p class="sub">En Goat Style Salon no buscamos simplemente barberos con talento. Buscamos personas comprometidas, con valores y con ganas de crecer tanto profesional como personalmente.</p>

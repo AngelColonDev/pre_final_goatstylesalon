@@ -1109,6 +1109,43 @@
         }
     }
 
+
+    // v55: editar el nombre y el correo de la cuenta (el lápiz de «Mi
+    // perfil»). Llama a la MISMA RPC con los parámetros nuevos de la
+    // migración 20261210050000 (p_new_name / p_new_email). Devuelve
+    // { ok:true, account } o { ok:false, reason } con reason:
+    // 'duplicate' (el correo nuevo ya tiene otra cuenta), 'unsupported'
+    // (el servidor aún no conoce los parámetros nuevos: la migración no
+    // se ha aplicado) o 'error'. Nunca lanza.
+    async function updateClientAccountIdentity(email, identity) {
+        try {
+            const clean = String(email || '').trim().toLowerCase();
+            if (!clean) return { ok: false, reason: 'error' };
+            const client = await getClient();
+            if (!client) return { ok: false, reason: 'error' };
+            const result = await client.rpc('update_client_account_profile', {
+                p_email: clean,
+                p_photo_url: null,
+                p_birth_date: null,
+                p_name: null,
+                p_new_name: identity && identity.newName ? String(identity.newName).trim() : null,
+                p_new_email: identity && identity.newEmail ? String(identity.newEmail).trim().toLowerCase() : null
+            });
+            if (result.error) {
+                const message = String(result.error.message || '');
+                if (/ya tiene una cuenta/i.test(message)) return { ok: false, reason: 'duplicate' };
+                if (result.error.code === 'PGRST202' || /could not find the function|p_new_name|p_new_email/i.test(message)) return { ok: false, reason: 'unsupported' };
+                console.warn('[GabyCloud] No se pudo editar la identidad de la cuenta:', message);
+                return { ok: false, reason: 'error' };
+            }
+            const data = result.data;
+            return { ok: true, account: (data && typeof data === 'object') ? data : null };
+        } catch (error) {
+            console.warn('[GabyCloud] No se pudo editar la identidad de la cuenta:', error && error.message ? error.message : error);
+            return { ok: false, reason: 'error' };
+        }
+    }
+
     // Sube la foto de perfil (data URL comprimida del widget) al bucket
     // público «client-photos» y devuelve su URL pública. Si Storage no está
     // disponible o la migración no creó el bucket, devuelve null y la cuenta
@@ -1318,6 +1355,7 @@
         findClientAccount,
         myAppointments,
         updateClientAccountProfile,
+        updateClientAccountIdentity,
         uploadClientPhoto,
         myAccountNotifications,
         markAccountNotificationsRead,

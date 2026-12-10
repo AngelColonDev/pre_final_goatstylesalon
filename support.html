@@ -70,6 +70,7 @@
         body.light-mode .mobile-bottom-nav{background:rgba(255,255,255,.96);border-top-color:rgba(0,0,0,.08);box-shadow:0 -12px 30px rgba(0,0,0,.12)}body.light-mode .mobile-bottom-nav a{color:#6b7280}body.light-mode .mobile-bottom-nav .active{color:var(--gold)}
         @media (max-width: 968px){body{padding-bottom:92px}.mobile-bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:2500;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.25rem;padding:.8rem .7rem calc(.8rem + env(safe-area-inset-bottom));background:rgba(8,8,8,.96);backdrop-filter:blur(16px);border-top:1px solid rgba(212,175,55,.15);box-shadow:0 -12px 30px rgba(0,0,0,.3)}.panel-header{flex-direction:column}.top-bar{font-size:.95rem}}
         @media (min-width:969px){body{padding-bottom:0}.mobile-bottom-nav{display:none}}
+            .back-link{display:inline-flex;align-items:center;gap:.4rem;font-weight:700;padding:.55rem 0;color:var(--gold,#d4af37)}
     </style>
 </head>
 <body>
@@ -81,6 +82,7 @@
     </div>
 
     <main class="wrap" data-maintenance-section="soporte">
+        <a class="back-link" href="settings.html" data-i18n="back">← Volver</a>
         <section class="hero">
             <h1 data-i18n="title">Soporte</h1>
             <p data-i18n="intro">Encuentra ayuda rápida, respuestas frecuentes y formularios para comunicarte con el equipo técnico cuando lo necesites.</p>

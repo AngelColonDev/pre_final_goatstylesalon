@@ -1141,3 +1141,8 @@ tr.ap-row-transferred:hover { background: rgba(212, 175, 55, .16); }
 .ap-transfer-card strong { display: block; }
 .ap-transfer-card .item-meta { font-size: .82rem; margin-top: 2px; text-transform: none; }
 @media (max-width: 640px) { .ap-transfer-card { grid-template-columns: 1fr; } .ap-transfer-card .ap-request-actions { justify-content: flex-start; } }
+
+/* Sello MENOR DE EDAD (v55): igual que en el perfil del cliente. */
+.minor-stamp { display: inline-flex; align-items: center; gap: .5rem; border: 3px double #e5484d; color: #ff6b6f; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; padding: .35rem .7rem; border-radius: 8px; transform: rotate(-2deg); font-size: .85rem; background: rgba(229,72,77,.08); width: fit-content; }
+.minor-stamp a { color: inherit; font-size: 1.1rem; line-height: 1; text-decoration: none; }
+.minor-stamp.minor-stamp-sm { font-size: .68rem; padding: .15rem .5rem; border-width: 2px; transform: rotate(-1deg); vertical-align: middle; margin-left: .45rem; }

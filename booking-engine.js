@@ -175,6 +175,28 @@
         const drink = DRINKS.find(item => item.name === name);
         return !!(drink && drink.alcohol);
     }
+    // Edad desde una fecha de nacimiento (YYYY-MM-DD): años cumplidos y si
+    // es mayor de edad (18 cumplidos; quien cumple 18 HOY ya es mayor).
+    // Fechas imposibles devuelven null: formato inválido, fecha futura o
+    // más de 120 años. Misma regla que «Mi perfil» (profile.html).
+    function ageFromBirthDate(value) {
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+        if (!match) return null;
+        const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+        const birth = new Date(year, month - 1, day);
+        if (birth.getFullYear() !== year || birth.getMonth() !== month - 1 || birth.getDate() !== day) return null;
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        if (birth > today) return null;
+        let age = today.getFullYear() - year;
+        if (today.getMonth() < month - 1 || (today.getMonth() === month - 1 && today.getDate() < day)) age -= 1;
+        if (age > 120) return null;
+        return { age, adult: age >= 18 };
+    }
+    function isMinorBirthDate(value) {
+        const info = ageFromBirthDate(value);
+        return !!(info && !info.adult);
+    }
     const KIDS_SERVICE_IDS = ['service-4', 'service-5']; // Kids Premium y Baby Cut del catálogo sembrado.
     function isKidsService(service) {
         if (!service) return false;
@@ -539,7 +561,7 @@
     // Crea la cita (online o manual). Devuelve el objeto de la cita.
     // - Online: walkIn.name es el nombre completo que escribe el cliente al reservar.
     // - Manual (personal): client es una ficha existente o walkIn trae nombre y teléfono.
-    function createAppointment(state, { client, walkIn, barberId, services, date, time, vipDetails, drink, drinkIdPhoto, notes, referencePhoto, by, source }) {
+    function createAppointment(state, { client, walkIn, barberId, services, date, time, vipDetails, drink, drinkIdPhoto, notes, referencePhoto, by, source, accountBirthDate }) {
         const rules = settings(state).booking;
         const manual = source === 'manual';
         const typedName = cleanName(walkIn && walkIn.name);
@@ -556,6 +578,10 @@
         // la foto de referencia: imagen comprimida en data URL, con tope de peso.
         const chosenDrink = cleanDrink(drink, services);
         const idPhoto = /^data:image\/(jpeg|png|webp);base64,/.test(String(drinkIdPhoto || '')) && drinkIdPhoto.length <= 400000 ? drinkIdPhoto : '';
+        // Menor de edad = NUNCA alcohol (v55): si la cuenta o el formulario
+        // traen una fecha de nacimiento de menor, la reserva con bebida
+        // alcohólica se rechaza aquí también, aunque la interfaz fallara.
+        if (!manual && isAlcoholDrink(chosenDrink) && isMinorBirthDate(accountBirthDate)) throw Object.assign(new Error('drink-minor'), { userMessage: 'Los menores de edad no pueden pedir bebidas alcohólicas. Escoge otra bebida, por favor.' });
         // Alcohol en línea = identificación obligatoria (18+). En citas manuales
         // el personal verifica la edad en persona y no se exige la foto.
         if (!manual && isAlcoholDrink(chosenDrink) && !idPhoto) throw Object.assign(new Error('drink-id'), { userMessage: 'Para reservar con una bebida alcohólica debes subir una foto de tu identificación (18+), o escoger otra bebida.' });
@@ -600,6 +626,11 @@
             vipDetails: vipDetails || null,
             drink: chosenDrink,
             drinkIdPhoto: isAlcoholDrink(chosenDrink) ? idPhoto : '',
+            // v55: constancia de que esta cita exige verificar la
+            // identificación del cliente al llegar (bebida alcohólica).
+            // El panel lo muestra junto a la bebida; también se deduce de
+            // la propia bebida, así que no depende de una columna nueva.
+            idCheckRequired: isAlcoholDrink(chosenDrink),
             notes: notes || '',
             referencePhoto: /^data:image\/(jpeg|png|webp);base64,/.test(String(referencePhoto || '')) && referencePhoto.length <= 400000 ? referencePhoto : '',
             unknownCut: services.some(s => isUnknownCut(s.name)),
@@ -1387,6 +1418,6 @@
         addPublicReview, setReviewStatus, publicReviews, isLegacyReview, reviewBarber, barberRating, reviewServiceLabel,
         stats, notify, describe, barberLabel, googleCalendarUrl,
         isValidEmail, cleanEmail, barberWantsBookingNotice, clientWantsNotice, barberPref, clientPref,
-        DRINKS, isKidsService, drinkApplies, cleanDrink, drinkLabel, drinkIcon, isAlcoholDrink
+        DRINKS, isKidsService, drinkApplies, cleanDrink, drinkLabel, drinkIcon, isAlcoholDrink, ageFromBirthDate, isMinorBirthDate
     };
 })();

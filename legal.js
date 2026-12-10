@@ -194,16 +194,6 @@
             .required-legend { font-size: .8rem; color: var(--legal-muted); margin: 0 0 .25rem; }
 
             /* Resumen de la reserva */
-            .booking-summary { border: 1px solid rgba(212,175,55,.3); background: rgba(212,175,55,.06); border-radius: 16px; padding: 1rem 1.1rem; margin-bottom: 1rem; font-size: .86rem; line-height: 1.5; }
-            .booking-summary:empty { display: none; }
-            .booking-summary-title { font-weight: 700; color: var(--legal-gold-soft); margin-bottom: .6rem; letter-spacing: .02em; }
-            body.light-mode .booking-summary-title { color: #7a5c12; }
-            .booking-summary dl { display: grid; gap: .45rem; margin: 0 0 .7rem; }
-            .booking-summary dl > div { display: grid; grid-template-columns: minmax(120px, 34%) 1fr; gap: .75rem; }
-            .booking-summary dt { color: var(--legal-muted); }
-            .booking-summary dd { margin: 0; color: var(--legal-text); }
-            .booking-summary a { color: var(--legal-gold); text-decoration: underline; }
-            @media (max-width: 520px) { .booking-summary dl > div { grid-template-columns: 1fr; gap: .1rem; } }
 
             /* Casillas de consentimiento */
             .consent-box { display: grid; gap: .65rem; padding: .9rem 1rem; border-radius: 14px; border: 1px solid var(--legal-line); }
@@ -570,47 +560,11 @@
         if (!readConsent()) showBanner();
     }
 
-    // Resumen de la política que se muestra justo antes de confirmar una cita.
-    // Acepta un servicio o una lista de servicios (selección multiple).
-    // Sale en el idioma activo de la app, como el resto de textos legales.
-    function bookingSummaryHtml(serviceOrList) {
-        const en = lang() === 'en';
-        const list = (Array.isArray(serviceOrList) ? serviceOrList : [serviceOrList]).filter(Boolean);
-        const total = window.GabyForms ? window.GabyForms.estimateTotal(list).label : '';
-        const rows = en ? [
-            [list.length > 1 ? 'Services' : 'Service', list.length ? list.map(item => `${escapeHtml(item.name)} — <strong>${escapeHtml(item.price || '')}</strong>`).join('<br>') : 'Choose at least one service.'],
-            ...(list.length > 1 && total ? [['Estimated total', `<strong>${escapeHtml(total)}</strong>`]] : []),
-            ['Payment', 'Services are paid at the barbershop or directly to the barber. No deposit is required and this page does not process payments.'],
-            ['Your account', 'When you confirm your appointment we create your account automatically with your name, your email address, and the service you chose. You do not need a password or to sign in: the account exists so that your appointment notices reach only you and to suggest your details on your next visit. You can see your account under Settings → My profile. A profile photo and your birthday are optional. When you cancel, you also receive a notice of your cancellation.'],
-            ['Free cancellation', `With ${display('freeCancelHours')} hours or more in advance.`],
-            ['Late cancellation', `If you cancel with less than ${display('freeCancelHours')} hours in advance, the fee is ${display('lateCancelFee')}.`],
-            ['No-Show', display('noShowConsequence')],
-            ['Maximum lateness', `${display('graceMinutes')} minutes. After that, the barber decides whether to serve you, reschedule, or mark a no-show.`],
-            ['Changes', display('rescheduleRule')]
-        ] : [
-            [list.length > 1 ? 'Servicios' : 'Servicio', list.length ? list.map(item => `${escapeHtml(item.name)} — <strong>${escapeHtml(item.price || '')}</strong>`).join('<br>') : 'Escoge al menos un servicio.'],
-            ...(list.length > 1 && total ? [['Total estimado', `<strong>${escapeHtml(total)}</strong>`]] : []),
-            ['Pago', 'Los servicios se pagan en la barbería o directamente al barbero. No se requiere depósito y esta página no procesa pagos.'],
-            ['Tu cuenta', 'Al confirmar tu cita creamos tu cuenta automáticamente con tu nombre, tu correo electrónico y el servicio que escogiste. No necesitas contraseña ni iniciar sesión: la cuenta sirve para que los avisos de tus citas te lleguen solo a ti y para sugerirte tus datos en tu próxima visita. Puedes ver tu cuenta en Configuración → Mi perfil. La foto de perfil y el cumpleaños son opcionales. Al cancelar una cita, también recibes el aviso de tu cancelación.'],
-            ['Cancelación gratuita', `Con ${display('freeCancelHours')} horas o más de anticipación.`],
-            ['Cancelación tardía', `Si cancelas con menos de ${display('freeCancelHours')} horas de anticipación, el cargo es ${display('lateCancelFee')}.`],
-            ['No-Show', display('noShowConsequence')],
-            ['Tardanza máxima', `${display('graceMinutes')} minutos. Después, el barbero decide si te atiende, reprograma o marca no-show.`],
-            ['Cambios', display('rescheduleRule')]
-        ];
-        return `
-            <div class="booking-summary-title">${en ? 'Summary before you confirm' : 'Resumen antes de confirmar'}</div>
-            <dl>${rows.map(([label, text]) => `<div><dt>${label}</dt><dd>${text}</dd></div>`).join('')}</dl>
-            <a href="policies.html" target="_blank">${en ? 'See the full Booking Policy' : 'Ver la Política de Reservaciones completa'}</a>
-        `;
-    }
-
     window.GabyLegal = {
         config,
         value,
         display,
         fillPlaceholders,
-        bookingSummaryHtml,
         hasConsent,
         readConsent,
         openPreferences

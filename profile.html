@@ -112,6 +112,34 @@
         .profile-note { font-size: .86rem; line-height: 1.65; color: var(--muted); border-top: 1px solid var(--border); padding-top: 1.1rem; }
         .profile-note a { color: var(--gold); text-decoration: underline; }
         .history-list { display: grid; gap: .9rem; }
+        /* Bug v55: la rejilla de arriba pisaba la regla [hidden] del navegador
+           y la lista NUNCA se ocultaba («Ocultar mis citas» no respondía). */
+        .history-list[hidden] { display: none; }
+        .back-link { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; padding: .55rem 0; color: var(--gold); }
+        body.light-mode .back-link { color: #8a6200; }
+        /* Sello de MENOR DE EDAD: visible a propósito (doble borde, girado). */
+        .minor-stamp {
+            display: inline-flex; align-items: center; gap: .55rem;
+            border: 3px double #e5484d; color: #ff6b6f;
+            font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+            padding: .45rem .8rem; border-radius: 8px; transform: rotate(-3deg);
+            font-size: .95rem; width: fit-content; background: rgba(229,72,77,.08);
+        }
+        body.light-mode .minor-stamp { color: #b42318; border-color: #b42318; background: rgba(180,35,24,.06); }
+        .minor-stamp a { color: inherit; font-size: 1.15rem; line-height: 1; text-decoration: none; }
+        .pencil-btn {
+            margin-left: auto; flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%;
+            border: 1px solid rgba(212,175,55,.45); background: rgba(212,175,55,.08);
+            color: var(--gold); cursor: pointer; font-size: .95rem;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .pencil-btn:active { transform: scale(.94); }
+        .profile-edit input[type="text"], .profile-edit input[type="email"] {
+            -webkit-appearance: none; appearance: none; display: block;
+            width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box;
+            border: 1px solid var(--border); border-radius: 12px; padding: .6rem .7rem;
+            background: transparent; color: inherit; font: inherit;
+        }
         .history-item { border: 1px solid rgba(212,175,55,.28); border-radius: 18px; padding: 1.1rem; display: grid; gap: .7rem; background: rgba(212,175,55,.05); }
         .history-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
         .history-head h3 { font-size: 1.05rem; }
@@ -151,6 +179,7 @@
     </div>
 
     <main class="wrap">
+        <a class="back-link" href="settings.html" data-i18n="backSettings">← Configuración</a>
         <section class="hero">
             <span class="eyebrow" data-i18n="eyebrow">Goat Style Salon</span>
             <h1 data-i18n="title">Mi perfil</h1>
@@ -210,6 +239,18 @@
                 ageMinor: 'Menor de edad',
                 ageOne: '1 año',
                 ageMany: '{n} años',
+                editIdentity: 'Editar nombre y correo',
+                editIdentityTitle: 'Tu nombre y tu correo',
+                editNameLabel: 'Nombre completo',
+                editEmailLabel: 'Correo electrónico',
+                editSave: 'Guardar cambios',
+                editCancel: 'Cancelar',
+                editNameError: 'Escribe tu nombre completo.',
+                editEmailError: 'Escribe un correo electrónico válido.',
+                editDuplicate: 'Ese correo ya tiene una cuenta. Usa otro correo o escríbenos a support@goatstylesalon.com.',
+                editUnsupported: 'Cambiar el nombre y el correo se activa con la próxima actualización del sistema. Por ahora puedes guardar tu foto y tu cumpleaños como siempre.',
+                minorStamp: 'Menor de edad',
+                minorProtocolLabel: 'Ver el protocolo de menores',
                 accSave: 'Guardar',
                 accSaved: 'Tu perfil se actualizó.',
                 accSaveError: 'No se pudo guardar en este momento. Inténtalo de nuevo.',
@@ -245,6 +286,18 @@
                 ageMinor: 'Underage',
                 ageOne: '1 year old',
                 ageMany: '{n} years old',
+                editIdentity: 'Edit name and email',
+                editIdentityTitle: 'Your name and your email',
+                editNameLabel: 'Full name',
+                editEmailLabel: 'Email address',
+                editSave: 'Save changes',
+                editCancel: 'Cancel',
+                editNameError: 'Type your full name.',
+                editEmailError: 'Type a valid email address.',
+                editDuplicate: 'That email already has an account. Use another email or write to us at support@goatstylesalon.com.',
+                editUnsupported: 'Changing your name and email turns on with the next system update. For now you can still save your photo and your birthday as usual.',
+                minorStamp: 'Underage',
+                minorProtocolLabel: 'See the minors protocol',
                 accSave: 'Save',
                 accSaved: 'Your profile was updated.',
                 accSaveError: 'We could not save right now. Please try again.',
@@ -340,6 +393,18 @@
                                 <div class="profile-name">${esc(account.name || '')}</div>
                                 <div class="profile-email">${esc(account.email)}</div>
                             </div>
+                            <button class="pencil-btn" type="button" data-pf-edit-toggle aria-label="${esc(t('editIdentity'))}" title="${esc(t('editIdentity'))}"><i class="fas fa-pen" aria-hidden="true"></i></button>
+                        </div>
+                        ${birthInfo && !birthInfo.adult ? `<div><span class="minor-stamp"><span>${esc(t('minorStamp'))}</span><a href="protocolo-menores.html" aria-label="${esc(t('minorProtocolLabel'))}" title="${esc(t('minorProtocolLabel'))}">ⓘ</a></span></div>` : ''}
+                        <div class="profile-edit" data-pf-identity hidden>
+                            <strong>${esc(t('editIdentityTitle'))}</strong>
+                            <label class="field">${esc(t('editNameLabel'))}<input type="text" id="pf-name" maxlength="80" autocomplete="name" value="${esc(account.name || '')}"></label>
+                            <label class="field">${esc(t('editEmailLabel'))}<input type="email" id="pf-email" maxlength="120" autocomplete="email" inputmode="email" value="${esc(account.email || '')}"></label>
+                            <p class="profile-msg" data-pf-id-msg hidden></p>
+                            <div style="display:flex; gap:.6rem; flex-wrap:wrap;">
+                                <button class="btn primary" type="button" data-pf-id-save>${esc(t('editSave'))}</button>
+                                <button class="btn" type="button" data-pf-id-cancel>${esc(t('editCancel'))}</button>
+                            </div>
                         </div>
                         <dl class="profile-fields">
                             <div><dt>${esc(t('accEmail'))}</dt><dd>${esc(account.email)}</dd></div>
@@ -360,6 +425,49 @@
                         </div>
                         <p class="profile-note">${esc(t('deleteNote'))} <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a> ${esc(t('deleteNoteEnd'))}</p>
                     </div></div>`;
+                // Lápiz: editar nombre y correo. El guardado va por la RPC
+                // ampliada (migración 20261210050000): la cuenta se localiza
+                // por el correo ACTUAL; si el servidor aún no conoce los
+                // parámetros nuevos, la nube responde reason:'unsupported' y
+                // aquí se explica con un mensaje claro, sin romper nada.
+                const identityBlock = root.querySelector('[data-pf-identity]');
+                root.querySelector('[data-pf-edit-toggle]').addEventListener('click', () => {
+                    identityBlock.hidden = !identityBlock.hidden;
+                    if (!identityBlock.hidden) { const input = root.querySelector('#pf-name'); if (input) input.focus(); }
+                });
+                root.querySelector('[data-pf-id-cancel]').addEventListener('click', () => { identityBlock.hidden = true; });
+                root.querySelector('[data-pf-id-save]').addEventListener('click', async () => {
+                    const idMsg = root.querySelector('[data-pf-id-msg]');
+                    const showIdMsg = key => { idMsg.textContent = t(key); idMsg.hidden = false; };
+                    const newName = root.querySelector('#pf-name').value.trim().replace(/\s+/g, ' ');
+                    const newEmail = root.querySelector('#pf-email').value.trim().toLowerCase();
+                    if (newName.length < 2) { showIdMsg('editNameError'); return; }
+                    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(newEmail)) { showIdMsg('editEmailError'); return; }
+                    const nameChanged = newName !== (account.name || '');
+                    const emailChanged = newEmail !== String(account.email || '').toLowerCase();
+                    if (!nameChanged && !emailChanged) { identityBlock.hidden = true; return; }
+                    const idSaveBtn = root.querySelector('[data-pf-id-save]');
+                    idSaveBtn.disabled = true;
+                    let result = null;
+                    try {
+                        result = (window.GabyCloud && typeof window.GabyCloud.updateClientAccountIdentity === 'function')
+                            ? await window.GabyCloud.updateClientAccountIdentity(account.email, { newName: nameChanged ? newName : '', newEmail: emailChanged ? newEmail : '' })
+                            : { ok: false, reason: 'unsupported' };
+                    } catch (_) { result = { ok: false, reason: 'error' }; }
+                    idSaveBtn.disabled = false;
+                    if (!result || !result.ok) {
+                        showIdMsg(result && result.reason === 'duplicate' ? 'editDuplicate' : result && result.reason === 'unsupported' ? 'editUnsupported' : 'accSaveError');
+                        return;
+                    }
+                    const mergedIdentity = { ...account, name: newName, email: newEmail };
+                    try {
+                        const stored = JSON.parse(localStorage.getItem('gs_my_account') || 'null') || {};
+                        localStorage.setItem('gs_my_account', JSON.stringify({ ...stored, name: newName, email: newEmail }));
+                    } catch (_) { /* la memoria local nunca bloquea */ }
+                    localAccount = { ...(localAccount || {}), name: newName, email: newEmail };
+                    render(mergedIdentity);
+                    toast(t('accSaved'));
+                });
                 root.querySelector('#pf-photo').addEventListener('change', async event => {
                     const file = event.target.files && event.target.files[0];
                     if (!file) return;

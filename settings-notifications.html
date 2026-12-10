@@ -78,15 +78,6 @@
             <p data-i18n="installDesc">Pon GOAT Style Salon en tu pantalla de inicio para no perder la página. Se abre como app, sin la barra del navegador.</p>
             <button class="btn" type="button" id="install-btn" data-i18n="installBtn">Instalar app</button>
             <p class="status" id="install-status"></p>
-            <ol class="guide" id="ios-guide" hidden>
-                <li id="ios-safari-step" data-i18n="iosStep0" hidden>Abre esta página en Safari: este navegador no tiene «Añadir a pantalla de inicio».</li>
-                <li data-i18n="iosStep1">Toca el botón Compartir (el cuadrado con la flecha hacia arriba) en la barra de Safari.</li>
-                <li data-i18n="iosStep2">Baja y toca «Añadir a pantalla de inicio».</li>
-                <li data-i18n="iosStep3">Toca «Añadir» arriba a la derecha. La app quedará en tu pantalla de inicio con el logo de GOAT Style Salon.</li>
-            </ol>
-            <ol class="guide" id="generic-guide" hidden>
-                <li data-i18n="genericStep1">Abre el menú del navegador (⋮) y toca «Instalar app» o «Añadir a pantalla de inicio».</li>
-            </ol>
             <p class="status" data-i18n="installNote">El navegador siempre pide tu confirmación; la app no se instala sola.</p>
         </div>
 
@@ -127,12 +118,7 @@
                 pushToken: 'El teléfono no pudo generar el código de las notificaciones. Inténtalo de nuevo.',
                 pushUnsupported: 'Este navegador no soporta notificaciones push.',
                 installTitle: 'Instalar la app', installDesc: 'Pon GOAT Style Salon en tu pantalla de inicio para no perder la página. Se abre como app, sin la barra del navegador.',
-                installBtn: 'Instalar app', installBtnIOS: 'Cómo instalar en iPhone', installNote: 'El navegador siempre pide tu confirmación; la app no se instala sola.',
-                iosStep0: 'Abre esta página en Safari: este navegador no tiene «Añadir a pantalla de inicio».',
-                iosStep1: 'Toca el botón Compartir (el cuadrado con la flecha hacia arriba) en la barra de Safari.',
-                iosStep2: 'Baja y toca «Añadir a pantalla de inicio».',
-                iosStep3: 'Toca «Añadir» arriba a la derecha. La app quedará en tu pantalla de inicio con el logo de GOAT Style Salon.',
-                genericStep1: 'Abre el menú del navegador (⋮) y toca «Instalar app» o «Añadir a pantalla de inicio».',
+                installBtn: 'Instalar app', installNote: 'El navegador siempre pide tu confirmación; la app no se instala sola.',
                 installInstalled: 'La app ya está instalada en este dispositivo.',
                 installAccepted: '¡Listo! La app quedó en tu pantalla de inicio.',
                 installDismissed: 'No se instaló. Puedes intentarlo de nuevo cuando quieras.',
@@ -160,12 +146,7 @@
                 pushToken: 'Your phone could not generate the notification token. Try again.',
                 pushUnsupported: 'This browser does not support push notifications.',
                 installTitle: 'Install the app', installDesc: 'Add GOAT Style Salon to your home screen so you never lose the site. It opens as an app, without the browser bar.',
-                installBtn: 'Install app', installBtnIOS: 'How to install on iPhone', installNote: 'The browser always asks for your confirmation; the app never installs by itself.',
-                iosStep0: 'Open this page in Safari: this browser has no “Add to Home Screen”.',
-                iosStep1: 'Tap the Share button (the square with the arrow pointing up) in the Safari bar.',
-                iosStep2: 'Scroll down and tap “Add to Home Screen”.',
-                iosStep3: 'Tap “Add” at the top right. The app will stay on your home screen with the GOAT Style Salon logo.',
-                genericStep1: 'Open the browser menu (⋮) and tap “Install app” or “Add to Home screen”.',
+                installBtn: 'Install app', installNote: 'The browser always asks for your confirmation; the app never installs by itself.',
                 installInstalled: 'The app is already installed on this device.',
                 installAccepted: 'Done! The app is now on your home screen.',
                 installDismissed: 'It was not installed. You can try again whenever you want.',
@@ -226,22 +207,13 @@
                 installStatus.innerHTML = '<strong>' + t('installInstalled') + '</strong>';
                 return;
             }
-            if (N().isIOS()) {
-                // En iPhone no hay instalación en un toque: el botón muestra la guía,
-                // así que su texto lo dice (se cambia el data-i18n antes de que
-                // initPreferences traduzca la página, y así se mantiene al cambiar de idioma).
-                installBtn.setAttribute('data-i18n', 'installBtnIOS');
-                document.getElementById('ios-guide').hidden = false;
-                // Fuera de Safari no existe "Añadir a pantalla de inicio": primero
-                // hay que abrir la página en Safari.
-                if (!N().isIOSSafari()) document.getElementById('ios-safari-step').hidden = false;
-            }
+            // v55: ya no hay pasos por navegador en esta pantalla. El botón
+            // «Instalar app» lleva a la guía animada única (instalar.html).
         }
 
         installBtn.addEventListener('click', () => {
-            // La experiencia de instalación vive en su propia página: detecta si
-            // es computadora o teléfono, si el navegador permite instalar y
-            // muestra la guía visual que corresponde a cada caso.
+            // La guía de instalación vive en su propia página: la guía
+            // animada de 5 pasos, la misma para todos (instalar.html).
             window.location.href = 'instalar.html';
         });
 

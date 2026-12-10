@@ -52,8 +52,15 @@
             drinkTitle: '¿Qué bebida quieres?',
             drinkSub: 'Es cortesía de la casa. Tu barbero la tendrá lista cuando llegues.',
             drinkNone: 'Sin bebida',
+            drinkAlcoholTag: 'Solo 18+',
+            minorDrinkNote: 'Eres menor de edad: las bebidas alcohólicas no están disponibles para ti. Puedes escoger cualquier otra bebida.',
+            toastMinorDrink: 'Los menores de edad no pueden pedir bebidas alcohólicas. Escoge otra bebida, por favor.',
             idTitle: 'Verificación de edad (18+)',
             idText: 'Bebida alcohólica: debes ser mayor de edad (18+). Sube una foto de tu identificación.',
+            idArrivalNote: 'Importante: al llegar a la barbería deberás presentar tu identificación para verificar tu edad. Sin identificación no se sirve la bebida alcohólica.',
+            idUnknownAgeNote: 'No tenemos tu fecha de nacimiento: tu edad se verificará con tu identificación al llegar a la barbería. Trae tu ID: sin identificación no se sirve la bebida alcohólica.',
+            quickBookBtn: 'Soy {name}',
+            quickBookText: 'Reserva rápido: se llenan tu servicio de siempre, tu barbero, tu nombre y tu correo. Solo escoges la fecha y la hora.',
             idUpload: 'Subir identificación', idChange: 'Cambiar identificación',
             sumId: 'Identificación', sumIdAttached: 'Adjunta',
             toastIdRequired: 'Elegiste una bebida alcohólica: sube una foto de tu identificación (18+) para confirmar, o escoge otra bebida.',
@@ -144,8 +151,15 @@
             drinkTitle: 'Which drink would you like?',
             drinkSub: 'It is on the house. Your barber will have it ready when you arrive.',
             drinkNone: 'No drink',
+            drinkAlcoholTag: '18+ only',
+            minorDrinkNote: 'You are underage: alcoholic drinks are not available to you. You can pick any other drink.',
+            toastMinorDrink: 'Minors cannot order alcoholic drinks. Please choose another drink.',
             idTitle: 'Age verification (18+)',
             idText: 'Alcoholic drink: you must be of legal drinking age (18+). Upload a photo of your ID.',
+            idArrivalNote: 'Important: when you arrive at the barbershop you must present your ID to verify your age. Without an ID, the alcoholic drink will not be served.',
+            idUnknownAgeNote: 'We do not have your date of birth: your age will be verified with your ID when you arrive at the barbershop. Bring your ID: without it, the alcoholic drink will not be served.',
+            quickBookBtn: "I'm {name}",
+            quickBookText: 'Book fast: your usual service, your barber, your name and your email are filled in. You only pick the date and time.',
             idUpload: 'Upload ID', idChange: 'Change ID',
             sumId: 'ID', sumIdAttached: 'Attached',
             toastIdRequired: 'You picked an alcoholic drink: upload a photo of your ID (18+) to confirm, or choose another drink.',
@@ -421,6 +435,10 @@
             .bw-time:hover { border-color: var(--bw-gold); }
             .bw-time.selected { background: linear-gradient(135deg, #f6dfa0 0%, #d4af37 62%, #87640f 100%); color: #111; border-color: transparent; }
             .bw-empty { border: 1px dashed rgba(212,175,55,.5); border-radius: 16px; padding: 1.2rem; display: grid; gap: .7rem; justify-items: start; background: rgba(212,175,55,.05); }
+            .bw-quick { display: grid; gap: .45rem; justify-items: start; border: 1px solid var(--bw-gold, #d4af37); background: rgba(212,175,55,.08); border-radius: 16px; padding: .9rem 1rem; margin-bottom: 1rem; }
+            .bw-minor-note { border: 1px solid rgba(229,72,77,.55); background: rgba(229,72,77,.08); color: inherit; border-radius: 12px; padding: .7rem .85rem; font-size: .88rem; line-height: 1.5; }
+            .bw-drink-blocked { opacity: .45; }
+            .bw-id-arrival { display: block; margin-top: .5rem; font-weight: 700; }
             .bw-summary { border: 1px solid var(--bw-line); border-radius: 16px; overflow: hidden; }
             .bw-summary div { display: grid; grid-template-columns: 130px 1fr; gap: .8rem; padding: .7rem 1rem; border-top: 1px solid var(--bw-line); font-size: .9rem; }
             .bw-summary div:first-child { border-top: 0; }
@@ -528,6 +546,7 @@
             profilePhoto: '',
             birthDate: '',
             accountFound: null,
+            quickApplied: false,
             drink: '',
             drinkIdPhoto: '',
             notes: '',
@@ -584,6 +603,25 @@
             return `<div class="bw-steps" aria-hidden="true">${labels.map((label, i) => `<span class="bw-step ${i < current ? 'done' : ''} ${i === current ? 'current' : ''}">${label}</span>`).join('')}</div>`;
         }
 
+        // Edad de quien reserva (v55): la fecha puede venir del campo de
+        // cumpleaños de este mismo paso, de la cuenta encontrada por correo
+        // o de la cuenta recordada en este dispositivo. Sin fecha no se
+        // asume nada: la edad se verifica con ID al llegar (ver idUnknownAgeNote).
+        function bookerBirthDate() {
+            if (view.birthDate) return view.birthDate;
+            if (view.accountFound && view.accountFound.birthDate) return view.accountFound.birthDate;
+            const remembered = B().myAccount ? B().myAccount() : null;
+            if (remembered && remembered.birthDate) {
+                if (view.quickApplied) return remembered.birthDate;
+                if (view.email && remembered.email === view.email.trim().toLowerCase()) return remembered.birthDate;
+            }
+            return '';
+        }
+        function bookerAge() {
+            const birth = bookerBirthDate();
+            return birth && B().ageFromBirthDate ? B().ageFromBirthDate(birth) : null;
+        }
+
         // ---------------- Paso 1: servicios
         function renderServices() {
             const db = Data().getState();
@@ -595,6 +633,7 @@
             const chosenBarber = view.barberId ? db.barbers.find(b => b.id === view.barberId) : null;
             root.innerHTML = `
                 ${stepsBar()}
+                ${(() => { const remembered = B().myAccount ? B().myAccount() : null; const first = remembered && remembered.name ? remembered.name.trim().split(/\s+/)[0] : ''; return first ? `<div class="bw-quick"><button class="bw-btn primary" type="button" data-quick-book><i class="fas fa-bolt" aria-hidden="true"></i> ${escapeHtml(t('quickBookBtn').replace('{name}', first))}</button><span class="bw-sub">${t('quickBookText')}</span></div>` : ''; })()}
                 <h3 class="bw-title">${t('servicesTitle')}</h3>
                 <p class="bw-sub">${t('servicesSub')}</p>
                 ${chosenBarber ? `<div class="bw-chosen"><span><i class="fas fa-user-check" aria-hidden="true"></i> ${t('barberChosenLabel')}: <strong>${escapeHtml(chosenBarber.alias || chosenBarber.name)}</strong></span><button type="button" data-clear-barber>${t('changeBarber')}</button></div>` : ''}
@@ -623,6 +662,27 @@
                     <button class="bw-btn primary" type="button" data-next ${selected.length ? '' : 'disabled'}>${t('continueBtn')} <i class="fas fa-arrow-right"></i></button>
                 </div>
             `;
+            // Reserva rápida «Soy {nombre}»: rellena servicio de siempre,
+            // barbero preferido, nombre, correo y cumpleaños de la cuenta
+            // recordada y deja al cliente en el paso de fecha y hora (si el
+            // barbero no ofrece ese servicio, cae al paso de barbero).
+            root.querySelector('[data-quick-book]')?.addEventListener('click', () => {
+                const account = B().myAccount ? B().myAccount() : null;
+                if (!account) return;
+                view.name = account.name || view.name;
+                view.email = account.email || view.email;
+                if (account.birthDate) view.birthDate = account.birthDate;
+                const usual = account.lastService ? B().findServices([account.lastService], db) : [];
+                if (usual.length) view.services = [usual[0].name];
+                if (account.preferredBarber && db.barbers.some(b => b.id === account.preferredBarber && b.active !== false)) {
+                    const offers = !view.services.length || B().barbersForServices(selectedServices()).some(b => b.id === account.preferredBarber);
+                    if (offers) view.barberId = account.preferredBarber;
+                }
+                view.quickApplied = true;
+                view.date = null;
+                view.time = null;
+                go(view.barberId ? 3 : view.services.length ? 2 : 1);
+            });
             root.querySelectorAll('[data-service]').forEach(input => input.addEventListener('change', () => {
                 const name = input.dataset.service;
                 view.services = input.checked ? [...view.services, name] : view.services.filter(s => s !== name);
@@ -777,6 +837,12 @@
         function renderReview() {
             const services = selectedServices();
             const vip = services.some(isVip);
+            // v55 (menores): si quien reserva es menor de edad, una bebida
+            // alcohólica escogida antes de saberse su edad se descarta y su
+            // foto de ID se borra: el alcohol no llega a la cita.
+            const ageAtRender = bookerAge();
+            const isMinorNow = !!(ageAtRender && !ageAtRender.adult);
+            if (isMinorNow && B().isAlcoholDrink(view.drink)) { view.drink = ''; view.drinkIdPhoto = ''; }
             root.innerHTML = `
                 ${stepsBar()}
                 <h3 class="bw-title">${t('reviewTitle')}</h3>
@@ -806,19 +872,21 @@
                             <span><strong>${t('drinkNone')}</strong></span>
                             <span class="bw-drink-icon" aria-hidden="true"><i class="fas fa-ban"></i></span>
                         </label>
-                        ${B().DRINKS.map(drink => `
-                        <label class="bw-option">
-                            <input type="radio" name="bw-drink" data-drink="${escapeHtml(drink.name)}" ${view.drink === drink.name ? 'checked' : ''}>
-                            <span><strong>${escapeHtml(B().drinkLabel(drink.name))}</strong></span>
+                        ${B().DRINKS.map(drink => { const blocked = isMinorNow && drink.alcohol; return `
+                        <label class="bw-option${blocked ? ' bw-drink-blocked' : ''}">
+                            <input type="radio" name="bw-drink" data-drink="${escapeHtml(drink.name)}" ${view.drink === drink.name ? 'checked' : ''} ${blocked ? 'disabled' : ''}>
+                            <span><strong>${escapeHtml(B().drinkLabel(drink.name))}</strong>${drink.alcohol ? ` <small>(${t('drinkAlcoholTag')})</small>` : ''}</span>
                             <span class="bw-drink-icon" aria-hidden="true"><i class="fas ${drink.icon}"></i></span>
-                        </label>`).join('')}
+                        </label>`; }).join('')}
                     </div>
+                    ${isMinorNow ? `<p class="bw-minor-note" id="bw-minor-drink-note"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ${t('minorDrinkNote')}</p>` : ''}
                 </div>` : ''}
                 ${B().drinkApplies(services) ? `
                 <div class="bw-idcheck" id="bw-id-block" ${B().isAlcoholDrink(view.drink) ? '' : 'hidden'}>
                     <div class="bw-photo">
                         <strong style="font-size:.9rem;"><i class="fas fa-id-card" aria-hidden="true"></i> ${t('idTitle')}</strong>
                         <span class="bw-sub">${t('idText')}</span>
+                        <span class="bw-id-arrival" id="bw-id-arrival">${ageAtRender ? t('idArrivalNote') : t('idUnknownAgeNote')}</span>
                         <div class="bw-photo-drop" id="bw-id-drop"></div>
                     </div>
                 </div>` : ''}
@@ -839,7 +907,6 @@
                     </div>
                     <label class="bw-field">${t('birthDateLabel')}<input id="bw-birthdate" type="date" value="${escapeHtml(view.birthDate)}"></label>
                 </div>
-                <div class="booking-summary">${window.GabyLegal ? window.GabyLegal.bookingSummaryHtml(services) : ''}</div>
                 <label class="bw-check"><input type="checkbox" id="bw-agree"><span>${t('agreeText')}</span></label>
                 <p class="bw-sub">${t('changeCancelNote')}</p>
                 <div class="bw-turnstile" id="bw-turnstile"></div>
@@ -860,6 +927,9 @@
             const showSuggestion = account => {
                 view.accountFound = account || null;
                 if (!suggestBox) return;
+                // Con la reserva rápida («Soy…») ya aplicada, la sugerencia
+                // sería lo mismo otra vez: no se muestra.
+                if (account && view.quickApplied && view.email && account.email === view.email.trim().toLowerCase()) { suggestBox.hidden = true; suggestBox.innerHTML = ''; return; }
                 if (!account || !account.name) { suggestBox.hidden = true; suggestBox.innerHTML = ''; return; }
                 suggestBox.innerHTML = `
                     <strong>${escapeHtml(t('accountSuggest').replace('{name}', account.name))}</strong>
@@ -914,7 +984,19 @@
             });
             root.querySelector('[data-profile-remove]')?.addEventListener('click', () => { view.profilePhoto = ''; renderReview(); });
             const birthInput = root.querySelector('#bw-birthdate');
-            if (birthInput) birthInput.addEventListener('input', event => { view.birthDate = event.target.value; });
+            if (birthInput) birthInput.addEventListener('input', event => {
+                view.birthDate = event.target.value;
+                const age = bookerAge();
+                if (age && !age.adult && B().isAlcoholDrink(view.drink)) {
+                    view.drink = '';
+                    view.drinkIdPhoto = '';
+                    renderReview();
+                    Data().toast(t('toastMinorDrink'), 'warning');
+                    return;
+                }
+                const arrival = root.querySelector('#bw-id-arrival');
+                if (arrival) arrival.textContent = age ? t('idArrivalNote') : t('idUnknownAgeNote');
+            });
             // Verificación de edad (18+): la foto de la identificación solo se
             // pide con bebidas alcohólicas. Se pinta en su sitio (sin recargar
             // el paso, para no perder lo ya escrito) y al cambiar a una bebida
@@ -997,6 +1079,11 @@
                 Data().toast(t('toastVip'), 'warning');
                 return;
             }
+            // Menor de edad con bebida alcohólica: no se confirma nunca.
+            if (B().isAlcoholDrink(view.drink) && B().isMinorBirthDate(bookerBirthDate())) {
+                Data().toast(t('toastMinorDrink'), 'warning');
+                return;
+            }
             // Bebida alcohólica sin identificación (18+): no se confirma. El
             // cliente sube la foto o cambia a una bebida sin alcohol.
             if (B().isAlcoholDrink(view.drink) && !view.drinkIdPhoto) {
@@ -1022,6 +1109,7 @@
                         notes: root.querySelector('#bw-notes').value.trim(),
                         drink: view.drink || '',
                         drinkIdPhoto: view.drinkIdPhoto || '',
+                        accountBirthDate: bookerBirthDate() || '',
                         referencePhoto: view.referencePhoto || '',
                         vipDetails: vipTown ? { town: vipTown.value, address: vipAddress.value.trim(), guests: root.querySelector('#bw-vip-guests').value } : null
                     });
@@ -1242,7 +1330,7 @@
                 });
             }
             root.querySelector('[data-again]').addEventListener('click', () => {
-                Object.assign(view, { step: 1, services: [], barberId: null, date: null, time: null, result: null, notes: '', drink: '', drinkIdPhoto: '', referencePhoto: '', email: '', profilePhoto: '', birthDate: '', accountFound: null });
+                Object.assign(view, { step: 1, services: [], barberId: null, date: null, time: null, result: null, notes: '', drink: '', drinkIdPhoto: '', referencePhoto: '', email: '', profilePhoto: '', birthDate: '', accountFound: null, quickApplied: false });
                 go(1);
             });
         }
