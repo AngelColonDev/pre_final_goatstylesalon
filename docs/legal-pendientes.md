@@ -112,3 +112,14 @@ Por orden del dueño, en esta ronda: (1) la cuenta del cliente vive en **Configu
 - `legal.js`: `config` y `configEn` incluyen `supportEmail` (support@goatstylesalon.com); la fila «Tu cuenta» del resumen antes de confirmar menciona Configuración → Mi perfil y que al cancelar el cliente también recibe el aviso; los textos del banner de cookies, el modal de cookies, la leyenda de campos y los mensajes de validación son bilingües.
 
 Las versiones y la fecha de vigencia no cambian: este cambio entra con el lanzamiento del 19 de diciembre de 2026. El respaldo técnico son las migraciones `supabase/migrations/20261210010000_mis_citas_cliente.sql` (RPC `my_appointments` para el historial completo del cliente) y `supabase/migrations/20261210020000_aviso_cliente_cancelacion.sql` (`cancel_my_appointment` crea también el aviso al cliente), pendientes de aplicar en Supabase.
+
+## Cambio del 10 de diciembre de 2026 (tercera ronda, v52) — hora bloqueada al reservar y formularios a Gaby + Support
+
+Por orden del dueño: (1) **anti-doble-reserva garantizado** — al reservar, la hora queda bloqueada para ese barbero (contando la duración del servicio) y se libera al cancelar; (2) **todos los formularios llegan a Gaby y a support@goatstylesalon.com**, excepto los de Darialex y Wilo. Para que las políticas sigan consistentes con el funcionamiento real, se actualizaron:
+
+- `policies.html`: sección 1, punto nuevo (tu hora queda bloqueada para ti mientras la cita esté pendiente o aprobada; otro barbero sí puede atender a esa hora; al cancelar, la hora se libera al instante).
+- `terminos.html`: sección 5 (al reservar, el espacio queda bloqueado para otros clientes y se libera si cancelas).
+- `avisos.html`: aviso del formulario de reservar (el aviso de la reserva llega por correo al barbero; los formularios generales llegan a la administración y a support@goatstylesalon.com).
+- `legal-i18n.js`: claves EN nuevas/actualizadas `polS1E`, `termS5C` y `avS2C`.
+
+Las versiones y la fecha de vigencia no cambian: este cambio entra con el lanzamiento del 19 de diciembre de 2026. El respaldo técnico de la hora bloqueada es la migración `supabase/migrations/20261210030000_anti_doble_reserva.sql` (restricción `appointments_no_overlap`, columna `end_time` con su trigger y RPC `booking_busy_slots` dentro de la cadena de migraciones), pendiente de aplicar en Supabase. El ruteo de formularios a support@ depende de un paso en el panel de Formspark (Formspark no permite añadir destinatarios desde el código): pasos exactos y estado en `docs/formularios-destinatarios.md`.

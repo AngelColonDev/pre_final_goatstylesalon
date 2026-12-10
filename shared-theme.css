@@ -97,6 +97,21 @@ input, select, textarea { box-sizing: border-box; min-width: 0; }
 .form-group input, .form-group select, .form-group textarea {
     width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box;
 }
+/* Raíz del desborde en iOS Safari (ronda v52, 2026-12-10): el arreglo de
+   arriba no bastó en el Cumpleaños del perfil. En iOS, un input de
+   fecha/hora SIN appearance:none conserva un ancho mínimo intrínseco que
+   ignora width/min-width y empuja su contenedor (sobre todo si el contenedor
+   es una rejilla con columnas de tamaño automático) hasta salirse de la
+   tarjeta. Con appearance:none el campo obedece el ancho de su contenedor
+   como cualquier otro input. Se aplica a toda la app (cliente y paneles). */
+input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"], input[type="week"] {
+    -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%;
+}
+.field input[type="date"], .field input[type="time"], .field input[type="datetime-local"],
+.form-group input[type="date"], .form-group input[type="time"], .form-group input[type="datetime-local"],
+.bw-field input[type="date"], .bw-field input[type="time"], .bw-field input[type="datetime-local"] {
+    display: block; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box;
+}
 body.light-mode .eyebrow { color: #8a6d1f; }
 body.light-mode .cookie-banner a { color: #8a6d1f; }
 body.light-mode .empty-state a { color: #8a6d1f; }

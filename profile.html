@@ -57,7 +57,11 @@
             overflow: hidden;
         }
         body.light-mode .card { background: var(--panel); }
-        .profile-body { padding: 1.4rem; display: grid; gap: 1.2rem; }
+        /* minmax(0,1fr): sin esto la columna de la rejilla se dimensiona con el
+           contenido y un input de fecha con ancho intrínseco (iOS) empuja la
+           tarjeta entera hasta salirse (el Cumpleaños se salía en v51). */
+        .profile-body { padding: 1.4rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.2rem; }
+        .profile-body > * { min-width: 0; }
         /* Cabecera del perfil: avatar perfectamente centrado y nombre en una
            sola línea con ajuste correcto (la tarjeta anterior partía el
            nombre y la inicial se salía del círculo). */
@@ -77,11 +81,15 @@
         .profile-fields div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: .75rem; font-size: .92rem; }
         .profile-fields dt { color: var(--muted); }
         .profile-fields dd { font-weight: 600; overflow-wrap: break-word; }
-        .profile-edit { border-top: 1px solid var(--border); padding-top: 1.1rem; display: grid; gap: .75rem; }
+        .profile-edit { border-top: 1px solid var(--border); padding-top: 1.1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+        .profile-edit > * { min-width: 0; }
         .profile-edit > strong { font-size: .95rem; }
         .profile-photo-row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
-        .profile-edit label.field { display: grid; gap: .4rem; font-size: .86rem; color: var(--muted); min-width: 0; }
+        .profile-edit label.field { display: grid; gap: .4rem; font-size: .86rem; color: var(--muted); min-width: 0; width: 100%; max-width: 100%; box-sizing: border-box; }
         .profile-edit input[type="date"] {
+            /* appearance:none: en iOS Safari el input de fecha impone su ancho
+               intrínseco y se salía de la tarjeta aunque width fuera 100%. */
+            -webkit-appearance: none; appearance: none; display: block;
             width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box;
             border: 1px solid var(--border); border-radius: 12px; padding: .6rem .7rem;
             background: transparent; color: inherit; font: inherit;

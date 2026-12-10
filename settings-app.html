@@ -29,6 +29,7 @@
         select, input { padding:.8rem 1rem; border-radius:14px; border:1px solid var(--border); background:rgba(255,255,255,.03); color:var(--text); font:inherit; }
         body.light-mode select, body.light-mode input { background:#fff; }
         .btn { width:100%; margin-top:1rem; border:none; border-radius:16px; padding:1rem; background:linear-gradient(135deg,#f6dfa0 0%,#d4af37 62%,#87640f 100%); color:#111; font:inherit; font-weight:800; cursor:pointer; }
+        .back-link { display:inline-flex; align-items:center; gap:.4rem; font-weight:700; padding:.55rem 0; }
         .mobile-bottom-nav{display:none}.mobile-bottom-nav a,.mobile-bottom-nav button{background:transparent;border:none;color:#d8d2c3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3rem;font-size:.68rem;font-weight:600;letter-spacing:.02em;min-width:0;cursor:pointer}.mobile-bottom-nav i{font-size:1.05rem;color:#d4af37}.mobile-bottom-nav .active{color:#d4af37}
         body.light-mode .mobile-bottom-nav{background:rgba(255,255,255,.96);border-top-color:rgba(0,0,0,.08);box-shadow:0 -12px 30px rgba(0,0,0,.12)}body.light-mode .mobile-bottom-nav a{color:#6b7280}
         
@@ -37,6 +38,7 @@
 </head>
 <body>
     <main class="wrap">
+        <a class="back-link" href="settings.html" data-i18n="back">← Volver</a>
         <span class="eyebrow">Goat Style Salon</span>
         <h1 data-i18n="title">Idioma y tema</h1>
         <p class="intro" data-i18n="intro">Escoge cómo quieres ver la página. Se guarda en este dispositivo.</p>
@@ -58,8 +60,8 @@
     <script src="site-chrome.js?v=20261124f"></script>
     <script>
         const translations = {
-            es: { title:'Idioma y tema', intro:'Escoge cómo quieres ver la página. Se guarda en este dispositivo.', languageTitle:'Idioma', languageDesc:'Idioma en que se muestra la página.', themeTitle:'Tema', themeDesc:'Apariencia clara, oscura o igual que tu dispositivo.', light:'Claro', dark:'Oscuro', system:'Automático', save:'Guardar', homeTab:'Inicio', servicesTab:'Servicios', bookingTab:'Cita', newsTab:'Noticias', configTab:'Config' },
-            en: { title:'Language and theme', intro:'Choose how you want to see the site. It is saved on this device.', languageTitle:'Language', languageDesc:'Language used to show the site.', themeTitle:'Theme', themeDesc:'Light, dark, or the same as your device.', light:'Light', dark:'Dark', system:'Automatic', save:'Save', homeTab:'Home', servicesTab:'Services', bookingTab:'Booking', newsTab:'News', configTab:'Settings' }
+            es: { back:'← Volver', title:'Idioma y tema', intro:'Escoge cómo quieres ver la página. Se guarda en este dispositivo.', languageTitle:'Idioma', languageDesc:'Idioma en que se muestra la página.', themeTitle:'Tema', themeDesc:'Apariencia clara, oscura o igual que tu dispositivo.', light:'Claro', dark:'Oscuro', system:'Automático', save:'Guardar', homeTab:'Inicio', servicesTab:'Servicios', bookingTab:'Cita', newsTab:'Noticias', configTab:'Config' },
+            en: { back:'← Back', title:'Language and theme', intro:'Choose how you want to see the site. It is saved on this device.', languageTitle:'Language', languageDesc:'Language used to show the site.', themeTitle:'Theme', themeDesc:'Light, dark, or the same as your device.', light:'Light', dark:'Dark', system:'Automatic', save:'Save', homeTab:'Home', servicesTab:'Services', bookingTab:'Booking', newsTab:'News', configTab:'Settings' }
         };
         const db = window.GabyData.getState();
         document.getElementById('language').value = db.settings.defaultLanguage || 'es';

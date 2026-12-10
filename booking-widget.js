@@ -242,6 +242,17 @@
     // aviso por correo llega al barbero de la cita y a angelcolonnegron@gmail.com,
     // con el asunto "Nueva cita — GOAT Style Salon". Si un barbero no tiene
     // formulario aquí, simplemente no se envía el correo.
+    // Destinatarios de los avisos por correo de la reserva (Formspark).
+    // Cada formulario le llega a SU barbero. Orden del dueño (2026-12-10): el
+    // de Gabriel —que es el administrador— debe llegar TAMBIÉN a
+    // support@goatstylesalon.com; los de Darialex y Wilo quedan solo para
+    // ellos, sin tocar. Formspark NO permite añadir destinatarios desde el
+    // código: los destinatarios se configuran en el panel de Formspark
+    // (formulario → Settings → Emails → Notifications → Recipients, añadiendo
+    // support@goatstylesalon.com como «guest»; ese correo debe aceptar el
+    // mensaje de confirmación que Formspark le envía). Pasos exactos en
+    // docs/formularios-destinatarios.md. Mientras ese paso no se haga en el
+    // panel, este formulario sigue llegando solo a Gabriel, como hasta ahora.
     const FORMSPARK_URLS = {
         gabriel: 'https://submit-form.com/f0i9yTbl2',
         darialex: 'https://submit-form.com/RcbBqUtzU',
@@ -425,6 +436,9 @@
             .bw-notify-status:empty { display: none; }
             .bw-field { display: grid; gap: .35rem; font-size: .85rem; font-weight: 600; min-width: 0; }
             .bw-field input, .bw-field select, .bw-field textarea { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; border-radius: 12px; border: 1px solid var(--bw-line); background: var(--bw-card); color: inherit; padding: .75rem .9rem; font: inherit; font-weight: 400; }
+            /* iOS Safari: sin appearance:none el input de fecha impone su ancho
+               intrínseco y se sale de la tarjeta (Cumpleaños de la reserva). */
+            .bw-field input[type="date"], .bw-field input[type="time"], .bw-field input[type="datetime-local"] { -webkit-appearance: none; appearance: none; display: block; }
             body:not(.light-mode) .bw-field select option { background: #161616; color: #f5f1e8; }
             .bw-field textarea { min-height: 70px; resize: vertical; }
             .bw-grid { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
@@ -1023,6 +1037,10 @@
                 // Si el horario se ocupó mientras tanto, se refrescan los espacios.
                 if (!failure || /horario/i.test(failure)) {
                     view.time = null;
+                    // La ocupación se vuelve a pedir al servidor ANTES de
+                    // repintar las horas: la hora que se acaba de ocupar (por
+                    // este cliente o por otro) ya no se ofrece como libre.
+                    await refreshSlots(true);
                     go(3);
                 }
                 return;

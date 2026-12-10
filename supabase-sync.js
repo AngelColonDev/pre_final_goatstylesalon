@@ -47,6 +47,12 @@
     // Traduce errores comunes de Supabase a mensajes claros para el usuario.
     function friendly(error) {
         const raw = String((error && (error.message || error.error_description)) || error || '');
+        // Anti-doble-reserva (2026-12-10): la restricción appointments_no_overlap
+        // rechaza (23P01) cualquier cita que se cruce con otra activa del mismo
+        // barbero. El cliente debe leer UN mensaje claro, no el error técnico;
+        // commit() en shared-data.js deshace el cambio local (sin cita fantasma)
+        // y muestra este userMessage.
+        if ((error && error.code === '23P01') || /appointments_no_overlap|exclusion constraint/i.test(raw)) return 'Esa hora ya fue ocupada. Escoge otra hora, por favor.';
         if (/Invalid login credentials/i.test(raw)) return 'Correo o contraseña incorrectos.';
         if (/Password should be at least/i.test(raw)) return 'La contraseña es muy corta (mínimo 6 caracteres).';
         if (/row-level security|permission denied/i.test(raw)) return 'No tienes permiso para hacer este cambio.';
