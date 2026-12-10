@@ -376,6 +376,6 @@ test('políticas: los formularios generales llegan a la barbería y a soporte (E
     assert.match(read('legal-i18n.js'), /avS2C: "The notice of your booking is emailed to your barber\./);
 });
 
-test('service worker: la caché sube a v53', () => {
-    assert.match(read('sw.js'), /const CACHE = 'goat-style-v53'/);
+test('service worker: la caché sube a v54', () => {
+    assert.match(read('sw.js'), /const CACHE = 'goat-style-v54'/);
 });

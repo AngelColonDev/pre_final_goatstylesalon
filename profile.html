@@ -102,6 +102,13 @@
         .btn.primary { background: linear-gradient(135deg, #f6dfa0 0%, #d4af37 62%, #87640f 100%); color: #111; border: 0; }
         .btn:disabled { opacity: .55; cursor: not-allowed; }
         .profile-msg { font-size: .88rem; line-height: 1.6; color: var(--muted); }
+        /* Edad junto al cumpleaños: línea discreta; el estado (mayor/menor
+           de edad) va en dorado, como los demás acentos del perfil. */
+        .profile-age { font-size: .86rem; color: var(--muted); }
+        .profile-age strong { color: var(--gold); font-weight: 700; }
+        body.light-mode .profile-age strong { color: #8a6200; }
+        .profile-fields dd .age-tag { color: var(--gold); font-weight: 700; }
+        body.light-mode .profile-fields dd .age-tag { color: #8a6200; }
         .profile-note { font-size: .86rem; line-height: 1.65; color: var(--muted); border-top: 1px solid var(--border); padding-top: 1.1rem; }
         .profile-note a { color: var(--gold); text-decoration: underline; }
         .history-list { display: grid; gap: .9rem; }
@@ -199,6 +206,10 @@
                 accPhotoChange: 'Cambiar foto',
                 accPhotoAdd: 'Añadir foto',
                 accBirthLabel: 'Cumpleaños',
+                ageAdult: 'Mayor de edad',
+                ageMinor: 'Menor de edad',
+                ageOne: '1 año',
+                ageMany: '{n} años',
                 accSave: 'Guardar',
                 accSaved: 'Tu perfil se actualizó.',
                 accSaveError: 'No se pudo guardar en este momento. Inténtalo de nuevo.',
@@ -230,6 +241,10 @@
                 accPhotoChange: 'Change photo',
                 accPhotoAdd: 'Add photo',
                 accBirthLabel: 'Birthday',
+                ageAdult: 'Of legal age',
+                ageMinor: 'Underage',
+                ageOne: '1 year old',
+                ageMany: '{n} years old',
                 accSave: 'Save',
                 accSaved: 'Your profile was updated.',
                 accSaveError: 'We could not save right now. Please try again.',
@@ -273,6 +288,27 @@
             if (Number.isNaN(date.getTime())) return value;
             return new Intl.DateTimeFormat(lang() === 'en' ? 'en-US' : 'es-PR', { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
         };
+        // Edad desde el cumpleaños (YYYY-MM-DD): años cumplidos y si la
+        // persona es mayor de edad (18 cumplidos; quien cumple 18 HOY ya es
+        // mayor). Se calcula en el propio dispositivo, sin tocar el servidor.
+        // Fechas imposibles devuelven null y no se muestra etiqueta alguna:
+        // formato inválido, fecha futura o una edad de más de 120 años.
+        const ageInfo = value => {
+            const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+            if (!match) return null;
+            const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+            const birth = new Date(year, month - 1, day);
+            if (birth.getFullYear() !== year || birth.getMonth() !== month - 1 || birth.getDate() !== day) return null;
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            if (birth > today) return null;
+            let age = today.getFullYear() - year;
+            if (today.getMonth() < month - 1 || (today.getMonth() === month - 1 && today.getDate() < day)) age -= 1;
+            if (age > 120) return null;
+            return { age, adult: age >= 18 };
+        };
+        const ageText = info => (info.age === 1 ? t('ageOne') : t('ageMany').replace('{n}', String(info.age)));
+        const ageStatus = info => (info.adult ? t('ageAdult') : t('ageMinor'));
 
         // ---------------- Tarjeta del perfil ----------------
         (function initProfile() {
@@ -292,6 +328,7 @@
             }
             let pendingPhoto = '';
             function render(account) {
+                const birthInfo = ageInfo(account.birthDate);
                 const initial = (account.name || account.email || '?').trim().charAt(0).toUpperCase();
                 root.innerHTML = `
                     <div class="card"><div class="profile-body">
@@ -308,7 +345,7 @@
                             <div><dt>${esc(t('accEmail'))}</dt><dd>${esc(account.email)}</dd></div>
                             ${account.lastService ? `<div><dt>${esc(t('accLastService'))}</dt><dd>${esc(account.lastService)}</dd></div>` : ''}
                             ${barberName(account.preferredBarber) ? `<div><dt>${esc(t('accBarber'))}</dt><dd>${esc(barberName(account.preferredBarber))}</dd></div>` : ''}
-                            ${account.birthDate ? `<div><dt>${esc(t('accBirth'))}</dt><dd>${esc(formatBirth(account.birthDate))}</dd></div>` : ''}
+                            ${account.birthDate ? `<div><dt>${esc(t('accBirth'))}</dt><dd>${esc(formatBirth(account.birthDate))}${birthInfo ? ` · ${esc(ageText(birthInfo))} · <span class="age-tag">${esc(ageStatus(birthInfo))}</span>` : ''}</dd></div>` : ''}
                         </dl>
                         <div class="profile-edit">
                             <strong>${esc(t('accEditTitle'))}</strong>
@@ -317,6 +354,7 @@
                                 <span class="profile-msg" data-pf-photo-name></span>
                             </div>
                             <label class="field">${esc(t('accBirthLabel'))}<input type="date" id="pf-birth" value="${esc(account.birthDate || '')}"></label>
+                            <p class="profile-age" data-pf-age hidden></p>
                             <p class="profile-msg" data-pf-msg hidden></p>
                             <div><button class="btn primary" type="button" data-pf-save>${esc(t('accSave'))}</button></div>
                         </div>
@@ -332,6 +370,20 @@
                         toast(t('accPhotoError'));
                     }
                 });
+                // La edad y el mayor/menor de edad se recalculan EN VIVO al
+                // cambiar la fecha (sin esperar a guardar) y al pintar el
+                // perfil con el cumpleaños ya guardado.
+                const birthInput = root.querySelector('#pf-birth');
+                const ageLine = root.querySelector('[data-pf-age]');
+                const updateAgeLine = () => {
+                    const info = ageInfo(birthInput.value);
+                    if (!info) { ageLine.hidden = true; ageLine.textContent = ''; return; }
+                    ageLine.innerHTML = `${esc(ageText(info))} · <strong>${esc(ageStatus(info))}</strong>`;
+                    ageLine.hidden = false;
+                };
+                birthInput.addEventListener('input', updateAgeLine);
+                birthInput.addEventListener('change', updateAgeLine);
+                updateAgeLine();
                 root.querySelector('[data-pf-save]').addEventListener('click', async () => {
                     const saveBtn = root.querySelector('[data-pf-save]');
                     const msg = root.querySelector('[data-pf-msg]');
