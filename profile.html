@@ -347,8 +347,17 @@
                             if (url) patch.photoUrl = url; else failed = true;
                         }
                         if (!failed && Object.keys(patch).length) {
+                            // Se manda también el nombre de la cuenta: si la
+                            // cuenta nunca nació en el servidor (el registro al
+                            // reservar es silencioso y pudo fallar), la RPC
+                            // 20261210040000 la crea en el acto con ese nombre
+                            // en vez de rebotar el guardado.
                             const saved = (window.GabyCloud && typeof window.GabyCloud.updateClientAccountProfile === 'function')
-                                ? await window.GabyCloud.updateClientAccountProfile(account.email, patch) : null;
+                                ? await window.GabyCloud.updateClientAccountProfile(account.email, {
+                                    name: account.name || '',
+                                    photoUrl: patch.photoUrl || '',
+                                    birthDate: patch.birthDate || ''
+                                }) : null;
                             if (!saved) failed = true;
                         }
                     } catch (_) { failed = true; }

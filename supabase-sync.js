@@ -1074,19 +1074,34 @@
     }
 
     // Datos OPCIONALES del perfil (foto y cumpleaños) de la cuenta de ese
-    // correo (RPC update_client_account_profile). Nunca lanza.
+    // correo (RPC update_client_account_profile). Si el perfil trae el nombre
+    // del cliente (profile.name), se manda como p_name: con la migración
+    // 20261210040000 la RPC es auto-reparable y, si la cuenta nunca nació en
+    // el servidor (el registro al reservar es silencioso y pudo fallar), la
+    // crea en el acto con ese nombre en vez de rebotar el guardado. Si la RPC
+    // aún es la vieja (no conoce p_name), la llamada rebota y se reintenta
+    // con la firma de siempre, para que las cuentas que sí existen sigan
+    // guardando igual. Nunca lanza.
     async function updateClientAccountProfile(email, profile) {
         try {
             const clean = String(email || '').trim().toLowerCase();
             if (!clean) return null;
             const client = await getClient();
             if (!client) return null;
-            const { data, error } = await client.rpc('update_client_account_profile', {
+            const base = {
                 p_email: clean,
                 p_photo_url: profile && profile.photoUrl ? String(profile.photoUrl) : null,
                 p_birth_date: profile && profile.birthDate ? String(profile.birthDate) : null
-            });
-            if (error) throw error;
+            };
+            const name = profile && profile.name ? String(profile.name).trim() : '';
+            let result = name
+                ? await client.rpc('update_client_account_profile', { ...base, p_name: name })
+                : await client.rpc('update_client_account_profile', base);
+            if (result.error && name) {
+                result = await client.rpc('update_client_account_profile', base);
+            }
+            if (result.error) throw result.error;
+            const data = result.data;
             return (data && typeof data === 'object') ? data : null;
         } catch (error) {
             console.warn('[GabyCloud] No se pudo guardar el perfil de la cuenta:', error && error.message ? error.message : error);
