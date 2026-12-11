@@ -717,6 +717,7 @@
                         <button class="mobile-menu-btn" type="button" data-nav-open aria-label="Abrir menú"><i class="fas fa-bars"></i></button>
                         <strong class="mobile-bar-title">${sectionLabel(currentSection)}</strong>
                         ${pendingBadgeTotal() ? `<button class="mobile-bar-pending" type="button" data-section-jump="appointments" aria-label="Citas por aprobar">${pendingBadgeTotal()}</button>` : ''}
+                        <button class="mobile-bar-refresh" type="button" data-panel-refresh aria-label="Actualizar los datos del panel"><i class="fas fa-arrows-rotate" aria-hidden="true"></i></button>
                     </div>
                     <div class="topbar">
                         <div>
@@ -724,6 +725,7 @@
                             <div class="topbar-subtitle">${config.subtitle}</div>
                         </div>
                         <div class="topbar-actions">
+                            <button class="btn btn-ghost panel-refresh-btn" type="button" data-panel-refresh aria-label="Actualizar los datos del panel"><i class="fas fa-arrows-rotate" aria-hidden="true"></i> Actualizar</button>
                             <a class="btn btn-primary btn-back-home" href="../../index.html">Regresar a la página principal</a>
                         </div>
                     </div>
@@ -1945,9 +1947,18 @@
     async function refreshPanelFromCloud(button) {
         if (panelRefreshInFlight) return;
         panelRefreshInFlight = true;
+        // v56 (dueño, 2026-12-11): además de los botones de algunas secciones,
+        // el shell trae un «Actualizar» SIEMPRE visible (barra superior en
+        // escritorio y barra móvil en la app instalada, donde recargar a mano
+        // es complicado). Ese botón vive fuera de #admin-section-content, así
+        // que sobrevive al repintado de la sección: hay que devolverlo a su
+        // estado normal al terminar, o quedaría girando y desactivado.
+        const buttonOriginal = button ? button.innerHTML : null;
         if (button) {
             button.disabled = true;
-            button.innerHTML = '<i class="fas fa-arrows-rotate fa-spin"></i> Actualizando…';
+            button.innerHTML = button.classList.contains('mobile-bar-refresh')
+                ? '<i class="fas fa-arrows-rotate fa-spin"></i>'
+                : '<i class="fas fa-arrows-rotate fa-spin"></i> Actualizando…';
         }
         let refreshed = true;
         try {
@@ -1959,6 +1970,10 @@
         }
         panelRefreshInFlight = false;
         renderSection();
+        if (button && buttonOriginal !== null && button.isConnected) {
+            button.disabled = false;
+            button.innerHTML = buttonOriginal;
+        }
         if (window.GabyData && typeof window.GabyData.toast === 'function') {
             window.GabyData.toast(refreshed ? 'Datos actualizados.' : 'No se pudo actualizar. Revisa tu conexión.', refreshed ? 'success' : 'warning');
         }

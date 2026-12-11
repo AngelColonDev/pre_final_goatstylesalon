@@ -377,5 +377,8 @@ test('políticas: los formularios generales llegan a la barbería y a soporte (E
 });
 
 test('service worker: la caché sube a v55', () => {
-    assert.match(read('sw.js'), /const CACHE = 'goat-style-v55'/);
+    // La versión exacta sigue subiendo por ronda (v56 desde el 2026-12-11);
+    // aquí se protege que la caché quedó al menos en v55.
+    const m = read('sw.js').match(/const CACHE = 'goat-style-v(\d+)'/);
+    assert.ok(m && Number(m[1]) >= 55, 'La caché es goat-style-v55 o posterior');
 });

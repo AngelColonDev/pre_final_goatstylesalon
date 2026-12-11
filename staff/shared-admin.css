@@ -170,6 +170,10 @@ a {
     color: var(--text);
 }
 
+/* v56: el «Actualizar» del shell del panel se desactiva mientras descarga;
+   se ve atenuado en cualquier pantalla. */
+.panel-refresh-btn:disabled { opacity: .65; cursor: wait; }
+
 .layout-grid,
 .stats-grid,
 .list-grid,
@@ -1013,6 +1017,12 @@ select.form-input:focus {
     .mobile-menu-btn { width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(212, 175, 55, .35); background: transparent; color: var(--accent); font-size: 1.1rem; cursor: pointer; }
     .mobile-bar-title { font-family: 'Cinzel', serif; font-size: 1.05rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .mobile-bar-pending { min-width: 32px; height: 32px; border-radius: 999px; border: 0; background: #e5484d; color: #fff; font-weight: 800; cursor: pointer; padding: 0 10px; }
+    /* v56: «Actualizar» siempre visible en la barra móvil del panel (la app
+       instalada no tiene gesto fácil de recarga). Mismo marco dorado que el
+       botón de menú; al actualizar, el propio JS cambia el icono por el de
+       giro (fa-spin) y lo restaura al terminar. */
+    .mobile-bar-refresh { width: 44px; height: 44px; flex: none; border-radius: 12px; border: 1px solid rgba(212, 175, 55, .35); background: transparent; color: var(--accent); font-size: 1.05rem; cursor: pointer; }
+    .mobile-bar-refresh:disabled { opacity: .65; cursor: wait; }
     .content { padding: 16px; }
     .topbar { margin-bottom: 16px; }
     .topbar-title { font-size: 1.5rem; }

@@ -278,7 +278,9 @@ test('políticas: menores, alcohol e ID quedan escritos en avisos y reservacione
 // ---------------------------------------------------------------------------
 test('sw.js: caché v55 con la guía y el protocolo', () => {
     const sw = read('sw.js');
-    assert.match(sw, /const CACHE = 'goat-style-v55'/, 'La caché es goat-style-v55');
+    // La versión exacta sube con cada ronda (v56 desde el 2026-12-11); lo que
+    // esta prueba protege es que la caché incluye la guía y el protocolo.
+    assert.match(sw, /const CACHE = 'goat-style-v\d+'/, 'La caché es goat-style-vNN');
     for (let i = 1; i <= 5; i++) assert.match(sw, new RegExp(`assets/instalar/paso-${i}\\.jpg`), `La caché incluye paso-${i}.jpg`);
     assert.match(sw, /'protocolo-menores\.html'/, 'La caché incluye el protocolo');
     assert.equal(/gs_crm/.test(sw), false, 'sw.js no toca la llave gs_crm');
