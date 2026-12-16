@@ -331,6 +331,9 @@
             const state = window.GabyData.getState();
             state.busySlots = (busySlots || []).map(row => ({ barber: row.barber_id, dateTime: toLocalDateTime(row.date_time), duration: row.duration, code: row.own_code }));
             Object.entries(results).forEach(([collection, rows]) => { state[collection] = rows; });
+            // Noticia retirada por el dueño (2026-12-16): aunque el servidor aún
+            // la devuelva (migración 20261216110000 sin aplicar), no entra al estado.
+            if (Array.isArray(state.news)) state.news = state.news.filter(item => item.id !== 'news-apertura-2026');
             if (transferRows) state.transferRequests = transferRows.map(transferRequestFromRow);
             else if (!staffRole) state.transferRequests = [];
             if (myReadIds && staffRole && staffRole.barber_id) {

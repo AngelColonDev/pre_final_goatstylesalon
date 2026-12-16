@@ -1372,5 +1372,40 @@
         };
     }
 
+    // Carrusel de barberos en celular (2026-12-16): la fila de barberos del
+    // widget avanza sola cada pocos segundos, tarjeta por tarjeta con el snap
+    // que ya trae el CSS. La fila se vuelve a dibujar en cada paso, así que el
+    // temporizador busca el contenedor de nuevo en cada avance. Si la persona
+    // la toca o la desliza, no avanza hasta que pasan unos segundos sin
+    // interacción. Con «reducir movimiento» activado no gira solo; el
+    // deslizamiento manual sigue funcionando. En escritorio no cambia nada.
+    (function autoRotateWidgetBarbers() {
+        const mobile = window.matchMedia('(max-width: 968px)');
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const wired = new WeakSet();
+        const lastTouch = new WeakMap();
+        function wire(box) {
+            if (wired.has(box)) return;
+            wired.add(box);
+            ['pointerdown', 'touchstart', 'wheel'].forEach(evt => {
+                box.addEventListener(evt, () => lastTouch.set(box, Date.now()), { passive: true });
+            });
+        }
+        window.setInterval(() => {
+            if (!mobile.matches || reduceMotion.matches || document.hidden) return;
+            const box = document.querySelector('.bw-barbers');
+            if (!box) return;
+            wire(box);
+            if (Date.now() - (lastTouch.get(box) || 0) < 5000) return;
+            const rect = box.getBoundingClientRect();
+            if (rect.bottom < 0 || rect.top > window.innerHeight) return;
+            const list = Array.from(box.querySelectorAll('.bw-barber')).filter(el => el.getClientRects().length);
+            if (list.length < 2) return;
+            const positions = list.map(el => el.getBoundingClientRect().left - rect.left + box.scrollLeft);
+            const next = positions.find(pos => pos > box.scrollLeft + 4);
+            box.scrollTo({ left: next === undefined ? 0 : next, behavior: 'smooth' });
+        }, 3800);
+    })();
+
     window.GabyBookingWidget = { mount };
 })();

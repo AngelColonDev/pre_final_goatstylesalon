@@ -7,6 +7,8 @@
     <meta name="robots" content="noindex, nofollow, noarchive">
     <meta name="referrer" content="no-referrer">
     <title>Acceso</title>
+    <link rel="icon" type="image/png" href="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png">
+    <link rel="apple-touch-icon" href="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -20,7 +22,10 @@
 
         /* Login */
         .login { min-height: 100vh; display: grid; place-items: center; padding: 1.25rem; }
-        .login-card { width: min(420px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 2rem 1.6rem; display: grid; gap: 1rem; }
+        .login-card { position: relative; width: min(420px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 2rem 1.6rem; display: grid; gap: 1rem; }
+        .login-close { position: absolute; top: .6rem; right: .6rem; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 10px; color: var(--muted); text-decoration: none; font-size: 1.05rem; }
+        .login-close:hover { color: var(--gold); background: rgba(255,255,255,.06); }
+        .login-close:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
         .login-card h1 { font-family: 'Cinzel', serif; font-size: 1.4rem; color: var(--gold); }
         .login-card p { color: var(--muted); font-size: .88rem; line-height: 1.6; }
 
@@ -111,6 +116,7 @@
 <body>
     <section class="login" id="login-view">
         <form class="login-card" id="login-form" novalidate>
+            <a class="login-close" href="../index.html" aria-label="Cerrar"><i class="fas fa-times"></i></a>
             <h1><i class="fas fa-terminal"></i> Acceso restringido</h1>
             <p>Área privada de administración técnica.</p>
             <label class="field hidden" id="dev-email-field">Correo<input id="dev-email" type="email" autocomplete="username"></label>
@@ -122,6 +128,7 @@
 
     <section class="login hidden" id="setup-view">
         <form class="login-card" id="setup-form" novalidate>
+            <a class="login-close" href="../index.html" aria-label="Cerrar"><i class="fas fa-times"></i></a>
             <h1><i class="fas fa-key"></i> Crea tu clave personal</h1>
             <p>Es tu primer acceso. Por seguridad, reemplaza la clave inicial por una que solo tú conozcas.</p>
             <label class="field">Nueva clave<input id="setup-password" type="password" required></label>
@@ -153,10 +160,22 @@
     </div>
 
     <script src="../supabase-config.js?v=20261124b"></script>
-    <script src="../shared-data.js?v=20261202f"></script>
-    <script src="../supabase-sync.js?v=20261202f"></script>
+    <script src="../shared-data.js?v=20261216d"></script>
+    <script src="../supabase-sync.js?v=20261216d"></script>
     <script src="../password-policy.js?v=20261124b"></script>
     <script src="../security.js?v=20261202c"></script>
     <script src="ops.js?v=20261124b"></script>
+    <script>
+        // La X de las tarjetas de acceso también se puede activar con Escape:
+        // vuelve a la página principal. Solo si una de las dos está visible.
+        document.addEventListener('keydown', function (event) {
+            if (event.key !== 'Escape') return;
+            var login = document.getElementById('login-view');
+            var setup = document.getElementById('setup-view');
+            if ((login && login.getClientRects().length) || (setup && setup.getClientRects().length)) {
+                window.location.href = '../index.html';
+            }
+        });
+    </script>
 </body>
 </html>

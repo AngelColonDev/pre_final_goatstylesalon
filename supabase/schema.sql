@@ -1205,12 +1205,6 @@ insert into public.products (id, barber_id, name, description, price, stock, sol
 ('prod-4', 'gabriel', 'Cera Modeladora Classic', 'Para peinados clásicos con brillo.', '$22', 12, 22, 'https://images.unsplash.com/photo-1631730486572-226d1f595b68?auto=format&fit=crop&w=600&q=80')
 on conflict (id) do nothing;
 
-insert into public.news (id, author_id, author_name, role, title, body, created_at) values
-('news-apertura-2026', 'gabriel', 'Gabriel (Gaby)', 'Admin General', 'Apertura de la nueva barbería',
- 'El sábado 7 de noviembre de 2026 abrimos las puertas de nuestra nueva barbería. Te esperamos para celebrar juntos. Ya puedes reservar tu cita desde la página.',
- '2026-10-20T12:00:00Z')
-on conflict (id) do nothing;
-
 -- Primera reseña del sitio (aprobada). El guardián de reseñas se pausa solo para esta carga inicial,
 -- porque desde el SQL Editor no hay sesión del personal.
 alter table public.reviews disable trigger reviews_guard;

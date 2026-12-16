@@ -552,8 +552,8 @@
     </div>
 
     <script src="supabase-config.js?v=20261124b"></script>
-    <script src="shared-data.js?v=20261202f"></script>
-    <script src="supabase-sync.js?v=20261216a"></script>
+    <script src="shared-data.js?v=20261216d"></script>
+    <script src="supabase-sync.js?v=20261216d"></script>
     <script src="site-guard.js?v=20261124b"></script>
     <script src="shared-preferences.js?v=20261124b"></script>
     <script src="booksy-reviews.js?v=20261129a"></script>
@@ -727,6 +727,54 @@
         }
 
         renderBarbers();
+
+        // Carrusel de barberos en celular (2026-12-16): la fila avanza sola cada
+        // pocos segundos, tarjeta por tarjeta con el snap que ya trae el CSS.
+        // Si la persona la toca o la desliza, se detiene y no reanuda hasta que
+        // pasan unos segundos sin interacción. Con «reducir movimiento»
+        // activado no gira solo; el deslizamiento manual sigue funcionando.
+        // En escritorio no cambia nada: ahí se ve la cuadrícula de siempre.
+        (function autoRotateBarbers() {
+            const grid = document.getElementById('barber-grid');
+            if (!grid) return;
+            const mobile = window.matchMedia('(max-width: 968px)');
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+            const DELAY = 3800, RESUME = 5000;
+            let timer = null, resumeTimer = null, visible = false;
+            const cards = () => Array.from(grid.querySelectorAll('.card')).filter(card => card.getClientRects().length);
+            function step() {
+                const list = cards();
+                if (list.length < 2) return;
+                const box = grid.getBoundingClientRect();
+                const positions = list.map(card => card.getBoundingClientRect().left - box.left + grid.scrollLeft);
+                const next = positions.find(pos => pos > grid.scrollLeft + 4);
+                grid.scrollTo({ left: next === undefined ? 0 : next, behavior: 'smooth' });
+            }
+            function stop() { if (timer) { window.clearInterval(timer); timer = null; } }
+            function play() {
+                stop();
+                if (!mobile.matches || reduceMotion.matches || !visible || document.hidden) return;
+                timer = window.setInterval(step, DELAY);
+            }
+            function userTouched() {
+                stop();
+                window.clearTimeout(resumeTimer);
+                resumeTimer = window.setTimeout(play, RESUME);
+            }
+            ['pointerdown', 'touchstart', 'wheel'].forEach(evt => grid.addEventListener(evt, userTouched, { passive: true }));
+            if ('IntersectionObserver' in window) {
+                new IntersectionObserver(entries => {
+                    visible = entries[0].isIntersecting;
+                    if (visible) play(); else stop();
+                }, { threshold: 0.25 }).observe(grid);
+            } else { visible = true; play(); }
+            document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else play(); });
+            if (mobile.addEventListener) {
+                mobile.addEventListener('change', play);
+                reduceMotion.addEventListener('change', play);
+            }
+        })();
+
         window.GabyPreferences.initPreferences({ translations });
     </script>
 </body>

@@ -692,7 +692,10 @@
         body.light-mode footer { background: #fff; border-top: 1px solid rgba(0,0,0,0.05); }
 
         .login-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 3000; display: flex; justify-content: center; align-items: center; padding: 1.5rem; }
-        .login-box { padding: 3rem; background: var(--black-2); border: 1px solid var(--gold-2); border-radius: 16px; width: min(100%, 420px); text-align: center; }
+        .login-box { position: relative; padding: 3rem; background: var(--black-2); border: 1px solid var(--gold-2); border-radius: 16px; width: min(100%, 420px); text-align: center; }
+        .login-close { position: absolute; top: 0.6rem; right: 0.6rem; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 10px; background: transparent; color: #888; font-size: 1.15rem; cursor: pointer; }
+        .login-close:hover { color: var(--gold-2); background: rgba(255,255,255,0.06); }
+        .login-close:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 2px; }
         .login-box h2 { font-family: var(--font-display); margin-bottom: 1rem; color: var(--gold-2); }
         .login-box p { color: #888; margin-bottom: 2rem; line-height: 1.6; }
         .login-form { display: flex; flex-direction: column; gap: 1rem; text-align: left; }
@@ -925,8 +928,14 @@
 .vtile.hot .ic{border:2px solid var(--gold);color:#8a6d1f;background:#fff;animation:pulseGold 1.6s ease-out infinite}
 .vO{width:34px;height:34px;flex:0 0 auto;border-radius:50%;background:#ff1b2d;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:1rem;animation:pulseGold 1.6s ease-out infinite}@keyframes tapmove{0%,100%{transform:translateY(0)}
 
-        .app-install-card h2 { font-size: 1.7rem; margin: 0 0 0.5rem; }
-        .app-install-card p { margin: 0 0 1.2rem; opacity: 0.85; line-height: 1.55; }
+        /* Título, texto y botón con separación pareja (2026-12-16): la columna
+           de texto es flex con un solo gap, sin márgenes sueltos que se sumen. */
+        .app-install-card > div { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; }
+        .app-install-card h2 { font-size: 1.7rem; margin: 0; }
+        .app-install-card p { margin: 0; opacity: 0.85; line-height: 1.55; }
+        @media (max-width: 720px) {
+            .app-install-card > div { align-items: center; }
+        }
         @media (max-width: 640px) {
             .app-install-card { flex-direction: column; text-align: center; padding: 2rem 1.4rem; gap: 1.2rem; }
             .app-install-card img.app-photo { width: min(280px, 85vw); }
@@ -1379,6 +1388,7 @@
     <!-- LOGIN OVERLAY -->
     <div class="login-overlay" id="login-overlay" style="display: none;" onclick="closeLoginOverlay(event)">
         <div class="login-box glass" onclick="event.stopPropagation()">
+            <button type="button" class="login-close" aria-label="Cerrar" onclick="hideLoginOverlay()"><i class="fas fa-times"></i></button>
             <img src="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png" alt="Logo GOAT Style Salón" class="brand-logo-mini">
             <h2 data-i18n="staffAccess">Acceso Staff</h2>
             <p data-i18n="staffLoginNote">Ingrese su correo y contrase&ntilde;a para entrar al panel del staff.</p>
@@ -1398,8 +1408,8 @@
     </div>
 
     <script src="supabase-config.js?v=20261203a"></script>
-    <script src="shared-data.js?v=20261202f"></script>
-    <script src="supabase-sync.js?v=20261216a"></script>
+    <script src="shared-data.js?v=20261216d"></script>
+    <script src="supabase-sync.js?v=20261216d"></script>
     <script src="site-guard.js?v=20261124b"></script>
     <script src="password-policy.js?v=20261124b"></script>
     <script src="security.js?v=20261202c"></script>
@@ -1407,7 +1417,7 @@
     <script src="booking-engine.js?v=20261202f"></script>
     <script src="booksy-reviews.js?v=20261129a"></script>
     <script src="public-reviews.js?v=20261201a"></script>
-    <script src="booking-widget.js?v=20261203a"></script>
+    <script src="booking-widget.js?v=20261216d"></script>
     <script src="legal.js?v=20261202f"></script>
     <script src="legal-gate.js?v=20261125a"></script>
     <script src="site-chrome.js?v=20261201c"></script>
@@ -1749,6 +1759,54 @@
             if (directory) directory.innerHTML = db.barbers.map(barber => renderCard(barber, false)).join('');
         }
 
+        // Carrusel de barberos en celular (2026-12-16): avanza solo cada pocos
+        // segundos, tarjeta por tarjeta con el snap que ya trae el CSS. Si la
+        // persona lo toca o lo desliza, se detiene y no reanuda hasta que pasan
+        // unos segundos sin interacción (no pelea con el dedo). Con «reducir
+        // movimiento» activado no gira solo; el deslizamiento manual sigue.
+        // En escritorio no se toca nada: ahí manda el giro continuo del CSS.
+        (function autoRotateBarbers() {
+            const marquee = document.getElementById('barbers-marquee');
+            if (!marquee) return;
+            const mobile = window.matchMedia('(max-width: 968px)');
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+            const DELAY = 3800, RESUME = 5000;
+            let timer = null, resumeTimer = null, visible = false;
+            const cards = () => Array.from(marquee.querySelectorAll('.barber-card:not([aria-hidden="true"])'))
+                .filter(card => card.getClientRects().length);
+            function step() {
+                const list = cards();
+                if (list.length < 2) return;
+                const box = marquee.getBoundingClientRect();
+                const positions = list.map(card => card.getBoundingClientRect().left - box.left + marquee.scrollLeft);
+                const next = positions.find(pos => pos > marquee.scrollLeft + 4);
+                marquee.scrollTo({ left: next === undefined ? 0 : next, behavior: 'smooth' });
+            }
+            function stop() { if (timer) { window.clearInterval(timer); timer = null; } }
+            function play() {
+                stop();
+                if (!mobile.matches || reduceMotion.matches || !visible || document.hidden) return;
+                timer = window.setInterval(step, DELAY);
+            }
+            function userTouched() {
+                stop();
+                window.clearTimeout(resumeTimer);
+                resumeTimer = window.setTimeout(play, RESUME);
+            }
+            ['pointerdown', 'touchstart', 'wheel'].forEach(evt => marquee.addEventListener(evt, userTouched, { passive: true }));
+            if ('IntersectionObserver' in window) {
+                new IntersectionObserver(entries => {
+                    visible = entries[0].isIntersecting;
+                    if (visible) play(); else stop();
+                }, { threshold: 0.25 }).observe(marquee);
+            } else { visible = true; play(); }
+            document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else play(); });
+            if (mobile.addEventListener) {
+                mobile.addEventListener('change', play);
+                reduceMotion.addEventListener('change', play);
+            }
+        })();
+
         // Tocar la tarjeta (o "Ver perfil") abre el perfil del barbero; los botones de redes siguen funcionando.
         document.addEventListener('click', event => {
             const card = event.target.closest('[data-barber-link]');
@@ -1899,6 +1957,15 @@
             if (event.target.id !== 'login-overlay') return;
             document.getElementById('login-overlay').style.display = 'none';
         }
+        function hideLoginOverlay() {
+            document.getElementById('login-overlay').style.display = 'none';
+        }
+        // La X de la ventana de acceso también se puede activar con Escape.
+        document.addEventListener('keydown', function (event) {
+            if (event.key !== 'Escape') return;
+            const overlay = document.getElementById('login-overlay');
+            if (overlay && overlay.style.display !== 'none') overlay.style.display = 'none';
+        });
         async function handleStaffLogin(e) {
             e.preventDefault();
             const email = document.getElementById('staff-email').value.trim();

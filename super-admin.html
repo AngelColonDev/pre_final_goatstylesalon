@@ -9,12 +9,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="super-admin.css?v=20261124h">
+    <link rel="stylesheet" href="super-admin.css?v=20261216d">
 </head>
 <body>
     <!-- ======================= LOGIN SUPER ADMIN ======================= -->
     <div id="sa-login" class="sa-login">
         <div class="sa-login-card">
+            <a class="sa-login-close" href="index.html" aria-label="Cerrar"><i class="fas fa-times"></i></a>
             <img class="sa-login-logo" src="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png" alt="GOAT Style Salon">
             <h1>Super Admin</h1>
             <p class="sa-muted">Acceso exclusivo del super administrador de GOAT Style Salon.</p>
@@ -107,7 +108,16 @@
     <div id="sa-modal-root"></div>
 
     <script src="supabase-config.js?v=20261124f"></script>
-    <script src="supabase-sync.js?v=20261216a"></script>
+    <script src="supabase-sync.js?v=20261216d"></script>
     <script src="super-admin-panel.js?v=20261125a"></script>
+    <script>
+        // La X del login también se puede activar con Escape: vuelve a la
+        // página principal. Solo mientras el login está visible.
+        document.addEventListener('keydown', function (event) {
+            if (event.key !== 'Escape') return;
+            var login = document.getElementById('sa-login');
+            if (login && login.getClientRects().length) window.location.href = 'index.html';
+        });
+    </script>
 </body>
 </html>

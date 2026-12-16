@@ -101,6 +101,14 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
   border:1px solid var(--cs-border);
   border-radius:16px;padding:2rem 1.75rem 1.6rem;text-align:left;box-shadow:0 24px 60px rgba(0,0,0,.55);
 }
+.cs-login-close{
+  position:absolute;top:.65rem;right:.65rem;width:40px;height:40px;
+  display:flex;align-items:center;justify-content:center;border-radius:8px;
+  color:var(--cs-muted);text-decoration:none;transition:color .15s ease,background .15s ease;
+}
+.cs-login-close:hover{color:var(--cs-text);background:var(--cs-surface-2)}
+.cs-login-close:focus-visible{outline:none;box-shadow:0 0 0 3px var(--cs-gold-soft);color:var(--cs-gold)}
+.cs-login-close svg{width:20px;height:20px}
 .cs-login-logo{
   width:56px;height:56px;display:flex;align-items:center;justify-content:center;
   background:var(--cs-surface-2);border:1px solid var(--cs-border);border-radius:12px;color:var(--cs-gold);

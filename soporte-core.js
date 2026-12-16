@@ -910,6 +910,14 @@
         state.booted = true;
         var form = $('cs-login-form');
         if (form) form.addEventListener('submit', handleLoginSubmit);
+        // La X del login también se puede activar con Escape: vuelve a la
+        // página principal. Solo mientras el login está visible (no toca la
+        // lógica de acceso ni el bloqueo por intentos).
+        document.addEventListener('keydown', function (event) {
+            if (event.key !== 'Escape') return;
+            var login = $('cs-login');
+            if (login && !login.hidden) window.location.href = 'index.html';
+        });
         var toggle = $('cs-password-toggle');
         if (toggle) toggle.addEventListener('click', function () {
             var pw = $('cs-password');

@@ -193,20 +193,7 @@
         clients: [],
         appointments: [],
         reviews: [],
-        news: [
-            {
-                id: 'news-apertura-2026',
-                authorId: 'gabriel',
-                authorName: 'Gabriel (Gaby)',
-                role: 'Admin General',
-                title: 'Apertura de la nueva barbería',
-                body: 'El sábado 7 de noviembre de 2026 abrimos las puertas de nuestra nueva barbería. Te esperamos para celebrar juntos. Ya puedes reservar tu cita desde la página.',
-                createdAt: '2026-10-20T12:00:00.000Z',
-                likes: 0,
-                comments: 0,
-                image: ''
-            }
-        ],
+        news: [],
         providers: [
             { id: 'prov-1', name: 'Artefacto Grooming', category: 'Productos', contact: 'artefacto@example.com', phone: '787-555-1001', status: 'Activo' },
             { id: 'prov-2', name: 'Gold Blade Supply', category: 'Herramientas', contact: 'goldblade@example.com', phone: '787-555-1002', status: 'Activo' }
@@ -393,8 +380,14 @@
 
     const SPECIALTY_FIXES = { Diseno: 'Diseño' };
 
-    // Quita las noticias de demostración y garantiza la noticia de apertura de Gaby.
+    // Quita las noticias de demostración y las retiradas por el dueño.
     const DEMO_NEWS_IDS = ['news-1', 'news-2'];
+    // Noticia de apertura retirada a petición del dueño (2026-12-16): se filtra
+    // siempre al cargar el estado, para que no reaparezca desde estados
+    // guardados en el dispositivo ni desde copias viejas en caché. La fila de
+    // la base de datos se borra con la migración
+    // 20261216110000_borrar_noticia_apertura.sql (aplicación manual).
+    const REMOVED_NEWS_IDS = ['news-apertura-2026'];
     const DEMO_APPOINTMENT_CODES = ['GS-123456', 'GS-789012'];
     const DEMO_REVIEW_IDS = ['review-1', 'review-2'];
     // Primera reseña del sitio. Se agrega una sola vez; si el personal la oculta o la borra, se respeta.
@@ -407,12 +400,7 @@
     function normalizeNews(news) {
         const defaults = clone(defaultState.news);
         const saved = (Array.isArray(news) ? news : [])
-            .filter(item => !DEMO_NEWS_IDS.includes(item.id))
-            // La noticia de apertura guardada con el texto viejo (sin tildes) toma el texto corregido.
-            .map(item => {
-                const fallback = defaults.find(def => def.id === item.id);
-                return fallback && item.title === 'Apertura de la nueva barberia' ? { ...item, title: fallback.title, body: fallback.body } : item;
-            });
+            .filter(item => !DEMO_NEWS_IDS.includes(item.id) && !REMOVED_NEWS_IDS.includes(item.id));
         const missingDefaults = defaults.filter(item => !saved.some(savedItem => savedItem.id === item.id));
         return [...saved, ...missingDefaults];
     }

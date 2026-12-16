@@ -2036,7 +2036,8 @@
     function renderStaffLoginRequired() {
         app.innerHTML = `
             <div style="min-height: 100vh; display: grid; place-items: center; padding: 24px;">
-                <div class="card" style="max-width: 460px; text-align: center; display: grid; gap: 14px;">
+                <div class="card" style="max-width: 460px; text-align: center; display: grid; gap: 14px; position: relative;">
+                    <a class="staff-login-close" href="../../index.html" aria-label="Cerrar"><i class="fas fa-times"></i></a>
                     <div class="section-title">Inicia sesión</div>
                     <p class="item-meta">Para entrar a este panel debes iniciar sesión con tu cuenta del personal.</p>
                     <a class="btn btn-primary" href="../../index.html?acceso=personal">Ir al inicio de sesión</a>
@@ -2044,6 +2045,14 @@
             </div>
         `;
     }
+
+    // La X de la tarjeta de acceso también se puede activar con Escape:
+    // vuelve a la página principal. Solo mientras la tarjeta está en pantalla.
+    document.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape') return;
+        const closeLink = document.querySelector('.staff-login-close');
+        if (closeLink) window.location.href = closeLink.href;
+    });
 
     // Sesion local del personal (security.js). Con Supabase la sesion la valida GabyCloud.
     function currentStaffSession() {
