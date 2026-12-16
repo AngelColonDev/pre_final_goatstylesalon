@@ -556,7 +556,7 @@
         var E = function (s) { return api.esc ? api.esc(s) : escLocal(s); };
         async function pintar() {
           if (!el.isConnected && document.body) { /* jsdom: isConnected puede ser false tras innerHTML */ }
-          var items = api.queue.list() || [];
+          var items = await api.queue.list();
           var hist = [];
           try { hist = await api.select('sync_queue_log', { order: 'created_at', ascending: false, limit: 20 }); } catch (e) {}
           el.innerHTML =
@@ -586,9 +586,9 @@
           el.querySelectorAll('[data-q-retry]').forEach(function (b) {
             b.addEventListener('click', function () {
               conCarga(b, async function () {
-                var it = (api.queue.list() || []).filter(function (x) { return String(x.id) === b.getAttribute('data-q-retry'); })[0];
+                var it = (await api.queue.list()).filter(function (x) { return String(x.id) === b.getAttribute('data-q-retry'); })[0];
                 if (!it) return;
-                try { await ejecutarItem(it); api.queue.remove(it.id); try { await api.insert('sync_queue_log', { queue_id: String(it.id), tipo: it.tipo || '', tabla: it.tabla || '', resultado: 'subido' }); } catch (e) {} api.toast('Elemento subido ✅', 'success'); }
+                try { await ejecutarItem(it); await api.queue.remove(it.id); try { await api.insert('sync_queue_log', { queue_id: String(it.id), tipo: it.tipo || '', tabla: it.tabla || '', resultado: 'subido' }); } catch (e) {} api.toast('Elemento subido ✅', 'success'); }
                 catch (e) { try { await api.insert('sync_queue_log', { queue_id: String(it.id), tipo: it.tipo || '', tabla: it.tabla || '', resultado: 'fallido', motivo: e.message || String(e) }); } catch (e2) {} api.toast('Ese elemento volvió a fallar.', 'error'); }
                 pintar();
               });
@@ -598,8 +598,8 @@
             b.addEventListener('click', async function () {
               var ok = await api.confirm({ title: 'Descartar elemento', body: 'Este elemento pendiente se eliminará de la cola y NO se subirá. ¿Seguro?', confirmText: 'Descartar', danger: true });
               if (!ok) return;
-              var it = (api.queue.list() || []).filter(function (x) { return String(x.id) === b.getAttribute('data-q-drop'); })[0];
-              api.queue.remove(b.getAttribute('data-q-drop'));
+              var it = (await api.queue.list()).filter(function (x) { return String(x.id) === b.getAttribute('data-q-drop'); })[0];
+              await api.queue.remove(b.getAttribute('data-q-drop'));
               try { await api.insert('sync_queue_log', { queue_id: b.getAttribute('data-q-drop'), tipo: (it && it.tipo) || '', tabla: (it && it.tabla) || '', resultado: 'descartado' }); } catch (e) {}
               api.toast('Elemento descartado.', 'info'); pintar();
             });
@@ -609,7 +609,7 @@
             conCarga(flushBtn, async function () {
               var antes = await api.queue.count();
               var prog = el.querySelector('#cs-q-progress');
-              try { await api.queue.flush(function (p, totalArg) { var done, total; if (p && typeof p === 'object') { done = (p.subidos || 0) + (p.fallidos || 0); total = p.total; } else { done = p; total = totalArg; } if (prog) prog.innerHTML = barra(total ? done / total * 100 : 100, 'ok') + '<small>Subiendo ' + done + ' de ' + total + '…</small>'; }); }
+              try { await api.queue.flush(function (p, totalArg) { var done, total; if (p && typeof p === 'object') { done = (p.subidos || 0) + (p.fallidos || 0) + (p.descartados || 0); total = p.total; } else { done = p; total = totalArg; } if (prog) prog.innerHTML = barra(total ? done / total * 100 : 100, 'ok') + '<small>Subiendo ' + done + ' de ' + total + '…</small>'; }); }
               catch (e) { api.toast('La subida se interrumpió.', 'error'); }
               var despues = await api.queue.count();
               if (prog) prog.innerHTML = chip('Subidos: ' + (antes - despues), 'ok') + chip('Fallidos: ' + despues, despues ? 'error' : '');

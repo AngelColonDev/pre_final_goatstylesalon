@@ -379,10 +379,48 @@
             ((item.payload && item.payload.eq) || []).forEach(function (pair) { q2 = q2.eq(pair[0], pair[1]); });
             res = await q2;
         } else {
-            throw new Error('Operación no reconocida: ' + item.operacion);
+            var errOp = new Error('Operación no reconocida: ' + item.operacion);
+            errOp.code = 'OPERACION_NO_RECONOCIDA';
+            throw errOp;
         }
-        if (res && res.error) throw new Error(res.error.message || 'Error del servidor');
+        if (res && res.error) {
+            var errSrv = new Error(res.error.message || 'Error del servidor');
+            errSrv.code = res.error.code || '';
+            throw errSrv;
+        }
         return res ? res.data : null;
+    }
+    /* ¿El servidor rechazó el elemento de forma definitiva? Si la respuesta
+       trae un error de cliente (HTTP 400/403/404/409/422, un SQLSTATE de
+       datos/restricciones/permisos o un PGRST de petición), el payload es
+       inválido tal cual está: reintentarlo repetiría el mismo error para
+       siempre (así quedaron 3 registros de notifications_log con
+       destinatario nulo rebotando con 400 en cada flush). Los fallos de
+       conexión (sin código, TypeError de fetch, 5xx, timeout) NO son
+       definitivos: el elemento se queda en la cola y se reintenta. */
+    function esRechazoDefinitivo(err) {
+        if (!err) return false;
+        var status = typeof err.status === 'number' ? err.status : (typeof err.statusCode === 'number' ? err.statusCode : 0);
+        if (status === 400 || status === 403 || status === 404 || status === 409 || status === 422) return true;
+        if (status >= 500) return false;
+        var code = String(err.code || '');
+        if (code === 'OPERACION_NO_RECONOCIDA') return true;
+        if (/^PGRST/i.test(code)) {
+            var n = parseInt(code.substring(5), 10);
+            // PGRST0xx = conexión/servidor y PGRST3xx = JWT (401: la sesión se
+            // refresca y al reintentar puede pasar): se reintentan. PGRST1xx y
+            // PGRST2xx son rechazos de la petición (400/404/409…): definitivos.
+            return n >= 100 && n < 300;
+        }
+        if (/^[0-9A-Z]{5}$/i.test(code)) {
+            // SQLSTATE: 22xxx datos inválidos, 23xxx restricciones (NOT NULL,
+            // FK, UNIQUE, CHECK), 42xxx permisos u objetos (42501 RLS, 42P01
+            // tabla inexistente, 42703 columna inexistente). 08xxx/53xxx/
+            // 57xxx/58xxx son del servidor o de conexión: se reintentan.
+            var clase = code.substring(0, 2).toUpperCase();
+            return clase === '22' || clase === '23' || clase === '42';
+        }
+        return false;
     }
     var queue = {
         add: async function (item) {
@@ -420,9 +458,9 @@
             var backend = await getQueueBackend();
             var items = await queue.list();
             var c = await client();
-            var subidos = 0, fallidos = 0;
+            var subidos = 0, fallidos = 0, descartados = 0;
             if (!c) {
-                return { subidos: 0, fallidos: items.length };
+                return { subidos: 0, fallidos: items.length, descartados: 0 };
             }
             for (var i = 0; i < items.length; i++) {
                 var item = items[i];
@@ -432,18 +470,29 @@
                     subidos++;
                     await logSyncResult(item, true, null);
                 } catch (err) {
-                    item.intentos = (item.intentos || 0) + 1;
-                    item.error = err && err.message ? err.message : String(err || 'Error');
-                    try { await backend.put(item); } catch (_) {}
-                    fallidos++;
-                    await logSyncResult(item, false, item.error);
+                    var msg = err && err.message ? err.message : String(err || 'Error');
+                    if (esRechazoDefinitivo(err)) {
+                        // Dead-letter: el servidor rechazó este payload y
+                        // reintentarlo repetiría el mismo error para siempre.
+                        // Sale de la cola y el descarte queda en el historial
+                        // como fallido, con el error del servidor.
+                        try { await backend.delete(item.id); } catch (_) {}
+                        descartados++;
+                        await logSyncResult(item, false, 'Descartado de la cola: el servidor lo rechazó y no podrá subirse. ' + msg);
+                    } else {
+                        item.intentos = (item.intentos || 0) + 1;
+                        item.error = msg;
+                        try { await backend.put(item); } catch (_) {}
+                        fallidos++;
+                        await logSyncResult(item, false, item.error);
+                    }
                 }
                 if (typeof onProgress === 'function') {
-                    try { onProgress({ subidos: subidos, fallidos: fallidos, total: items.length, item: item }); } catch (_) {}
+                    try { onProgress({ subidos: subidos, fallidos: fallidos, descartados: descartados, total: items.length, item: item }); } catch (_) {}
                 }
             }
             queueNotify();
-            return { subidos: subidos, fallidos: fallidos };
+            return { subidos: subidos, fallidos: fallidos, descartados: descartados };
         },
         onChange: function (cb) { if (typeof cb === 'function') queueListeners.push(cb); },
         _setBackend: function (b) {
