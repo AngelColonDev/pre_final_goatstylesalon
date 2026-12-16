@@ -335,6 +335,14 @@
         try {
             const state = window.GabyData.getState();
             state.busySlots = (busySlots || []).map(row => ({ barber: row.barber_id, dateTime: toLocalDateTime(row.date_time), duration: row.duration, code: row.own_code }));
+            // Los readBy locales se capturan ANTES de reemplazar la colección:
+            // las filas que baja fromRow no traen readBy, así que sin esta
+            // copia una descarga sin la lista del servidor (notification_reads
+            // falló o aún no hay staffRole) borraría lo marcado como leído en
+            // este dispositivo y todo «resucitaría» como no leído.
+            const localReadBy = new Map((state.notifications || [])
+                .filter(n => Array.isArray(n.readBy) && n.readBy.length)
+                .map(n => [n.id, n.readBy]));
             Object.entries(results).forEach(([collection, rows]) => { state[collection] = rows; });
             if (transferRows) state.transferRequests = transferRows.map(transferRequestFromRow);
             else if (!staffRole) state.transferRequests = [];
@@ -342,6 +350,13 @@
                 const readKey = `staff:${staffRole.barber_id}`;
                 (state.notifications || []).forEach(n => {
                     if (n.audience === 'staff') n.readBy = myReadIds.has(n.id) ? [readKey] : [];
+                });
+            } else if (results.notifications) {
+                // La lista de leídos del servidor NO llegó en esta descarga:
+                // se conserva el readBy que el panel ya tenía en local (con
+                // la llave que sea, también las viejas) en vez de pisarlo.
+                (state.notifications || []).forEach(n => {
+                    if (n.audience === 'staff' && localReadBy.has(n.id)) n.readBy = localReadBy.get(n.id);
                 });
             }
             if (!staffRole) Object.entries(tables).forEach(([collection, map]) => { if (map.staffOnly) state[collection] = []; });
@@ -477,6 +492,48 @@
         // Avisos de cliente recién insertados en este push: cuando el guardado
         // termina bien se les envía el push al teléfono (ver abajo).
         const newClientNotices = [];
+        // Guardia de sesión (2026-12-16): si hay cambios DEL PERSONAL por
+        // subir (barberos, servicios, productos, noticias, fichas, memos,
+        // pagos, ajustes de la barbería, moderación de reseñas...) pero la
+        // sesión de Supabase Auth ya no existe — el panel la pierde al
+        // recargar y staffRole queda «creyendo» que sigue dentro — el
+        // servidor rechaza todo con 401 y el cambio se pierde con un
+        // «No tienes permiso» que no explica nada (le pasó a Gabriel al
+        // añadir barberos y al editar datos: nunca se guardó nada y por eso
+        // la página principal no cambiaba). Se corta aquí, antes de tocar
+        // el servidor, con el mensaje que sí dice qué hacer. Los flujos
+        // públicos sin sesión (reservar, dejar una reseña, avisos de cliente
+        // por código) no llevan cambios de personal y nunca se cortan.
+        {
+            const staffWriteCollections = ['barbers', 'services', 'products', 'gallery', 'news',
+                'providers', 'clients', 'memos', 'payments', 'discounts', 'notificationPreferences', 'barberApplications'];
+            let hasStaffWrites = staffWriteCollections.some(collection => {
+                const d = diff(tables[collection], previous[collection], next[collection]);
+                return d.inserts.length || d.updates.length || d.deletes.length;
+            });
+            if (!hasStaffWrites) {
+                // Moderar una reseña (cambiar su estado) es del personal;
+                // enviar una reseña nueva es del visitante y no se corta.
+                const d = diff(tables.reviews, previous.reviews, next.reviews);
+                hasStaffWrites = Boolean(d.updates.length || d.deletes.length);
+            }
+            if (!hasStaffWrites) {
+                const d = diff(tables.notifications, previous.notifications, next.notifications);
+                hasStaffWrites = [...d.inserts, ...d.updates].some(row => row.audience === 'staff')
+                    || Boolean(d.deletes.length && staffRole);
+            }
+            if (!hasStaffWrites && staffRole && staffRole.is_admin) {
+                hasStaffWrites = ['shopMode', 'closureNotice', 'business', 'booking', 'serviceCategories']
+                    .some(key => JSON.stringify(previous.settings[key]) !== JSON.stringify(next.settings[key]));
+            }
+            if (hasStaffWrites) {
+                let session = null;
+                try { session = (await client.auth.getSession()).data.session; } catch (_) { session = null; }
+                if (!session || !session.user) {
+                    raise(new Error('Tu sesión expiró. Vuelve a iniciar sesión para guardar cambios.'));
+                }
+            }
+        }
         for (const [collection, map] of Object.entries(tables)) {
             const { inserts, updates, deletes } = diff(map, previous[collection], next[collection]);
             // insert para lo nuevo (algunas tablas solo permiten crear) y update fila por fila para lo cambiado.

@@ -244,10 +244,29 @@
         return db.clients.filter(client => ids.has(client.id) || client.preferredBarber === config.role);
     }
 
+    // Identidad canónica del barbero (2026-12-16): el rol del panel es el id
+    // público ('gaby', 'darialex', 'wilo'); el id de la base de datos sale de
+    // la colección barbers ('gabriel', 'darialex', 'wilo'): primero por id
+    // exacto; si no, por alias/slug/primer nombre. Sin nombres a mano.
+    function dbBarberId() {
+        const role = String(config.role || '');
+        const barbers = getDb().barbers || [];
+        const byId = barbers.find(item => item.id === role);
+        if (byId) return byId.id;
+        const wanted = role.toLowerCase();
+        const match = barbers.find(item => String(item.slug || '').toLowerCase() === wanted
+            || String(item.alias || '').toLowerCase() === wanted
+            || String(item.name || '').toLowerCase().split(/\s+/)[0] === wanted);
+        return match ? match.id : role;
+    }
+
     function getReviews() {
+        // Regla del dueño (2026-12-16): cada barbero ve SOLO sus reseñas
+        // (barber_id = su id de la base de datos), también el administrador
+        // general en su panel. Fuera el filtro por nombre («includes»).
         const db = getDb();
-        if (isAdmin()) return db.reviews;
-        return db.reviews.filter(item => item.barber.toLowerCase().includes(config.role));
+        const mine = dbBarberId();
+        return db.reviews.filter(item => item.barberId === mine);
     }
 
     // Cada barbero vende y administra sus propios productos; el admin general ve todos.

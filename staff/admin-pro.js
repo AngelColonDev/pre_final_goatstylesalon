@@ -41,6 +41,36 @@
         return (ctx.getDb().barbers || []).some(b => b.id === ctx.config.role);
     }
 
+    // Identidad canónica del barbero del panel (2026-12-16): el rol del panel
+    // es el id público (el de la carpeta: 'gaby', 'darialex', 'wilo'), pero en
+    // la base de datos el barbero se identifica con el id de la colección
+    // barbers ('gabriel', 'darialex', 'wilo') — el mismo que guardan
+    // staff_roles.barber_id y notification_reads.barber_id. Se resuelve DESDE
+    // LOS DATOS, sin nombres escritos a mano: primero el barbero cuyo id sea
+    // el rol; si no hay, el cuyo alias (o slug, o primer nombre) coincida con
+    // el rol ('gaby' → alias 'Gaby' → id 'gabriel'). Si nada coincide, se
+    // devuelve el rol tal cual.
+    function dbBarberId(ctx) {
+        const role = String(ctx.config.role || '');
+        const barbers = ctx.getDb().barbers || [];
+        const byId = barbers.find(b => b.id === role);
+        if (byId) return byId.id;
+        const wanted = role.toLowerCase();
+        const match = barbers.find(b => String(b.slug || '').toLowerCase() === wanted
+            || String(b.alias || '').toLowerCase() === wanted
+            || String(b.name || '').toLowerCase().split(/\s+/)[0] === wanted);
+        return match ? match.id : role;
+    }
+
+    // La llave de «leído» de los avisos del personal en el estado local. La
+    // descarga (supabase-sync.js) la escribe con el barber_id de la base de
+    // datos; el panel tiene que construir LA MISMA, o lo marcado como leído
+    // «resucita» como no leído en cada descarga (le pasaba a Gabriel: su rol
+    // de panel no es su barber_id).
+    function staffReadKey(ctx) {
+        return `staff:${dbBarberId(ctx)}`;
+    }
+
     function scopedAppointments(ctx) {
         const list = ctx.getDb().appointments || [];
         return isBarberRole(ctx) ? list.filter(item => item.barber === ctx.config.role) : list;
@@ -1201,7 +1231,12 @@
     // ---------------------------------------------------------------------
     function renderReviews(ctx) {
         const db = ctx.getDb();
-        const mine = db.reviews.filter(r => ctx.isAdmin() || r.barberId === ctx.config.role || r.barber === ctx.config.role || String(r.barber || '').toLowerCase().includes(ctx.config.role));
+        // Regla del dueño (2026-12-16): en el panel cada barbero ve SOLO las
+        // reseñas enviadas a ÉL (barber_id = su id de la base de datos),
+        // también el administrador general en su panel, y solo él las acepta
+        // u oculta. Fuera el filtro viejo por nombre («includes»): mezclaba
+        // reseñas ajenas y dejaba fuera las propias.
+        const mine = db.reviews.filter(r => r.barberId === dbBarberId(ctx));
         const list = mine.filter(r => ui.reviewFilter === 'all' || (ui.reviewFilter === 'published' && B().publicReviews({ reviews: [r] }).length > 0) || (ui.reviewFilter === 'private' && r.publishConsent !== true && !B().isLegacyReview(r)) || (ui.reviewFilter === 'hidden' && r.status === 'OCULTA'));
         const avg = mine.length ? (mine.reduce((s, r) => s + Number(r.rating || 0), 0) / mine.length).toFixed(1) : '—';
         content().innerHTML = `
@@ -1219,7 +1254,7 @@
                         </div>
                         <p>${esc(r.text) || '<em>Sin comentario.</em>'}</p>
                         ${r.hiddenReason ? `<div class="item-meta">Oculta por: ${esc(r.hiddenReason)} (${esc(r.hiddenBy || '')})</div>` : ''}
-                        ${ctx.isAdmin() ? `<div class="form-actions">${r.status === 'OCULTA' ? `<button class="action-btn approve" data-rv-show="${r.id}">Volver a mostrar</button>` : `<button class="action-btn reject" data-rv-hide="${r.id}">Ocultar (viola normas)</button>`}${r.status === 'PENDIENTE' ? `<button class="action-btn approve" data-rv-show="${r.id}">Publicar</button>` : ''}</div>` : ''}
+                        <div class="form-actions">${r.status === 'OCULTA' ? `<button class="action-btn approve" data-rv-show="${r.id}">Volver a mostrar</button>` : `<button class="action-btn reject" data-rv-hide="${r.id}">Ocultar (viola normas)</button>`}${r.status === 'PENDIENTE' ? `<button class="action-btn approve" data-rv-show="${r.id}">Publicar</button>` : ''}</div>
                     </article>`).join('') || '<div class="empty">No hay reseñas con este filtro.</div>'}</div>
             </section>
         `;
@@ -1651,7 +1686,7 @@
 
     function renderNotifications(ctx) {
         const list = staffNotifications(ctx);
-        const key = `staff:${ctx.config.role}`;
+        const key = staffReadKey(ctx);
         const upcoming = upcomingAppointments(ctx);
         const sent = sentClientNotifications(ctx);
         const db = ctx.getDb();
@@ -1764,7 +1799,7 @@
     }
 
     function unreadCount(ctx) {
-        const key = `staff:${ctx.config.role}`;
+        const key = staffReadKey(ctx);
         return staffNotifications(ctx).filter(n => !(n.readBy || []).includes(key)).length;
     }
 
@@ -1837,6 +1872,7 @@
         render: (id, ctx) => RENDERERS[id](ctx),
         badge: (id, ctx) => {
             if (id === 'notifications') return unreadCount(ctx);
+            if (id === 'reviews') return (ctx.getDb().reviews || []).filter(r => r.barberId === dbBarberId(ctx) && r.status === 'PENDIENTE').length;
             if (id === 'appointments') return pendingRequests(ctx).length;
             if (id === 'transfers') return incomingTransferRequests(ctx).length;
             if (id === 'inventory') return ctx.getDb().inventory.filter(i => Number(i.qty) <= Number(i.minQty)).length;
