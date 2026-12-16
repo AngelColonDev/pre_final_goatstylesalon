@@ -415,6 +415,10 @@
             if (settingsRow) {
                 state.settings.shopMode = settingsRow.shop_mode;
                 state.settings.closureNotice = settingsRow.closure_notice || '';
+                // Costos de bebidas (migración 20261216160000): si la columna
+                // aún no existe en el servidor, settingsRow no la trae y el
+                // ajuste queda vacío sin romper nada.
+                if (settingsRow.drink_costs && typeof settingsRow.drink_costs === 'object') state.settings.drinkCosts = settingsRow.drink_costs;
                 if (settingsRow.business && Object.keys(settingsRow.business).length) state.settings.business = { ...state.settings.business, ...settingsRow.business };
                 if (settingsRow.booking && Object.keys(settingsRow.booking).length) {
                     const remoteBooking = settingsRow.booking;
@@ -599,6 +603,30 @@
                     const moderation = { status: row.status, hidden_reason: row.hidden_reason };
                     const { error } = await client.from(map.table).update(moderation).eq(map.key, row[map.key]);
                     if (error) failures.push(error);
+                    continue;
+                }
+                if (collection === 'barbers') {
+                    // Barberos (2026-12-16): dos protecciones al guardar.
+                    // (a) Un barbero que guarda SU fila nunca manda is_admin
+                    //     ni active: esos campos solo los cambia el admin
+                    //     (Gabriel) o el super_admin. La política RLS de
+                    //     «cada barbero edita lo suyo» solo revisa el id, así
+                    //     que sin esto el propio barbero podía reactivarse o
+                    //     hacerse admin con un guardado artesanal. El candado
+                    //     definitivo vive en el servidor (trigger de la
+                    //     migración 20261216160000); esto es defensa extra.
+                    // (b) Se pide la fila de vuelta (.select('id')) y si el
+                    //     servidor devuelve CERO filas, el guardado NO ocurrió
+                    //     (la RLS filtró la fila) y se anota como fallo
+                    //     visible. Sin esto, PostgREST respondía «éxito» sin
+                    //     tocar ninguna fila y el cambio se perdía en
+                    //     silencio: el panel decía guardado y nada cambiaba.
+                    const selfRow = staffRole && !staffRole.is_admin && staffRole.barber_id === row.id;
+                    const payload = { ...row };
+                    if (selfRow) { delete payload.is_admin; delete payload.active; }
+                    const { data: touched, error: selfError } = await client.from(map.table).update(payload).eq(map.key, row[map.key]).select('id');
+                    if (selfError) failures.push(selfError);
+                    else if (!touched || !touched.length) failures.push(new Error(`No se guardaron los cambios de ${row.name || row.id}: el servidor no aceptó la fila (0 filas). Revisa que tu sesión siga activa y que sea tu propio perfil.`));
                     continue;
                 }
                 let { error } = await client.from(map.table).update(row).eq(map.key, row[map.key]);

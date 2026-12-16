@@ -25,6 +25,7 @@
         { id: 'services', label: 'Servicios', icon: 'fa-scissors', group: 'Barbería', area: 'servicios' },
         { id: 'profile', label: 'Barberos', icon: 'fa-id-card', group: 'Barbería', adminOnly: true },
         { id: 'inventory', label: 'Negocio', icon: 'fa-boxes-stacked', group: 'Barbería' },
+        { id: 'drinks', label: 'Bebidas', icon: 'fa-glass-water', group: 'Barbería', adminOnly: true },
         { id: 'settings', label: 'Configuración', icon: 'fa-gear', group: 'Barbería', area: 'configuracion' }
     ];
 

@@ -552,8 +552,8 @@
     </div>
 
     <script src="supabase-config.js?v=20261124b"></script>
-    <script src="shared-data.js?v=20261216d"></script>
-    <script src="supabase-sync.js?v=20261216j"></script>
+    <script src="shared-data.js?v=20261216e"></script>
+    <script src="supabase-sync.js?v=20261216k"></script>
     <script src="site-guard.js?v=20261124b"></script>
     <script src="shared-preferences.js?v=20261124b"></script>
     <script src="booksy-reviews.js?v=20261129a"></script>
@@ -727,6 +727,16 @@
         }
 
         renderBarbers();
+
+        // Datos frescos del servidor (2026-12-16): esta página pintaba UNA
+        // sola vez al abrir, con lo que hubiera en el dispositivo (a menudo
+        // los datos de ejemplo), y nunca volvía a pintar cuando la descarga
+        // de Supabase traía los datos reales — por eso un cambio de foto o
+        // bio de un barbero «no se veía» aquí aunque estuviera guardado.
+        // La portada y barber.html ya escuchaban este aviso; barbers.html
+        // era la única que no. Ahora repinta igual que las demás.
+        window.addEventListener('gabydatachange', renderBarbers);
+        window.addEventListener('storage', event => { if (window.GabyData && event.key === window.GabyData.STORAGE_KEY) renderBarbers(); });
 
         // Carrusel de barberos en celular (2026-12-16): la fila avanza sola cada
         // pocos segundos, tarjeta por tarjeta con el snap que ya trae el CSS.

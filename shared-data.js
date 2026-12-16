@@ -348,12 +348,18 @@
                 ...update,
                 profileVersion: PROFILE_VERSION,
                 id: defaultBarber.id,
-                // avatar/gallery are brand photo assets with no edit UI in the admin panel,
-                // so a saved copy can only be stale leftover data - always use the current default.
-                avatar: defaultBarber.avatar,
-                gallery: defaultBarber.gallery,
-                // Certifications are shown in generic form only (no institution/year), and have no edit UI either.
-                certifications: defaultBarber.certifications,
+                // Foto, galería y certificaciones (corregido 2026-12-16): el
+                // panel SÍ tiene cómo editarlas (Mi perfil público / Barberos)
+                // y lo guardado MANDA. Antes esta normalización las pisaba
+                // SIEMPRE con el dato de ejemplo del archivo, en cada lectura
+                // del estado, en todos los dispositivos: el barbero cambiaba
+                // su foto, el cambio subía al servidor, y ninguna pantalla lo
+                // mostraba jamás porque al leer se volvía al dato semilla.
+                // Ahora el dato semilla solo rellena cuando no hay nada
+                // guardado (instalación nueva o barbero recién creado).
+                avatar: (savedBarber && savedBarber.avatar) || defaultBarber.avatar,
+                gallery: (savedBarber && Array.isArray(savedBarber.gallery) && savedBarber.gallery.length) ? savedBarber.gallery : defaultBarber.gallery,
+                certifications: (savedBarber && Array.isArray(savedBarber.certifications) && savedBarber.certifications.length) ? savedBarber.certifications : defaultBarber.certifications,
                 weeklySchedule: applyShopHours(savedBarber?.weeklySchedule || defaultBarber.weeklySchedule),
                 schedule: SCHEDULE_TEXT,
                 beforeAfter: savedBarber?.beforeAfter || defaultBarber.beforeAfter

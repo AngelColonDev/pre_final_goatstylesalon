@@ -917,3 +917,10 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
   body,.cs-section{background:#fff;color:#000}
   .cs-section{position:static;box-shadow:none;border:0}
 }
+
+/* Memos como registro del cliente (2026-12-16): resultados del buscador de
+   clientes del formulario y aviso de «registro interno» de la sección. */
+.cs-cliente-op{display:flex;width:100%;align-items:center;gap:.5rem;text-align:left;background:var(--cs-surface-2,#1c1c22);border:1px solid var(--cs-border);border-radius:.6rem;padding:.5rem .7rem;margin-top:.4rem;color:inherit;cursor:pointer;font:inherit}
+.cs-cliente-op:hover{border-color:#d4af37}
+.cs-cliente-op small{opacity:.75}
+.cs-memo-note{font-size:.88rem;opacity:.85;margin:0 0 .8rem}

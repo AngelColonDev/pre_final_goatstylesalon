@@ -24,6 +24,12 @@
             barberChosenLabel: 'Barbero', changeBarber: 'Cambiar barbero',
             unknownHelp: 'Tu barbero te ayuda a escogerlo. Antes de confirmar puedes subir una foto de referencia (opcional).',
             payInPersonStrong: 'Pago presencial en la barbería.',
+            houseRulesTitle: 'Normas dentro del local',
+            houseRules1: 'NO SE PUEDEN INGERIR ALIMENTOS QUE NO SEAN DE LA BARBERÍA.',
+            houseRules2: 'NO ESTAR CERCA DE LAS ESTACIONES de trabajo de los barberos.',
+            houseRules3: 'NO INTERRUMPIR A LOS BARBEROS MIENTRAS ESTÁN RECORTANDO A OTRAS PERSONAS.',
+            houseRules4: 'Los clientes deben permanecer en el ÁREA DE ESPERA hasta que sea su turno.',
+            houseRulesLink: 'Ver las políticas completas',
             payServicesText: 'Esta página no cobra ni guarda datos de pago.',
             payReviewText: 'No se cobra nada en esta página.',
             chooseAtLeastOne: 'Escoge al menos un servicio.',
@@ -123,6 +129,12 @@
             barberChosenLabel: 'Barber', changeBarber: 'Change barber',
             unknownHelp: 'Your barber will help you choose it. Before confirming you can upload a reference photo (optional).',
             payInPersonStrong: 'Pay in person at the barbershop.',
+            houseRulesTitle: 'House rules inside the shop',
+            houseRules1: 'NO OUTSIDE FOOD OR DRINKS: ONLY ITEMS PROVIDED BY THE BARBERSHOP MAY BE CONSUMED.',
+            houseRules2: 'DO NOT STAND NEAR THE BARBERS\' WORK STATIONS.',
+            houseRules3: 'DO NOT INTERRUPT BARBERS WHILE THEY ARE CUTTING SOMEONE ELSE\'S HAIR.',
+            houseRules4: 'Clients must stay in the WAITING AREA until it is their turn.',
+            houseRulesLink: 'See the full policies',
             payServicesText: 'This page does not charge or store payment details.',
             payReviewText: 'Nothing is charged on this page.',
             chooseAtLeastOne: 'Choose at least one service.',
@@ -451,6 +463,10 @@
             .bw-summary dt { color: var(--bw-muted); }
             .bw-summary dd { margin: 0; font-weight: 600; }
             .bw-pay { display: flex; gap: .6rem; align-items: center; padding: .75rem 1rem; border-radius: 14px; background: rgba(63,185,80,.1); border: 1px solid rgba(63,185,80,.3); font-size: .86rem; }
+            .bw-rules { padding: .75rem 1rem; border-radius: 14px; background: rgba(212,175,55,.08); border: 1px solid rgba(212,175,55,.45); font-size: .86rem; }
+            .bw-rules strong.bw-rules-title { display: block; margin-bottom: .35rem; }
+            .bw-rules ul { margin: 0 0 .4rem; padding-left: 1.1rem; }
+            .bw-rules a { color: inherit; font-weight: 600; }
             .bw-pay i { color: #3fb950; }
             .bw-notify { width: 100%; text-align: left; display: grid; gap: .55rem; padding: 1rem 1.1rem; border-radius: 14px; background: rgba(212,175,55,.08); border: 1px solid rgba(212,175,55,.45); font-size: .9rem; }
             .bw-notify-title { color: var(--bw-gold); font-size: 1rem; }
@@ -858,6 +874,16 @@
                 ${(() => { const remembered = (B().myAccount ? B().myAccount() : null); return remembered ? `<datalist id="bw-email-suggestions"><option value="${escapeHtml(remembered.email)}">${escapeHtml(remembered.name)}</option></datalist>` : '<datalist id="bw-email-suggestions"></datalist>'; })()}
                 <div class="bw-account" id="bw-account-suggest" hidden></div>
                 <div class="bw-pay"><i class="fas fa-store" aria-hidden="true"></i><span><strong>${t('payInPersonStrong')}</strong> ${t('payReviewText')}</span></div>
+                <div class="bw-rules">
+                    <strong class="bw-rules-title"><i class="fas fa-store" aria-hidden="true"></i> ${t('houseRulesTitle')}</strong>
+                    <ul>
+                        <li><strong>${t('houseRules1')}</strong></li>
+                        <li><strong>${t('houseRules2')}</strong></li>
+                        <li><strong>${t('houseRules3')}</strong></li>
+                        <li>${t('houseRules4')}</li>
+                    </ul>
+                    <a href="policies.html#r10" target="_blank" rel="noopener">${t('houseRulesLink')}</a>
+                </div>
                 ${vip ? `
                     <div class="bw-empty" style="justify-items:stretch;">
                         <strong>${t('vipTitle')}</strong>

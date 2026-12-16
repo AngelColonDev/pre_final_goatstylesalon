@@ -15,12 +15,42 @@
     if (latenciaMs != null && latenciaMs > 300 && i > 0) i--;
     return NIVELES_VEL[i];
   }
-  var PESO_PRIORIDAD = { urgente: 3, importante: 2, normal: 1 };
+  var TIPOS_MEMO = ['Aviso al cliente', 'Mal uso de la app', 'Pago', 'Deuda', 'Atraso', 'Cancelación', 'No se presentó', 'Otro'];
+  var ESTADOS_PAGO_MEMO = ['Pagó', 'Debe', 'Pago parcial', 'No aplica'];
+  function tonoTipoMemo(t) {
+    if (t === 'Deuda' || t === 'Mal uso de la app' || t === 'No se presentó') return 'error';
+    if (t === 'Atraso' || t === 'Cancelación') return 'warn';
+    if (t === 'Pago') return 'ok';
+    return 'info';
+  }
+  function tonoPagoMemo(e) {
+    if (e === 'Pagó') return 'ok';
+    if (e === 'Debe') return 'error';
+    if (e === 'Pago parcial') return 'warn';
+    return '';
+  }
+  // Resumen del expediente de un cliente a partir de sus memos: cuánto debe
+  // en total (la suma de «cuánto debe» — o del monto si no se anotó cuánto
+  // debe — en los memos con estado Debe o Pago parcial), atrasos,
+  // cancelaciones y veces que no se presentó.
+  function resumenClienteMemos(memos) {
+    var r = { debe: 0, atrasos: 0, cancelaciones: 0, noShow: 0, total: (memos || []).length };
+    (memos || []).forEach(function (m) {
+      if (m.estado_pago === 'Debe' || m.estado_pago === 'Pago parcial') {
+        var d = m.monto_debe != null ? Number(m.monto_debe) : (m.monto != null ? Number(m.monto) : 0);
+        if (!isNaN(d)) r.debe += d;
+      }
+      if (m.tipo_registro === 'Atraso') r.atrasos++;
+      if (m.tipo_registro === 'Cancelación') r.cancelaciones++;
+      if (m.tipo_registro === 'No se presentó') r.noShow++;
+    });
+    return r;
+  }
   function filtrarMemos(memos, f) {
     f = f || {};
     return (memos || []).filter(function (m) {
       if (f.texto) {
-        var hay = normalizarTexto((m.titulo || '') + ' ' + (m.mensaje || ''));
+        var hay = normalizarTexto((m.titulo || '') + ' ' + (m.mensaje || '') + ' ' + (m._cliente || '') + ' ' + (m.appointment_code || ''));
         if (hay.indexOf(normalizarTexto(f.texto)) === -1) return false;
       }
       var d = m.created_at ? new Date(m.created_at) : null;
@@ -33,8 +63,13 @@
       if (f.diaSemana != null && f.diaSemana !== '' && d && d.getDay() !== Number(f.diaSemana)) return false;
       if (f.mes != null && f.mes !== '' && d && (d.getMonth() + 1) !== Number(f.mes)) return false;
       if (f.anio != null && f.anio !== '' && d && d.getFullYear() !== Number(f.anio)) return false;
-      if (f.destinatario_tipo && m.destinatario_tipo !== f.destinatario_tipo) return false;
-      if (f.prioridad && m.prioridad !== f.prioridad) return false;
+      if (f.clienteTexto) {
+        if (normalizarTexto(m._cliente || '').indexOf(normalizarTexto(f.clienteTexto)) === -1) return false;
+      }
+      if (f.clienteId && String(m.client_id || '') !== String(f.clienteId)) return false;
+      if (f.tipoRegistro && m.tipo_registro !== f.tipoRegistro) return false;
+      if (f.estadoPago && m.estado_pago !== f.estadoPago) return false;
+      if (f.soloDeben && !(m.estado_pago === 'Debe' || m.estado_pago === 'Pago parcial')) return false;
       if (f.estado && m.estado !== f.estado) return false;
       if (f.etiqueta) {
         var et = (m.etiquetas || []).map(normalizarTexto);
@@ -46,10 +81,6 @@
   function ordenarMemos(memos, modo) {
     var arr = (memos || []).slice();
     if (modo === 'antiguo') arr.sort(function (a, b) { return new Date(a.created_at) - new Date(b.created_at); });
-    else if (modo === 'prioridad') arr.sort(function (a, b) {
-      var p = (PESO_PRIORIDAD[b.prioridad] || 0) - (PESO_PRIORIDAD[a.prioridad] || 0);
-      return p !== 0 ? p : new Date(b.created_at) - new Date(a.created_at);
-    });
     else arr.sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
     return arr;
   }
@@ -83,7 +114,8 @@
 
   window.GOATSupportSections = { _test: {
     veredictoVelocidad: veredictoVelocidad, normalizarTexto: normalizarTexto,
-    filtrarMemos: filtrarMemos, ordenarMemos: ordenarMemos, resaltar: resaltar
+    filtrarMemos: filtrarMemos, ordenarMemos: ordenarMemos, resaltar: resaltar,
+    resumenClienteMemos: resumenClienteMemos, TIPOS_MEMO: TIPOS_MEMO, ESTADOS_PAGO_MEMO: ESTADOS_PAGO_MEMO
   } };
 
   if (!window.GOATSupport || typeof window.GOATSupport.register !== 'function') return;
@@ -625,7 +657,8 @@
     });
   }
 
-  /* ============ Envío push compartido (memos / notificaciones) ============ */
+  /* ============ Envío push de la sección Notificaciones ============ */
+  // (Los memos NO usan nada de esto: son registro interno del cliente.)
   async function pushNtf(api, nid) {
     // OJO: api.client() es asíncrono — hay que esperarlo con await. Sin el
     // await, .functions cae sobre la promesa y el envío NUNCA ocurre (bug
@@ -728,47 +761,65 @@
   }
 
   /* ================================================================
-     6. MEMOS
+     6. MEMOS — REGISTRO INTERNO DEL CLIENTE (decisión de Ángel,
+     2026-12-16). Los memos NO se envían a nadie: son el expediente de
+     lo que pasa con cada cliente (avisos que se le dieron, mal uso de
+     la app, pagos, deudas, atrasos, cancelaciones, no-shows). No hay
+     «Enviar a», ni casilla de push, ni botón Enviar, ni lecturas: un
+     memo se GUARDA y queda en el expediente. Nada de esta sección crea
+     filas en notifications ni llama a send-push.
+     Seguridad: support_memos solo tiene política para super_admin
+     (is_super_admin()); los clientes no tienen ninguna política y no
+     pueden leer ni un memo.
      ================================================================ */
   function registrarMemos() {
     REG.register({
-      id: 'memos', title: 'Memos', icon: 'mail', color: '#d4af37',
+      id: 'memos', title: 'Memos', icon: 'notebook-pen', color: '#d4af37',
       render: async function (el, api) {
         cargando(el);
         var E = function (s) { return api.esc ? api.esc(s) : escLocal(s); };
         try {
           var profiles = await api.select('profiles', { columns: 'id,nombre,email,role,barber_id', limit: 200 });
-          var barberos = await api.select('barbers', { columns: 'id,name', limit: 100 });
-          var clientes = await api.select('clients', { columns: 'id,name', limit: 500 });
+          var clientes = await api.select('clients', { columns: 'id,name,phone,email', limit: 500 });
           var editando = null;
-          function opcionesPersona() {
-            var out = '';
-            barberos.forEach(function (b) { out += '<option value="barber:' + E(b.id) + '">💈 ' + E(b.name) + ' (barbero)</option>'; });
-            clientes.forEach(function (c) { out += '<option value="client:' + E(c.id) + '">👤 ' + E(c.name) + ' (cliente)</option>'; });
-            profiles.forEach(function (p) { out += '<option value="profile:' + E(p.id) + '">🔐 ' + E(p.nombre || p.email) + ' (cuenta)</option>'; });
-            return out;
+          var clienteSel = null;   // cliente escogido en el formulario
+          var histCliente = '';    // cliente abierto en el historial
+          var autorDe = function (m) {
+            var p = profiles.filter(function (x) { return String(x.id) === String(m.created_by || ''); })[0];
+            return p ? (p.nombre || p.email || 'Soporte') : 'Soporte';
+          };
+          var nombreCliente = function (m) {
+            var c = clientes.filter(function (x) { return String(x.id) === String(m.client_id || ''); })[0];
+            return c ? c.name : (m.destinatario_nombre || 'Sin cliente asignado');
+          };
+          var dinero = function (v) { return v == null || v === '' ? null : '$' + Number(v).toFixed(2); };
+          var fechaDe = function (m) { return m.fecha_hecho || (m.created_at ? String(m.created_at).slice(0, 10) : ''); };
+          function filaMemo(m, conHistorial) {
+            var partes = [];
+            var montoTxt = dinero(m.monto);
+            if (montoTxt) partes.push('Monto: ' + montoTxt);
+            if ((m.estado_pago === 'Debe' || m.estado_pago === 'Pago parcial') && m.monto_debe != null) partes.push('Debe: ' + dinero(m.monto_debe));
+            if (m.appointment_code) partes.push('Cita ' + m.appointment_code);
+            return filaUI({ cls: 'cs-memo-row', lead: 'notebook-pen', leadTone: m.tipo_registro ? tonoTipoMemo(m.tipo_registro) : '',
+              title: E(nombreCliente(m)) + ' ' + (m.tipo_registro ? chip(m.tipo_registro, tonoTipoMemo(m.tipo_registro)) : chip('Registro anterior', '')) + ' ' + (m.estado_pago ? chip(m.estado_pago, tonoPagoMemo(m.estado_pago)) : '') + (m.estado === 'archivado' ? ' ' + chip('Archivado', '') : ''),
+              meta: E(fechaDe(m)) + ' · Escrito por ' + E(autorDe(m)) + ' · ' + api.fmtFechaHora(m.created_at),
+              body: E(m.mensaje || m.titulo || '') + (partes.length ? '<div class="cs-tags">' + partes.map(function (t) { return '<span class="cs-tag">' + E(t) + '</span>'; }).join(' ') + '</div>' : ''),
+              actions: (conHistorial && m.client_id ? btn('Historial', 'data-memo-hist="' + E(m.client_id) + '"', 'ghost', 'history') : '') +
+                btn('Editar', 'data-memo-edit="' + E(m.id) + '"', 'ghost', 'pencil') +
+                (m.estado !== 'archivado' ? btn('Archivar', 'data-memo-arch="' + E(m.id) + '"', 'ghost', 'archive') : '') +
+                btn('Eliminar', 'data-memo-del="' + E(m.id) + '"', 'danger-ghost', 'trash-2') });
           }
+          var memosCache = [];
           async function pintarLista() {
-            var memos = (await api.select('support_memos', { order: 'created_at', ascending: false, limit: 200 }))
+            memosCache = (await api.select('support_memos', { order: 'created_at', ascending: false, limit: 200 }))
               .filter(function (m) { return !m.deleted_at; });
             var count = el.querySelector('#cs-memo-count');
-            if (count) count.textContent = memos.length + (memos.length === 1 ? ' memo' : ' memos');
+            if (count) count.textContent = memosCache.length + (memosCache.length === 1 ? ' memo' : ' memos');
             var box = el.querySelector('#cs-memo-list');
-            box.innerHTML = memos.length ? memos.map(function (m) {
-              return filaUI({ cls: 'cs-memo-row', lead: 'mail', leadTone: tonoPrioridad(m.prioridad),
-                title: E(m.titulo) + ' ' + chip(m.prioridad, tonoPrioridad(m.prioridad)) + ' ' + chip(m.estado, tonoEstado(m.estado)),
-                meta: 'Para: ' + E(m.destinatario_nombre || m.destinatario_tipo) + ' · ' + api.fmtFechaHora(m.created_at),
-                body: (m.etiquetas && m.etiquetas.length) ? '<span class="cs-tags">' + m.etiquetas.map(function (t) { return '<span class="cs-tag">#' + E(t) + '</span>'; }).join(' ') + '</span>' : '',
-                actions: btn('Editar', 'data-memo-edit="' + E(m.id) + '"', 'ghost', 'pencil') +
-                  btn('Duplicar', 'data-memo-dup="' + E(m.id) + '"', 'ghost', 'copy') +
-                  btn('Lecturas', 'data-memo-reads="' + E(m.id) + '"', 'ghost', 'eye') +
-                  (m.estado !== 'archivado' ? btn('Archivar', 'data-memo-arch="' + E(m.id) + '"', 'ghost', 'archive') : '') +
-                  btn('Eliminar', 'data-memo-del="' + E(m.id) + '"', 'danger-ghost', 'trash-2'),
-                after: '<div data-memo-reads-box="' + E(m.id) + '"></div>' });
-            }).join('') : vacio('mail', 'No hay memos todavía.');
-            function buscarMemo(id) { return memos.filter(function (x) { return String(x.id) === String(id); })[0]; }
+            box.innerHTML = memosCache.length ? memosCache.map(function (m) { return filaMemo(m, true); }).join('') : vacio('notebook-pen', 'No hay memos todavía.');
+            function buscarMemo(id) { return memosCache.filter(function (x) { return String(x.id) === String(id); })[0]; }
             box.querySelectorAll('[data-memo-edit]').forEach(function (b) { b.addEventListener('click', function () { var m = buscarMemo(b.getAttribute('data-memo-edit')); if (m) rellenar(m); }); });
-            box.querySelectorAll('[data-memo-dup]').forEach(function (b) { b.addEventListener('click', async function () { var m = buscarMemo(b.getAttribute('data-memo-dup')); if (!m) return; var copia = Object.assign({}, m); delete copia.id; delete copia.created_at; delete copia.updated_at; copia.titulo = m.titulo + ' (copia)'; copia.estado = 'borrador'; await conCarga(b, async function () { await api.insert('support_memos', copia); api.toast('Memo duplicado como borrador ✅', 'success'); pintarLista(); }); }); });
+            box.querySelectorAll('[data-memo-hist]').forEach(function (b) { b.addEventListener('click', function () { histCliente = b.getAttribute('data-memo-hist'); var sel = el.querySelector('#cs-memo-hist-cliente'); if (sel) sel.value = histCliente; pintarHistorial(); var h = el.querySelector('#cs-memo-hist'); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); });
             box.querySelectorAll('[data-memo-arch]').forEach(function (b) { b.addEventListener('click', async function () { await conCarga(b, async function () { await api.update('support_memos', { estado: 'archivado', updated_at: new Date().toISOString() }, [['id', b.getAttribute('data-memo-arch')]]); api.toast('Memo archivado.', 'info'); pintarLista(); }); }); });
             box.querySelectorAll('[data-memo-del]').forEach(function (b) { b.addEventListener('click', async function () {
               var id = b.getAttribute('data-memo-del');
@@ -783,90 +834,146 @@
                 } catch (e) { api.toast('No se pudo enviar el memo a la papelera.', 'error'); b.insertAdjacentHTML('afterend', detalles(e)); }
               });
             }); });
-            box.querySelectorAll('[data-memo-reads]').forEach(function (b) { b.addEventListener('click', async function () {
-              var id = b.getAttribute('data-memo-reads'); var idEsc = (typeof CSS !== 'undefined' && CSS.escape) ? CSS.escape(id) : String(id).replace(/"/g, '');
-              var destino = box.querySelector('[data-memo-reads-box="' + idEsc + '"]') || box.querySelector('[data-memo-reads-box]');
-              var m = buscarMemo(id);
-              try { var reads = await api.select('memo_reads', { eq: [['memo_id', id]], order: 'leido_at', ascending: false, limit: 200 });
-                destino.innerHTML = reads.length ? '<div class="cs-subpanel">' + reads.map(function (r) { return '<div class="cs-read-row">' + ic('eye') + '<span>' + E(r.lector) + '</span><small>' + api.fmtFechaHora(r.leido_at) + '</small></div>'; }).join('') + '</div>'
-                  : '<p><small>' + (m && m.estado === 'enviado' ? 'Aún no lo ha leído nadie.' : 'Este memo está en borrador; todavía no registra lecturas.') + '</small></p>';
-              } catch (e) { destino.innerHTML = errBox(api, e, 'No se pudieron cargar las lecturas.'); }
+            pintarHistorial();
+          }
+          function pintarHistorial() {
+            var box = el.querySelector('#cs-memo-hist');
+            if (!box) return;
+            if (!histCliente) { box.innerHTML = vacio('history', 'Escoge un cliente para ver su historial de memos.'); return; }
+            var c = clientes.filter(function (x) { return String(x.id) === String(histCliente); })[0];
+            var suyos = memosCache.filter(function (m) { return String(m.client_id || '') === String(histCliente); })
+              .sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
+            var r = resumenClienteMemos(suyos);
+            box.innerHTML =
+              '<div class="cs-metrics">' +
+              metrica('Cliente', E(c ? c.name : histCliente)) +
+              metrica('Debe en total', r.debe ? '$' + r.debe.toFixed(2) : '$0.00', { cls: r.debe ? 'error' : '' }) +
+              metrica('Atrasos', r.atrasos) +
+              metrica('Cancelaciones', r.cancelaciones) +
+              metrica('No se presentó', r.noShow) +
+              '</div>' +
+              (suyos.length ? suyos.map(function (m) { return filaMemo(m, false); }).join('') : vacio('notebook-pen', 'Este cliente no tiene memos todavía.'));
+          }
+          function hoyLocal() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+          function pintarResultadosCliente(q) {
+            var box = el.querySelector('#cs-memo-cliente-resultados');
+            if (!box) return;
+            var nq = normalizarTexto(q || '');
+            if (!nq) { box.innerHTML = ''; return; }
+            var hallados = clientes.filter(function (c) {
+              return normalizarTexto(c.name || '').indexOf(nq) !== -1 || normalizarTexto(c.phone || '').indexOf(nq) !== -1 || normalizarTexto(c.email || '').indexOf(nq) !== -1;
+            }).slice(0, 8);
+            box.innerHTML = hallados.length ? hallados.map(function (c) {
+              return '<button type="button" class="cs-cliente-op" data-cliente-pick="' + E(c.id) + '">👤 ' + E(c.name) + ' <small>' + E(c.phone || c.email || '') + '</small></button>';
+            }).join('') : '<p><small>Sin clientes con ese dato. Revisa el nombre, el teléfono o el correo.</small></p>';
+            box.querySelectorAll('[data-cliente-pick]').forEach(function (b) { b.addEventListener('click', function () {
+              var c = clientes.filter(function (x) { return String(x.id) === String(b.getAttribute('data-cliente-pick')); })[0];
+              if (!c) return;
+              clienteSel = c;
+              el.querySelector('#cs-memo-cliente').value = c.name;
+              box.innerHTML = '<p><small>Cliente: <strong>' + E(c.name) + '</strong> ✔</small></p>';
             }); });
+          }
+          function toggleDebe() {
+            var ep = el.querySelector('#cs-memo-estado-pago').value;
+            el.querySelector('#cs-memo-debe-wrap').style.display = (ep === 'Debe' || ep === 'Pago parcial') ? '' : 'none';
           }
           function rellenar(m) {
             editando = m.id;
-            el.querySelector('#cs-memo-titulo').value = m.titulo || '';
-            el.querySelector('#cs-memo-mensaje').value = m.mensaje || '';
-            el.querySelector('#cs-memo-tipo').value = m.destinatario_tipo || 'clientes';
-            if (m.destinatario_tipo === 'persona' && m.destinatario_id) el.querySelector('#cs-memo-persona').value = m.destinatario_id;
-            el.querySelector('#cs-memo-prioridad').value = m.prioridad || 'normal';
-            el.querySelector('#cs-memo-etiquetas').value = (m.etiquetas || []).join(', ');
+            clienteSel = clientes.filter(function (x) { return String(x.id) === String(m.client_id || ''); })[0] || null;
+            el.querySelector('#cs-memo-cliente').value = clienteSel ? clienteSel.name : '';
+            el.querySelector('#cs-memo-cliente-resultados').innerHTML = clienteSel ? '<p><small>Cliente: <strong>' + E(clienteSel.name) + '</strong> ✔</small></p>' : '';
+            el.querySelector('#cs-memo-tipo-registro').value = m.tipo_registro || 'Otro';
+            el.querySelector('#cs-memo-estado-pago').value = m.estado_pago || 'No aplica';
+            el.querySelector('#cs-memo-monto').value = m.monto != null ? m.monto : '';
+            el.querySelector('#cs-memo-debe').value = m.monto_debe != null ? m.monto_debe : '';
+            el.querySelector('#cs-memo-cita').value = m.appointment_code || '';
+            el.querySelector('#cs-memo-fecha').value = m.fecha_hecho || hoyLocal();
+            el.querySelector('#cs-memo-nota').value = m.mensaje || '';
             el.querySelector('#cs-memo-form-title').textContent = 'Editando memo';
-            togglePersona(); window.scrollTo(0, 0);
+            el.querySelector('#cs-memo-guardar').textContent = 'Guardar cambios';
+            toggleDebe();
+            window.scrollTo(0, 0);
           }
-          function togglePersona() { var t = el.querySelector('#cs-memo-tipo').value; el.querySelector('#cs-memo-persona-wrap').style.display = t === 'persona' ? '' : 'none'; }
+          function limpiarForm() {
+            editando = null; clienteSel = null;
+            ['#cs-memo-cliente', '#cs-memo-monto', '#cs-memo-debe', '#cs-memo-cita', '#cs-memo-nota'].forEach(function (s) { var n = el.querySelector(s); if (n) n.value = ''; });
+            el.querySelector('#cs-memo-cliente-resultados').innerHTML = '';
+            el.querySelector('#cs-memo-tipo-registro').value = 'Aviso al cliente';
+            el.querySelector('#cs-memo-estado-pago').value = 'No aplica';
+            el.querySelector('#cs-memo-fecha').value = hoyLocal();
+            el.querySelector('#cs-memo-form-title').textContent = 'Nuevo memo';
+            el.querySelector('#cs-memo-guardar').textContent = 'Guardar memo';
+            toggleDebe();
+          }
           el.innerHTML = '<div class="cs-split">' +
             panel({ icon: 'square-pen', title: 'Nuevo memo', titleId: 'cs-memo-form-title', body:
+              '<p class="cs-memo-note">Registro interno del cliente: <strong>no se le envía a nadie</strong>. Queda en su expediente del panel.</p>' +
               '<div class="cs-form">' +
-              campo('Título', '<input id="cs-memo-titulo" placeholder="Título del memo">', { cls: 'full' }) +
-              campo('Mensaje', '<textarea id="cs-memo-mensaje" rows="4" placeholder="Mensaje…"></textarea>', { cls: 'full' }) +
-              campo('Enviar a', '<select id="cs-memo-tipo"><option value="clientes">Todos los clientes</option><option value="barberos">Todos los barberos</option><option value="persona">Una persona</option></select>') +
-              campo('Prioridad', '<select id="cs-memo-prioridad"><option value="normal">Normal</option><option value="importante">Importante</option><option value="urgente">Urgente</option></select>') +
-              campo('Persona', '<select id="cs-memo-persona">' + opcionesPersona() + '</select>', { cls: 'full', id: 'cs-memo-persona-wrap', hidden: true }) +
-              campo('Etiquetas', '<input id="cs-memo-etiquetas" placeholder="Etiquetas">', { cls: 'full', hint: 'Sepáralas con comas' }) +
-              campo('Imagen (opcional)', '<input type="file" id="cs-memo-imagen" accept="image/*">', { cls: 'full' }) +
-              '<div class="cs-form-actions">' + btn('Guardar borrador', 'id="cs-memo-borrador"', 'ghost') + btn('Enviar', 'id="cs-memo-enviar"', 'primary', 'send') + '</div>' +
+              campo('Cliente *', '<input id="cs-memo-cliente" placeholder="Busca por nombre, teléfono o correo…" autocomplete="off"><div id="cs-memo-cliente-resultados"></div>', { cls: 'full' }) +
+              campo('Tipo', '<select id="cs-memo-tipo-registro">' + TIPOS_MEMO.map(function (t) { return '<option value="' + t + '">' + t + '</option>'; }).join('') + '</select>') +
+              campo('Estado de pago', '<select id="cs-memo-estado-pago">' + ESTADOS_PAGO_MEMO.map(function (t) { return '<option value="' + t + '">' + t + '</option>'; }).join('') + '</select>') +
+              campo('Monto ($)', '<input id="cs-memo-monto" type="number" min="0" step="0.01" placeholder="0.00">') +
+              campo('Cuánto debe ($)', '<input id="cs-memo-debe" type="number" min="0" step="0.01" placeholder="0.00">', { id: 'cs-memo-debe-wrap', hidden: true }) +
+              campo('Cita relacionada (opcional)', '<input id="cs-memo-cita" placeholder="GS-000000" maxlength="12">') +
+              campo('Fecha del hecho', '<input id="cs-memo-fecha" type="date">') +
+              campo('Nota', '<textarea id="cs-memo-nota" rows="4" placeholder="Qué pasó con este cliente…"></textarea>', { cls: 'full' }) +
+              '<div class="cs-form-actions">' + btn('Guardar memo', 'id="cs-memo-guardar"', 'primary', 'save') + btn('Limpiar', 'id="cs-memo-limpiar"', 'ghost', 'eraser') + '</div>' +
               '</div>' }) +
-            panel({ icon: 'mail', title: 'Memos', actions: '<span id="cs-memo-count" class="cs-panel-count"></span>', flush: true, body: '<div id="cs-memo-list"></div>' }) +
+            panel({ icon: 'notebook-pen', title: 'Memos', actions: '<span id="cs-memo-count" class="cs-panel-count"></span>', flush: true, body: '<div id="cs-memo-list"></div>' }) +
             '</div>' +
+            panel({ icon: 'history', title: 'Historial por cliente', body:
+              campo('Cliente', '<select id="cs-memo-hist-cliente"><option value="">— Escoge un cliente —</option>' + clientes.map(function (c) { return '<option value="' + E(c.id) + '">' + E(c.name) + '</option>'; }).join('') + '</select>', { cls: 'full' }) +
+              '<div id="cs-memo-hist"></div>' }) +
             '<div id="cs-memo-buscar"></div>';
-          el.querySelector('#cs-memo-tipo').addEventListener('change', togglePersona);
-          async function guardar(enviar, btnEl) {
+          el.querySelector('#cs-memo-fecha').value = hoyLocal();
+          el.querySelector('#cs-memo-cliente').addEventListener('input', function (ev) { clienteSel = null; pintarResultadosCliente(ev.target.value); });
+          el.querySelector('#cs-memo-estado-pago').addEventListener('change', toggleDebe);
+          el.querySelector('#cs-memo-limpiar').addEventListener('click', limpiarForm);
+          el.querySelector('#cs-memo-hist-cliente').addEventListener('change', function (ev) { histCliente = ev.target.value; pintarHistorial(); });
+          el.querySelector('#cs-memo-guardar').addEventListener('click', async function (ev) {
+            var btnEl = ev.currentTarget;
             await conCarga(btnEl, async function () {
-              var tipo = el.querySelector('#cs-memo-tipo').value;
-              var personaVal = el.querySelector('#cs-memo-persona').value;
-              var personaNombre = '';
-              if (tipo === 'persona') { var sel = el.querySelector('#cs-memo-persona'); personaNombre = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent.replace(/^[^\s]+\s/, '') : ''; }
+              if (!clienteSel) { api.toast('Escoge el cliente del memo (es obligatorio).', 'warning'); return; }
+              var nota = el.querySelector('#cs-memo-nota').value.trim();
+              if (!nota) { api.toast('Escribe la nota del memo.', 'warning'); return; }
+              var tipo = el.querySelector('#cs-memo-tipo-registro').value;
+              var estadoPago = el.querySelector('#cs-memo-estado-pago').value;
+              var montoTxt = el.querySelector('#cs-memo-monto').value.trim();
+              var debeTxt = el.querySelector('#cs-memo-debe').value.trim();
+              var conDeuda = estadoPago === 'Debe' || estadoPago === 'Pago parcial';
               var fila = {
-                titulo: el.querySelector('#cs-memo-titulo').value.trim(),
-                mensaje: el.querySelector('#cs-memo-mensaje').value.trim(),
-                destinatario_tipo: tipo,
-                destinatario_id: tipo === 'persona' ? personaVal : null,
-                destinatario_nombre: tipo === 'persona' ? personaNombre : (tipo === 'clientes' ? 'Todos los clientes' : 'Todos los barberos'),
-                prioridad: el.querySelector('#cs-memo-prioridad').value,
-                etiquetas: el.querySelector('#cs-memo-etiquetas').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean),
-                estado: enviar ? 'enviado' : 'borrador',
+                titulo: tipo + ' — ' + clienteSel.name,
+                mensaje: nota,
+                client_id: clienteSel.id,
+                tipo_registro: tipo,
+                estado_pago: estadoPago,
+                monto: montoTxt === '' ? null : Number(montoTxt),
+                monto_debe: conDeuda ? (debeTxt === '' ? (montoTxt === '' ? null : Number(montoTxt)) : Number(debeTxt)) : null,
+                appointment_code: el.querySelector('#cs-memo-cita').value.trim().toUpperCase() || null,
+                fecha_hecho: el.querySelector('#cs-memo-fecha').value || hoyLocal(),
                 updated_at: new Date().toISOString()
               };
-              if (!fila.titulo || !fila.mensaje) { api.toast('Escribe el título y el mensaje.', 'warning'); return; }
-              var fileInput = el.querySelector('#cs-memo-imagen');
-              var id = editando || uid('memo');
-              if (fileInput && fileInput.files && fileInput.files[0]) {
-                var f = fileInput.files[0]; var path = 'memos/' + id + '/' + f.name;
-                var up = await api.client().storage.from('soporte-adjuntos').upload(path, f);
-                if (up && up.error) throw up.error;
-                var pub = api.client().storage.from('soporte-adjuntos').getPublicUrl(path);
-                fila.imagen_url = (pub && pub.data && pub.data.publicUrl) || path;
+              var id;
+              if (editando) { id = editando; await api.update('support_memos', fila, [['id', editando]]); }
+              else {
+                fila.estado = 'registrado';
+                fila.created_by = sesionId(api);
+                var creada = await api.insert('support_memos', fila);
+                id = creada && creada[0] ? creada[0].id : null;
               }
-              if (editando) { await api.update('support_memos', fila, [['id', editando]]); }
-              else { fila.id = id; fila.created_by = sesionId(api); await api.insert('support_memos', fila); }
-              await api.audit(enviar ? 'memo.send' : 'memo.save', { id: id, titulo: fila.titulo });
-              // Los memos son registros INTERNOS del panel (decisión de Ángel,
-              // 2026-12-16): NO se envían a nadie. Aquí ya no se dispara
-              // ningún aviso ni push desde un memo.
-              api.toast(enviar ? 'Memo enviado ✅' : 'Borrador guardado ✅', 'success');
-              editando = null; el.querySelector('#cs-memo-form-title').textContent = 'Nuevo memo';
-              el.querySelector('#cs-memo-titulo').value = ''; el.querySelector('#cs-memo-mensaje').value = '';
+              await api.audit(editando ? 'memo.update' : 'memo.save', { id: id, cliente: clienteSel.id, tipo: tipo });
+              api.toast('Memo guardado en el expediente ✅', 'success');
+              limpiarForm();
               pintarLista();
             }).catch(function (e) { api.toast('No se pudo guardar el memo.', 'error'); });
-          }
-          el.querySelector('#cs-memo-borrador').addEventListener('click', function (ev) { guardar(false, ev.currentTarget); });
-          el.querySelector('#cs-memo-enviar').addEventListener('click', function (ev) { guardar(true, ev.currentTarget); });
+          });
           await pintarLista();
-          // El buscador vive dentro de esta misma sección: se monta con la
-          // lista ya cargada (misma consulta amplia de la antigua sección).
+          // El buscador vive dentro de esta misma sección, con la lista ya
+          // cargada y los nombres de cliente resueltos.
           var memosBuscador = (await api.select('support_memos', { order: 'created_at', ascending: false, limit: 500 }))
             .filter(function (m) { return !m.deleted_at; });
+          memosBuscador.forEach(function (m) { m._cliente = nombreCliente(m); });
           montarBuscadorMemos(el.querySelector('#cs-memo-buscar'), api, memosBuscador);
         } catch (e) { el.innerHTML = errBox(api, e, 'No se pudo cargar la sección de memos.'); }
       }
@@ -874,12 +981,10 @@
   }
 
   /* ================================================================
-     7. BUSCAR MEMOS — vive DENTRO de la sección Memos
-     (decisión de Ángel, 2026-12-16: ya no es una sección aparte).
-     montarBuscadorMemos pinta el buscador en el contenedor que le
-     pasa Memos, con la lista que esa sección ya cargó (support_memos,
-     created_at desc, límite 500, sin borrados). Se conservan todos
-     los ids cs-bm-*, los filtros y la exportación CSV/PDF.
+     7. BUSCAR MEMOS — vive DENTRO de la sección Memos.
+     Filtros del registro del cliente: Cliente, Tipo y Estado de pago,
+     más «Solo los que deben» (reemplazan los viejos filtros «Para»).
+     Se conservan los ids cs-bm-* y la exportación CSV/PDF.
      ================================================================ */
   function montarBuscadorMemos(contenedor, api, memos) {
     var E = function (s) { return api.esc ? api.esc(s) : escLocal(s); };
@@ -900,10 +1005,11 @@
         campo('Año', '<input type="number" id="cs-bm-anio" placeholder="2026">') +
         campo('Día', '<select id="cs-bm-dia"><option value="">Cualquiera</option><option value="0">Domingo</option><option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option><option value="4">Jueves</option><option value="5">Viernes</option><option value="6">Sábado</option></select>') +
         campo('Mes', '<select id="cs-bm-mes"><option value="">Cualquiera</option>' + ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'].map(function (mn, i) { return '<option value="' + (i + 1) + '">' + mn + '</option>'; }).join('') + '</select>') +
-        campo('Para', '<select id="cs-bm-tipo"><option value="">Todos</option><option value="clientes">Clientes</option><option value="barberos">Barberos</option><option value="persona">Una persona</option></select>') +
-        campo('Prioridad', '<select id="cs-bm-prio"><option value="">Todas</option><option value="normal">Normal</option><option value="importante">Importante</option><option value="urgente">Urgente</option></select>') +
-        campo('Estado', '<select id="cs-bm-estado"><option value="">Todos</option><option value="borrador">Borrador</option><option value="enviado">Enviado</option><option value="archivado">Archivado</option></select>') +
-        campo('Orden', '<select id="cs-bm-orden"><option value="reciente">Más reciente</option><option value="antiguo">Más antiguo</option><option value="prioridad">Por prioridad</option></select>') +
+        campo('Cliente', '<input id="cs-bm-cliente" placeholder="Nombre del cliente">') +
+        campo('Tipo', '<select id="cs-bm-tipo-registro"><option value="">Todos</option>' + TIPOS_MEMO.map(function (t) { return '<option value="' + t + '">' + t + '</option>'; }).join('') + '</select>') +
+        campo('Estado de pago', '<select id="cs-bm-estado-pago"><option value="">Todos</option>' + ESTADOS_PAGO_MEMO.map(function (t) { return '<option value="' + t + '">' + t + '</option>'; }).join('') + '</select>') +
+        campo('Solo los que deben', '<input type="checkbox" id="cs-bm-solo-deben">') +
+        campo('Orden', '<select id="cs-bm-orden"><option value="reciente">Más reciente</option><option value="antiguo">Más antiguo</option></select>') +
         campo('Etiqueta', '<input id="cs-bm-etiqueta" placeholder="Etiqueta (ej.: pagos)">', { cls: 'full' }) +
         '</div></details>' +
         '</div>' +
@@ -913,8 +1019,11 @@
             return { texto: contenedor.querySelector('#cs-bm-texto').value.trim(), fechaExacta: contenedor.querySelector('#cs-bm-fecha').value || undefined,
               desde: contenedor.querySelector('#cs-bm-desde').value || undefined, hasta: contenedor.querySelector('#cs-bm-hasta').value || undefined,
               diaSemana: contenedor.querySelector('#cs-bm-dia').value, mes: contenedor.querySelector('#cs-bm-mes').value,
-              anio: contenedor.querySelector('#cs-bm-anio').value || undefined, destinatario_tipo: contenedor.querySelector('#cs-bm-tipo').value || undefined,
-              prioridad: contenedor.querySelector('#cs-bm-prio').value || undefined, estado: contenedor.querySelector('#cs-bm-estado').value || undefined,
+              anio: contenedor.querySelector('#cs-bm-anio').value || undefined,
+              clienteTexto: contenedor.querySelector('#cs-bm-cliente').value.trim() || undefined,
+              tipoRegistro: contenedor.querySelector('#cs-bm-tipo-registro').value || undefined,
+              estadoPago: contenedor.querySelector('#cs-bm-estado-pago').value || undefined,
+              soloDeben: contenedor.querySelector('#cs-bm-solo-deben').checked,
               etiqueta: contenedor.querySelector('#cs-bm-etiqueta').value.trim() || undefined };
           }
           function pintar() {
@@ -922,31 +1031,35 @@
             ultimos = ordenarMemos(filtrarMemos(memos, f), contenedor.querySelector('#cs-bm-orden').value);
             contenedor.querySelector('#cs-bm-count').textContent = ultimos.length + ' resultado' + (ultimos.length === 1 ? '' : 's');
             contenedor.querySelector('#cs-bm-list').innerHTML = ultimos.length ? ultimos.map(function (m) {
-              var tit = resaltar(m.titulo, f.texto); var msg = resaltar(m.mensaje, f.texto);
-              return filaUI({ cls: 'cs-bm-row', lead: 'mail', leadTone: 'gray',
-                title: (tit || E(m.titulo)) + ' ' + chip(m.prioridad, tonoPrioridad(m.prioridad)) + ' ' + chip(m.estado, tonoEstado(m.estado)),
-                meta: 'Para: ' + E(m.destinatario_nombre || m.destinatario_tipo) + ' · ' + api.fmtFechaHora(m.created_at),
-                body: (msg || E(m.mensaje)) });
+              var tit = resaltar(m._cliente || '', f.texto); var msg = resaltar(m.mensaje, f.texto);
+              var partes = [];
+              if (m.monto != null) partes.push('Monto: $' + Number(m.monto).toFixed(2));
+              if ((m.estado_pago === 'Debe' || m.estado_pago === 'Pago parcial') && m.monto_debe != null) partes.push('Debe: $' + Number(m.monto_debe).toFixed(2));
+              if (m.appointment_code) partes.push('Cita ' + m.appointment_code);
+              return filaUI({ cls: 'cs-bm-row', lead: 'notebook-pen', leadTone: m.tipo_registro ? tonoTipoMemo(m.tipo_registro) : 'gray',
+                title: (tit || E(m._cliente || 'Sin cliente asignado')) + ' ' + (m.tipo_registro ? chip(m.tipo_registro, tonoTipoMemo(m.tipo_registro)) : chip('Registro anterior', '')) + ' ' + (m.estado_pago ? chip(m.estado_pago, tonoPagoMemo(m.estado_pago)) : ''),
+                meta: (m.fecha_hecho || (m.created_at ? String(m.created_at).slice(0, 10) : '')) + ' · ' + api.fmtFechaHora(m.created_at),
+                body: (msg || E(m.mensaje || '')) + (partes.length ? '<div class="cs-tags">' + partes.map(function (t) { return '<span class="cs-tag">' + E(t) + '</span>'; }).join(' ') + '</div>' : '') });
             }).join('') : vacio('search', 'No se encontraron memos con esos filtros.');
           }
-          ['#cs-bm-texto','#cs-bm-fecha','#cs-bm-desde','#cs-bm-hasta','#cs-bm-dia','#cs-bm-mes','#cs-bm-anio','#cs-bm-tipo','#cs-bm-prio','#cs-bm-estado','#cs-bm-orden','#cs-bm-etiqueta'].forEach(function (sel) {
+          ['#cs-bm-texto','#cs-bm-fecha','#cs-bm-desde','#cs-bm-hasta','#cs-bm-dia','#cs-bm-mes','#cs-bm-anio','#cs-bm-cliente','#cs-bm-tipo-registro','#cs-bm-estado-pago','#cs-bm-solo-deben','#cs-bm-orden','#cs-bm-etiqueta'].forEach(function (sel) {
             var n = contenedor.querySelector(sel); if (n) { n.addEventListener('input', pintar); n.addEventListener('change', pintar); }
           });
           contenedor.querySelector('#cs-bm-limpiar').addEventListener('click', function () {
-            contenedor.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+            contenedor.querySelectorAll('input').forEach(function (i) { i.value = ''; i.checked = false; });
             contenedor.querySelectorAll('select').forEach(function (s) { s.value = s.id === 'cs-bm-orden' ? 'reciente' : ''; });
             pintar();
           });
           contenedor.querySelector('#cs-bm-csv').addEventListener('click', function () {
-            var csv = 'titulo,mensaje,para,prioridad,estado,fecha\n' + ultimos.map(function (m) {
-              return [m.titulo, m.mensaje, m.destinatario_nombre || m.destinatario_tipo, m.prioridad, m.estado, m.created_at].map(function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(',');
+            var csv = 'cliente,tipo,estado_pago,monto,debe,cita,fecha_hecho,nota,creado\n' + ultimos.map(function (m) {
+              return [m._cliente || '', m.tipo_registro || '', m.estado_pago || '', m.monto == null ? '' : m.monto, m.monto_debe == null ? '' : m.monto_debe, m.appointment_code || '', m.fecha_hecho || '', m.mensaje || '', m.created_at].map(function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(',');
             }).join('\n');
             descargar('memos.csv', '﻿' + csv, 'text/csv;charset=utf-8'); api.toast('CSV descargado ✅', 'success');
           });
           contenedor.querySelector('#cs-bm-pdf').addEventListener('click', function () {
             var w = window.open('', '_blank');
             if (!w) { api.toast('El navegador bloqueó la ventana del PDF.', 'warning'); return; }
-            w.document.write('<html><head><title>Memos — GOAT Style Salon</title></head><body><h1>Memos</h1>' + ultimos.map(function (m) { return '<h3>' + E(m.titulo) + '</h3><p>' + E(m.mensaje) + '</p><p><small>' + E(m.destinatario_nombre || '') + ' · ' + api.fmtFechaHora(m.created_at) + '</small></p><hr>'; }).join('') + '<script>window.print()<\/script></body></html>');
+            w.document.write('<html><head><title>Memos — GOAT Style Salon</title></head><body><h1>Memos (registro interno de clientes)</h1>' + ultimos.map(function (m) { return '<h3>' + E(m._cliente || 'Sin cliente asignado') + ' — ' + E(m.tipo_registro || 'Registro anterior') + '</h3><p>' + E(m.mensaje || '') + '</p><p><small>' + E(m.estado_pago || '') + (m.monto != null ? ' · Monto $' + Number(m.monto).toFixed(2) : '') + (m.monto_debe != null ? ' · Debe $' + Number(m.monto_debe).toFixed(2) : '') + (m.appointment_code ? ' · Cita ' + E(m.appointment_code) : '') + ' · ' + api.fmtFechaHora(m.created_at) + '</small></p><hr>'; }).join('') + '<script>window.print()<\/script></body></html>');
             w.document.close();
           });
     pintar();

@@ -17,6 +17,7 @@
         calView: 'week', calDate: null, calBarber: 'all',
         apptQuick: 'today', apptBarber: 'all', apptService: 'all', apptStatus: 'all', apptSearch: '',
         clientSearch: '', clientId: null, scheduleBarber: null, reportRange: '30', reportBarber: 'all', reportFrom: '', reportTo: '',
+        drinkRange: 'month', drinkFrom: '', drinkTo: '', drinkDetail: null,
         reviewFilter: 'all', search: '',
         notifyTitle: '', notifyBody: '', notifyMode: 'one', notifyCode: '', notifySelect: '',
         transferFilter: 'pending'
@@ -1478,6 +1479,217 @@
     }
 
     // ---------------------------------------------------------------------
+    // BEBIDAS — reporte de gasto en bebidas de cortesía (SOLO admin).
+    //
+    // Las bebidas ya se guardan en cada cita (appointments.drink; catálogo
+    // DRINKS de booking-engine.js): aquí NO se toca cómo se reserva, solo se
+    // cuenta. Cuentan ÚNICAMENTE las citas en las que el cliente vino de
+    // verdad: estado APROBADA o COMPLETADA con bebida. Las citas creadas a
+    // mano por el personal (walk-in, source 'manual') nacen APROBADA, así
+    // que entran por el mismo filtro. Fuera: PENDIENTE, CANCELADA,
+    // RECHAZADA y NO_SHOW, y toda cita sin bebida.
+    //
+    // Los datos salen de la RPC drink_report (migración 20261216160000),
+    // que en el SERVIDOR exige is_admin()/is_super_admin(): ocultar el
+    // botón no sería protección. La foto de identificación (drink_id_url)
+    // no se pide ni se muestra en este reporte. Si la migración aún no se
+    // aplicó, la sección degrada a contar con los datos locales del panel
+    // (mismas reglas) y lo dice en pantalla.
+    // ---------------------------------------------------------------------
+    const DRINK_STATUSES = ['APROBADA', 'COMPLETADA'];
+    const drinkNames = () => {
+        try { const list = (B().DRINKS || []).map(d => d.name).filter(Boolean); if (list.length) return list; } catch (_) { /* sin motor: lista fija */ }
+        return ['Café', 'Jugo', 'Agua', 'Cerveza', 'Whisky'];
+    };
+    const drinkMoney = value => (value === null || value === undefined || Number.isNaN(Number(value))) ? '—' : `$${Number(value).toFixed(2)}`;
+
+    // Suma pura y probada (tests/drinks-report.test.cjs): recibe las citas
+    // en el formato local del panel y los costos { bebida: costo } y
+    // devuelve filas por barbero + totales + detalle, con las reglas de
+    // arriba. El gasto de un barbero sale null ("—") si alguna bebida
+    // contada no tiene costo puesto: un número a medias engañaría.
+    function aggregateDrinks(appointments, costs) {
+        const price = costs || {};
+        const counted = (appointments || []).filter(a => a && a.drink && DRINK_STATUSES.includes(a.status));
+        const byBarber = new Map();
+        counted.forEach(a => {
+            const id = a.barber || 'sin-barbero';
+            if (!byBarber.has(id)) byBarber.set(id, { barberId: id, counts: {}, clientKeys: new Set(), total: 0 });
+            const row = byBarber.get(id);
+            row.counts[a.drink] = (row.counts[a.drink] || 0) + 1;
+            row.clientKeys.add(a.clientId || a.code);
+            row.total += 1;
+        });
+        const gastoDe = counts => {
+            const names = Object.keys(counts);
+            if (!names.length) return 0;
+            if (!names.every(name => price[name] !== undefined && price[name] !== null && price[name] !== '')) return null;
+            return names.reduce((sum, name) => sum + counts[name] * Number(price[name] || 0), 0);
+        };
+        const rows = [...byBarber.values()].map(row => ({
+            barberId: row.barberId, clientes: row.clientKeys.size, total: row.total,
+            counts: row.counts, gasto: gastoDe(row.counts)
+        })).sort((x, y) => y.total - x.total);
+        const totalCounts = {};
+        const allClients = new Set();
+        counted.forEach(a => { totalCounts[a.drink] = (totalCounts[a.drink] || 0) + 1; allClients.add(a.clientId || a.code); });
+        return {
+            rows,
+            totals: { clientes: allClients.size, total: counted.length, counts: totalCounts, gasto: gastoDe(totalCounts) },
+            detail: counted.slice().sort((x, y) => String(x.dateTime).localeCompare(String(y.dateTime)))
+        };
+    }
+
+    // Rango de fechas del filtro, en claves YYYY-MM-DD (semana desde el
+    // domingo, como el resto del panel). `now` inyectable para las pruebas.
+    function drinkRangeDates(range, from, to, now) {
+        const base = now ? new Date(now) : new Date();
+        const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const todayKey = key(base);
+        if (range === 'today') return { from: todayKey, to: todayKey };
+        if (range === 'week') { const d = new Date(base); d.setDate(d.getDate() - d.getDay()); return { from: key(d), to: todayKey }; }
+        if (range === 'lastMonth') {
+            const first = new Date(base.getFullYear(), base.getMonth() - 1, 1);
+            const last = new Date(base.getFullYear(), base.getMonth(), 0);
+            return { from: key(first), to: key(last) };
+        }
+        if (range === 'custom') return { from: from || todayKey, to: to || todayKey };
+        const first = new Date(base.getFullYear(), base.getMonth(), 1);
+        return { from: key(first), to: todayKey };
+    }
+
+    async function loadDrinkReport(ctx, range) {
+        const db = ctx.getDb();
+        const names = drinkNames();
+        // Camino principal: la RPC del servidor (exige admin allí dentro).
+        try {
+            if (window.GabyCloud && typeof window.GabyCloud.getClient === 'function') {
+                const client = await window.GabyCloud.getClient();
+                if (client) {
+                    const { data, error } = await client.rpc('drink_report', { p_from: range.from, p_to: range.to });
+                    if (error) throw error;
+                    if (data) {
+                        const barberName = id => { const b = (db.barbers || []).find(x => x.id === id); return b ? ctx.barberLabel(b) : (id || 'Sin barbero'); };
+                        return {
+                            source: 'server',
+                            costs: data.costs || {},
+                            rows: (data.barbers || []).map(r => ({ barberId: r.barber_id, barberName: r.barber_name || barberName(r.barber_id), clientes: r.clientes, total: r.total, counts: r.counts || {}, gasto: (r.gasto === undefined ? null : r.gasto) })),
+                            totals: data.totals || { clientes: 0, total: 0, counts: {}, gasto: null },
+                            detail: (data.detail || []).map(d => {
+                                let dt = '';
+                                if (d.date_time) { const t = new Date(d.date_time); const p = n => String(n).padStart(2, '0'); dt = `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}T${p(t.getHours())}:${p(t.getMinutes())}`; }
+                                return { code: d.code, barber: d.barber_id, client: d.client, service: d.service, drink: d.drink, dateTime: dt };
+                            })
+                        };
+                    }
+                }
+            }
+        } catch (_) { /* sin RPC (migración sin aplicar): se cuenta en local */ }
+        const inRange = (db.appointments || []).filter(a => { const day = dayOf(a); return day >= range.from && day <= range.to; });
+        const agg = aggregateDrinks(inRange, (db.settings && db.settings.drinkCosts) || {});
+        const barberName = id => { const b = (db.barbers || []).find(x => x.id === id); return b ? ctx.barberLabel(b) : (id || 'Sin barbero'); };
+        return {
+            source: 'local',
+            costs: (db.settings && db.settings.drinkCosts) || {},
+            rows: agg.rows.map(r => ({ ...r, barberName: barberName(r.barberId) })),
+            totals: agg.totals,
+            detail: agg.detail
+        };
+    }
+
+    async function renderDrinks(ctx) {
+        if (!ctx.isAdmin()) {
+            content().innerHTML = '<section class="card"><div class="section-title">Bebidas</div><div class="empty">Esta sección es solo para el administrador general.</div></section>';
+            return;
+        }
+        const range = drinkRangeDates(ui.drinkRange, ui.drinkFrom, ui.drinkTo);
+        content().innerHTML = '<section class="card"><div class="section-title"><i class="fas fa-glass-water"></i> Bebidas</div><div class="empty">Cargando el reporte…</div></section>';
+        const report = await loadDrinkReport(ctx, range);
+        const names = drinkNames();
+        const namesUsed = names.filter(n => (report.totals.counts[n] || 0) > 0 || report.rows.some(r => r.counts[n]));
+        const cols = namesUsed.length ? namesUsed : names;
+        const detailRows = ui.drinkDetail ? report.detail.filter(d => d.barber === ui.drinkDetail) : [];
+        const detailBarber = ui.drinkDetail ? report.rows.find(r => r.barberId === ui.drinkDetail) : null;
+        const cell = counts => cols.map(n => `<td>${counts[n] || 0}</td>`).join('');
+        content().innerHTML = `
+            <section class="card">
+                <div class="section-title-row"><div class="section-title"><i class="fas fa-glass-water"></i> Bebidas</div>
+                <div class="ap-row-actions"><button class="action-btn notify" type="button" data-drinks-csv><i class="fas fa-file-csv"></i> CSV</button><button class="action-btn notify" type="button" data-drinks-pdf><i class="fas fa-file-pdf"></i> PDF</button></div></div>
+                <p class="item-meta">Cuánto se está gastando en bebidas de cortesía. Cuentan solo las citas en las que el cliente vino: <strong>aprobadas o completadas</strong> con bebida (las creadas a mano por el personal nacen aprobadas). No cuentan las pendientes, canceladas, rechazadas ni los no-show.</p>
+                ${report.source === 'local' ? '<p class="ap-warning">Vista con los datos de este dispositivo: el reporte protegido del servidor se activa cuando se aplique la migración del reporte de bebidas.</p>' : ''}
+                <div class="ap-toolbar">
+                    <div class="ap-chips">${[['today', 'Hoy'], ['week', 'Esta semana'], ['month', 'Este mes'], ['lastMonth', 'Mes pasado'], ['custom', 'Personalizado']].map(([id, l]) => `<button class="ap-chip ${ui.drinkRange === id ? 'active' : ''}" data-drink-range="${id}">${l}</button>`).join('')}</div>
+                    ${ui.drinkRange === 'custom' ? `<input class="form-input" type="date" id="dr-from" value="${range.from}"><input class="form-input" type="date" id="dr-to" value="${range.to}">` : ''}
+                </div>
+                <div class="item-meta" style="margin-bottom:10px;">Del ${B().formatDate(range.from, { day: 'numeric', month: 'short', year: 'numeric' })} al ${B().formatDate(range.to, { day: 'numeric', month: 'short', year: 'numeric' })} · Toca un barbero para ver el detalle de sus citas.</div>
+                <div style="overflow-x:auto;">
+                <table class="ap-table">
+                    <thead><tr><th>Barbero</th><th>Clientes</th>${cols.map(n => `<th>${esc(n)}</th>`).join('')}<th>Total bebidas</th><th>Gasto</th></tr></thead>
+                    <tbody>
+                        ${report.rows.map(r => `<tr data-drink-barber="${esc(r.barberId)}" style="cursor:pointer;"><td><strong>${esc(r.barberName)}</strong></td><td>${r.clientes}</td>${cell(r.counts)}<td><strong>${r.total}</strong></td><td>${drinkMoney(r.gasto)}</td></tr>`).join('') || `<tr><td colspan="${cols.length + 4}" class="empty">Sin bebidas contadas en este período.</td></tr>`}
+                        <tr><td><strong>TOTAL</strong></td><td><strong>${report.totals.clientes}</strong></td>${cell(report.totals.counts)}<td><strong>${report.totals.total}</strong></td><td><strong>${drinkMoney(report.totals.gasto)}</strong></td></tr>
+                    </tbody>
+                </table>
+                </div>
+            </section>
+            ${detailBarber ? `
+            <section class="card" style="margin-top:18px;">
+                <div class="section-title-row"><div class="section-title">Detalle · ${esc(detailBarber.barberName)}</div><button class="action-btn notify" type="button" data-drink-detail-close>Cerrar</button></div>
+                <div style="overflow-x:auto;"><table class="ap-table">
+                    <thead><tr><th>Fecha</th><th>Cliente</th><th>Servicio</th><th>Bebida</th><th>Cita</th></tr></thead>
+                    <tbody>${detailRows.map(d => `<tr><td style="text-transform:capitalize;">${esc(B().formatDate(dayOf(d), { weekday: 'short', day: 'numeric', month: 'short' }))} · ${esc(timeOf(d))}</td><td>${esc(d.client)}</td><td>${esc(d.service)}</td><td>${esc(d.drink)}</td><td>${esc(d.code)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Sin citas con bebida en este período.</td></tr>'}</tbody>
+                </table></div>
+            </section>` : ''}
+            <section class="card" style="margin-top:18px;">
+                <div class="section-title">Costo por bebida</div>
+                <p class="item-meta">Pon cuánto le cuesta a la barbería cada bebida y el reporte calcula el gasto. Si dejas una en blanco, su gasto sale como «—».</p>
+                <form id="dr-costs-form" class="form-grid">
+                    ${names.map(n => `<div class="form-group"><label class="form-label">${esc(n)} ($)</label><input class="form-input" type="number" min="0" step="0.01" data-drink-cost="${esc(n)}" value="${report.costs[n] !== undefined && report.costs[n] !== null ? esc(report.costs[n]) : ''}" placeholder="—"></div>`).join('')}
+                    <div class="form-group full"><div class="form-actions"><button class="btn btn-primary" type="submit">Guardar costos</button></div></div>
+                </form>
+            </section>
+        `;
+        bindCommon(ctx);
+        content().querySelectorAll('[data-drink-range]').forEach(b => b.addEventListener('click', () => { ui.drinkRange = b.dataset.drinkRange; ui.drinkDetail = null; renderDrinks(ctx); }));
+        content().querySelector('#dr-from')?.addEventListener('change', e => { ui.drinkFrom = e.target.value; renderDrinks(ctx); });
+        content().querySelector('#dr-to')?.addEventListener('change', e => { ui.drinkTo = e.target.value; renderDrinks(ctx); });
+        content().querySelectorAll('[data-drink-barber]').forEach(row => row.addEventListener('click', () => { ui.drinkDetail = row.dataset.drinkBarber; renderDrinks(ctx); }));
+        content().querySelector('[data-drink-detail-close]')?.addEventListener('click', () => { ui.drinkDetail = null; renderDrinks(ctx); });
+        content().querySelector('#dr-costs-form')?.addEventListener('submit', async event => {
+            event.preventDefault();
+            const costs = {};
+            content().querySelectorAll('[data-drink-cost]').forEach(input => { const v = input.value.trim(); if (v !== '') costs[input.dataset.drinkCost] = Number(v); });
+            try {
+                const client = window.GabyCloud && typeof window.GabyCloud.getClient === 'function' ? await window.GabyCloud.getClient() : null;
+                if (!client) throw new Error('Sin conexión con el servidor.');
+                const { error } = await client.from('shop_settings').update({ drink_costs: costs, updated_at: new Date().toISOString() }).eq('id', 1);
+                if (error) throw error;
+                await ctx.commit(s => { s.settings.drinkCosts = costs; });
+                window.GabyData.toast('Costos de bebidas guardados.', 'success');
+                renderDrinks(ctx);
+            } catch (error) {
+                window.GabyData.toast(`No se pudieron guardar los costos: ${error.message || error} Si el servidor aún no tiene la columna de costos, falta aplicar la migración del reporte de bebidas.`, 'error');
+            }
+        });
+        const exportRows = () => [['Barbero', 'Clientes', ...cols, 'Total bebidas', 'Gasto $'], ...report.rows.map(r => [r.barberName, r.clientes, ...cols.map(n => r.counts[n] || 0), r.total, r.gasto === null || r.gasto === undefined ? '' : Number(r.gasto).toFixed(2)]), ['TOTAL', report.totals.clientes, ...cols.map(n => report.totals.counts[n] || 0), report.totals.total, report.totals.gasto === null || report.totals.gasto === undefined ? '' : Number(report.totals.gasto).toFixed(2)]];
+        content().querySelector('[data-drinks-csv]')?.addEventListener('click', () => {
+            const csv = exportRows().map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+            a.download = `bebidas-${range.from}-a-${range.to}.csv`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        });
+        content().querySelector('[data-drinks-pdf]')?.addEventListener('click', () => {
+            const w = window.open('', '_blank');
+            if (!w) { window.GabyData.toast('El navegador bloqueó la ventana del PDF.', 'warning'); return; }
+            const tableHtml = `<table border="1" cellspacing="0" cellpadding="6"><thead><tr>${exportRows()[0].map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${exportRows().slice(1).map(row => `<tr>${row.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+            w.document.write(`<html><head><title>Reporte de bebidas — GOAT Style Salon</title></head><body><h1>Reporte de bebidas</h1><p>Del ${esc(range.from)} al ${esc(range.to)} · Citas aprobadas o completadas con bebida.</p>${tableHtml}<script>window.print()<\/script></body></html>`);
+            w.document.close();
+        });
+    }
+
+    // ---------------------------------------------------------------------
     // NOTIFICACIONES (personal)
     // ---------------------------------------------------------------------
     function staffNotifications(ctx) {
@@ -1870,7 +2082,8 @@
     const RENDERERS = {
         dashboard: renderDashboard, calendar: renderCalendar, appointments: renderAppointments, clients: renderClients,
         services: renderServices, schedule: renderSchedule, reviews: renderReviews,
-        inventory: renderInventory, notifications: renderNotifications, settings: renderSettings, transfers: renderTransfers
+        inventory: renderInventory, notifications: renderNotifications, settings: renderSettings, transfers: renderTransfers,
+        drinks: renderDrinks
     };
 
     window.GabyAdminPro = {
@@ -1886,6 +2099,8 @@
         },
         renderReports,
         openAppointment,
-        openNewAppointment
+        openNewAppointment,
+        // Funciones puras para las pruebas (tests/drinks-report.test.cjs).
+        _test: { aggregateDrinks, drinkRangeDates, DRINK_STATUSES }
     };
 })();
