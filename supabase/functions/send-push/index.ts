@@ -65,10 +65,13 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import admin from 'npm:firebase-admin@12.7.0';
 
-// CORS: solo el dominio de la barbería (y localhost para desarrollo). Antes
-// era '*' (cualquier sitio podía invocar la función desde un navegador).
+// CORS: el dominio de la barbería, el preview oficial del proyecto en
+// GitHub Pages (mismo dueño y misma app; Ángel prueba desde ahí) y localhost
+// para desarrollo. Antes era '*' (cualquier sitio podía invocar la función
+// desde un navegador). La seguridad real la pone el JWT, no el CORS.
 const ALLOWED_ORIGIN_PATTERNS = [
   /^https:\/\/(www\.)?goatstylesalon\.com$/,
+  /^https:\/\/angelcolondev\.github\.io$/,
   /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
 ];
 
