@@ -1,0 +1,13 @@
+# Secretos y entorno — nunca al repo
+.env
+.env.*
+*.local
+*.pem
+*.key
+id_rsa*
+service-account*.json
+
+# Dependencias y sistema
+node_modules/
+.DS_Store
+Thumbs.db

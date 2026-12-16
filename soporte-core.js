@@ -716,8 +716,8 @@
                 });
             }
             group('Memos', memos, 'Memo', function (m) { return m.titulo || m.mensaje || 'Memo'; }, function () {
-                setSectionQuery('buscar-memos', q);
-                openSection('buscar-memos');
+                setSectionQuery('memos', q);
+                openSection('memos');
             });
             group('Usuarios', users, 'Usuario', function (u) { return (u.nombre || '') + (u.email ? ' · ' + u.email : ''); }, function () {
                 setSectionQuery('usuarios', q);

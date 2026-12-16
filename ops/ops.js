@@ -392,9 +392,9 @@
         { id: 'supabase-db', name: 'Lectura de la base de datos', run: async () => {
             if (!cloud()) return { status: 'warn', detail: 'Sin Supabase configurado.' };
             const client = await window.GabyCloud.getClient();
-            const { data, error } = await client.from('barbers').select('id').limit(5);
+            const { data, error } = await client.from('barbers_public').select('id').limit(5);
             if (error) return { status: 'fail', detail: error.message };
-            return { status: 'ok', detail: `Tabla barbers: ${data.length} registro(s) leídos.` };
+            return { status: 'ok', detail: `Vista barbers_public: ${data.length} registro(s) leídos.` };
         } },
         { id: 'session', name: 'Sesión de Supabase', run: async () => {
             if (!cloud()) return { status: 'warn', detail: 'Sin Supabase configurado.' };

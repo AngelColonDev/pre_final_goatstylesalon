@@ -276,7 +276,12 @@
         await Promise.all(Object.entries(tables).map(async ([collection, map]) => {
             if (map.staffOnly && !staffRole) return;
             attempted += 1;
-            const { data, error } = await client.from(map.table).select('*');
+            // Seguridad (2026-12-16): sin sesión del personal, los barberos
+            // se leen de la VISTA pública barbers_public (sin el correo ni
+            // el teléfono del personal); la tabla base ya no se puede leer
+            // sin sesión. Con sesión se lee la tabla completa, como siempre.
+            const readTable = (collection === 'barbers' && !staffRole) ? 'barbers_public' : map.table;
+            const { data, error } = await client.from(readTable).select('*');
             if (error) {
                 failed += 1;
                 console.warn(`[GabyCloud] No se pudo leer ${map.table}:`, error.message);
@@ -457,6 +462,16 @@
     const missingDrinkColumn = error => /drink/i.test(String((error && error.message) || '')) && /column|schema cache/i.test(String((error && error.message) || ''));
     const withoutDrink = rows => rows.map(row => { const copy = { ...row }; delete copy.drink; delete copy.drink_id_url; return copy; });
 
+    // Tipos de aviso que la app pública puede crear directo (los mismos que
+    // acepta el guardián del servidor, migración 20261216120100). Los del
+    // panel ('manual', 'masiva', 'alerta-noshow', 'bloqueo') nacen con
+    // sesión del personal y no pasan por este filtro.
+    const PUBLIC_NOTICE_TYPES = new Set([
+        'nueva', 'aprobada', 'cancelada', 'reprogramada', 'rechazada',
+        'pendiente', 'completada', 'resena', 'fidelidad', 'transferencia',
+        'recordatorio-3h', 'recordatorio-24h', 'recordatorio-1h'
+    ]);
+
     async function push(previous, next) {
         if (applyingRemote) return;
         const client = await getClient();
@@ -469,20 +484,35 @@
             const { inserts, updates, deletes } = diff(map, previous[collection], next[collection]);
             // insert para lo nuevo (algunas tablas solo permiten crear) y update fila por fila para lo cambiado.
             if (inserts.length) {
-                let { error } = await client.from(map.table).insert(inserts);
-                if (error && collection === 'appointments' && missingDrinkColumn(error)) {
-                    ({ error } = await client.from(map.table).insert(withoutDrink(inserts)));
+                let rowsToInsert = inserts;
+                if (collection === 'notifications' && !staffRole) {
+                    // Seguridad (2026-12-16): sin sesión, el servidor solo
+                    // acepta avisos de cliente, de un tipo de la app pública
+                    // y para una cita que existe (guardián de la migración
+                    // 20261216120100). Se aparta aquí lo que rechazaría
+                    // seguro — queda solo en este dispositivo — para que un
+                    // aviso imposible no tumbe el guardado entero.
+                    const knownCodes = new Set((next.appointments || []).map(a => String(a.code || '')));
+                    rowsToInsert = inserts.filter(row => row.audience === 'client'
+                        && PUBLIC_NOTICE_TYPES.has(row.type)
+                        && row.appointment_code && knownCodes.has(String(row.appointment_code)));
                 }
-                if (error) failures.push(error);
-                else if (collection === 'notifications') {
-                    // Solo avisos de cliente (los del personal no van al teléfono
-                    // del cliente) y nunca los manuales: el compositor del panel
-                    // ya les envía el push él mismo después de guardar
-                    // (staff/admin-pro.js), y si lo hiciéramos aquí también el
-                    // cliente recibiría el aviso dos veces.
-                    inserts
-                        .filter(row => row.audience === 'client' && row.type !== 'manual')
-                        .forEach(row => newClientNotices.push(row.id));
+                if (rowsToInsert.length) {
+                    let { error } = await client.from(map.table).insert(rowsToInsert);
+                    if (error && collection === 'appointments' && missingDrinkColumn(error)) {
+                        ({ error } = await client.from(map.table).insert(withoutDrink(rowsToInsert)));
+                    }
+                    if (error) failures.push(error);
+                    else if (collection === 'notifications') {
+                        // Solo avisos de cliente (los del personal no van al teléfono
+                        // del cliente) y nunca los manuales: el compositor del panel
+                        // ya les envía el push él mismo después de guardar
+                        // (staff/admin-pro.js), y si lo hiciéramos aquí también el
+                        // cliente recibiría el aviso dos veces.
+                        rowsToInsert
+                            .filter(row => row.audience === 'client' && row.type !== 'manual')
+                            .forEach(row => newClientNotices.push({ id: row.id, code: row.appointment_code || null }));
+                    }
                 }
             }
             for (const row of updates) {
@@ -517,9 +547,13 @@
         // Solo se invoca cuando todo el guardado terminó bien, para no avisar
         // de un aviso que se deshizo por un error en otra tabla.
         if (newClientNotices.length && client.functions && typeof client.functions.invoke === 'function') {
-            for (const id of newClientNotices) {
+            for (const notice of newClientNotices) {
                 try {
-                    const sent = client.functions.invoke('send-push', { body: { mode: 'send', notificationId: id } });
+                    // Seguridad (2026-12-16): send-push exige saber quién llama.
+                    // Con sesión del personal basta el JWT; sin sesión (la app
+                    // del cliente) hay que presentar el código de la cita del
+                    // aviso como prueba de que es suyo (appointmentCode).
+                    const sent = client.functions.invoke('send-push', { body: { mode: 'send', notificationId: notice.id, appointmentCode: notice.code } });
                     if (sent && typeof sent.catch === 'function') sent.catch(() => { /* el aviso en la app ya se envió */ });
                 } catch (_) { /* el aviso en la app ya se envió */ }
             }
@@ -804,12 +838,17 @@
     // está guardado aunque el push falle. Se usa para avisos del personal
     // (por ejemplo, la transferencia), que el guardado automático no empuja:
     // push() solo empuja avisos de cliente.
-    async function sendPushForNotification(notificationId) {
+    async function sendPushForNotification(notificationId, appointmentCode) {
         try {
             const client = await getClient();
             if (!client || !client.functions || typeof client.functions.invoke !== 'function') return false;
             if (!notificationId) return false;
-            await client.functions.invoke('send-push', { body: { mode: 'send', notificationId } });
+            // Seguridad (2026-12-16): sin sesión del personal, send-push solo
+            // acepta disparar el aviso si se presenta el código de su cita
+            // (appointmentCode). Con sesión (paneles) no hace falta.
+            const body = { mode: 'send', notificationId };
+            if (appointmentCode) body.appointmentCode = String(appointmentCode).trim().toUpperCase();
+            await client.functions.invoke('send-push', { body });
             return true;
         } catch (error) {
             console.error('[GabyCloud] No se pudo enviar el push del aviso:', error);
@@ -1067,9 +1106,32 @@
             if (error) throw error;
             return (data && typeof data === 'object') ? data : null;
         } catch (error) {
+            // Límite de intentos del código (migración 20261216120200): la
+            // pantalla distingue este caso y enseña su propio mensaje.
+            if (/DEMASIADOS_INTENTOS/.test(String((error && error.message) || ''))) return { blocked: true };
             console.warn('[GabyCloud] No se pudo cancelar la cita en el servidor:', error && error.message ? error.message : error);
             return null;
         }
+    }
+
+    // Prueba de propiedad para las RPC de cuenta (migración
+    // 20261216120400): el primer código de cita guardado en este
+    // dispositivo. Sin códigos guardados devuelve null, y entonces el
+    // servidor limita lo que devuelve o permite (la foto y el cumpleaños
+    // no salen, el historial y los avisos de la cuenta no se abren y el
+    // guardado del perfil se rechaza con su mensaje claro).
+    function accountProofCode() {
+        const codes = myAppointmentCodes();
+        return codes.length ? codes[0] : null;
+    }
+
+    // ¿El error es «el servidor no conoce esta firma de la RPC»? Pasa
+    // cuando una migración nueva aún no se ha aplicado: se reintenta con
+    // la firma vieja para que la app siga funcionando mientras tanto (el
+    // patrón de respaldo que ya usa este archivo).
+    function rpcSignatureMissing(error) {
+        if (!error) return false;
+        return error.code === 'PGRST202' || /could not find the function/i.test(String(error.message || ''));
     }
 
     // Sugerencia al volver a reservar: busca la cuenta por correo EXACTO
@@ -1082,7 +1144,13 @@
             if (!clean || !clean.includes('@')) return null;
             const client = await getClient();
             if (!client) return null;
-            const { data, error } = await client.rpc('find_client_account', { p_email: clean });
+            // Con la prueba (código de una cita suya guardada aquí) la RPC
+            // devuelve también foto y cumpleaños; sin ella, ya no.
+            const proof = accountProofCode();
+            let { data, error } = await client.rpc('find_client_account', { p_email: clean, p_code: proof });
+            if (error && rpcSignatureMissing(error)) {
+                ({ data, error } = await client.rpc('find_client_account', { p_email: clean }));
+            }
             if (error) throw error;
             if (!data || typeof data !== 'object' || !data.found) return null;
             return {
@@ -1111,9 +1179,17 @@
             if (!clean || !clean.includes('@')) return null;
             const client = await getClient();
             if (!client) return null;
-            const { data, error } = await client.rpc('my_appointments', { p_email: clean });
+            // Sin la prueba de propiedad el servidor devuelve vacío a
+            // propósito: se traduce a null para que el perfil use el
+            // historial local del dispositivo, como cuando la RPC no está.
+            const proof = accountProofCode();
+            let { data, error } = await client.rpc('my_appointments', { p_email: clean, p_code: proof });
+            if (error && rpcSignatureMissing(error)) {
+                ({ data, error } = await client.rpc('my_appointments', { p_email: clean }));
+            }
             if (error) throw error;
             if (!Array.isArray(data)) return null;
+            if (!proof && data.length === 0) return null;
             return data.map(row => ({
                 code: row.code || '',
                 service: row.service || '',
@@ -1149,9 +1225,19 @@
                 p_birth_date: profile && profile.birthDate ? String(profile.birthDate) : null
             };
             const name = profile && profile.name ? String(profile.name).trim() : '';
+            // Prueba de propiedad (migración 20261216120400): sin el código
+            // de una cita suya, el servidor rechaza el guardado. Si el
+            // servidor aún no conoce el parámetro, se reintenta sin él.
+            const proof = accountProofCode();
+            const withProof = { ...base, p_code: proof };
             let result = name
-                ? await client.rpc('update_client_account_profile', { ...base, p_name: name })
-                : await client.rpc('update_client_account_profile', base);
+                ? await client.rpc('update_client_account_profile', { ...withProof, p_name: name })
+                : await client.rpc('update_client_account_profile', withProof);
+            if (result.error && rpcSignatureMissing(result.error)) {
+                result = name
+                    ? await client.rpc('update_client_account_profile', { ...base, p_name: name })
+                    : await client.rpc('update_client_account_profile', base);
+            }
             if (result.error && name) {
                 result = await client.rpc('update_client_account_profile', base);
             }
@@ -1178,14 +1264,21 @@
             if (!clean) return { ok: false, reason: 'error' };
             const client = await getClient();
             if (!client) return { ok: false, reason: 'error' };
-            const result = await client.rpc('update_client_account_profile', {
+            const identityArgs = {
                 p_email: clean,
                 p_photo_url: null,
                 p_birth_date: null,
                 p_name: null,
                 p_new_name: identity && identity.newName ? String(identity.newName).trim() : null,
                 p_new_email: identity && identity.newEmail ? String(identity.newEmail).trim().toLowerCase() : null
-            });
+            };
+            // Prueba de propiedad (migración 20261216120400): editar la
+            // identidad también la exige; sin el parámetro (servidor sin la
+            // migración) se reintenta con la firma anterior.
+            let result = await client.rpc('update_client_account_profile', { ...identityArgs, p_code: accountProofCode() });
+            if (result.error && rpcSignatureMissing(result.error)) {
+                result = await client.rpc('update_client_account_profile', identityArgs);
+            }
             if (result.error) {
                 const message = String(result.error.message || '');
                 if (/ya tiene una cuenta/i.test(message)) return { ok: false, reason: 'duplicate' };
@@ -1231,8 +1324,16 @@
             if (!clean) return null;
             const client = await getClient();
             if (!client) return null;
-            const { data, error } = await client.rpc('my_account_notifications', { p_email: clean });
+            // Sin la prueba de propiedad el servidor devuelve vacío a
+            // propósito: null, para distinguirlo de «sin avisos» y que la
+            // pantalla se quede con los avisos por código del dispositivo.
+            const proof = accountProofCode();
+            let { data, error } = await client.rpc('my_account_notifications', { p_email: clean, p_code: proof });
+            if (error && rpcSignatureMissing(error)) {
+                ({ data, error } = await client.rpc('my_account_notifications', { p_email: clean }));
+            }
             if (error) throw error;
+            if (!proof && Array.isArray(data) && data.length === 0) return null;
             return (data || []).map(tables.notifications.fromRow);
         } catch (error) {
             console.warn('[GabyCloud] No se pudieron leer los avisos de tu cuenta:', error && error.message ? error.message : error);
@@ -1249,7 +1350,10 @@
             if (!list.length || !clean) return 0;
             const client = await getClient();
             if (!client) return 0;
-            const { data, error } = await client.rpc('mark_my_account_notifications_read', { p_ids: list, p_email: clean });
+            let { data, error } = await client.rpc('mark_my_account_notifications_read', { p_ids: list, p_email: clean, p_code: accountProofCode() });
+            if (error && rpcSignatureMissing(error)) {
+                ({ data, error } = await client.rpc('mark_my_account_notifications_read', { p_ids: list, p_email: clean }));
+            }
             if (error) throw error;
             return Array.isArray(data) ? data.length : 0;
         } catch (error) {
@@ -1291,7 +1395,7 @@
                 else if (!state.notifications.some(n => n.id === notice.id)) state.notifications.unshift(notice);
                 window.GabyData.saveState(state);
             }
-            await sendPushForNotification(notice.id);
+            await sendPushForNotification(notice.id, cleanCode);
             return notice;
         } catch (error) {
             console.warn('[GabyCloud] No se pudo crear el aviso del barbero en el servidor:', error && error.message ? error.message : error);

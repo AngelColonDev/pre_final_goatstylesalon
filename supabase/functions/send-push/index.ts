@@ -21,7 +21,12 @@
 //       de la selección nunca recibe recordatorio.
 //
 // Despliegue (desde la raíz del repo, con Supabase CLI y el proyecto creado):
-//   supabase functions deploy send-push --no-verify-jwt
+//   supabase functions deploy send-push
+//   ¡SIN --no-verify-jwt! (arreglo de seguridad 2026-12-16): la puerta de
+//   Supabase debe validar la firma de cada JWT (la anon key y las sesiones
+//   del personal son JWT válidos; un token inventado se rechaza antes de
+//   llegar aquí). Dentro de la función se comprueba ADEMÁS quién llama y
+//   qué puede hacer (ver «Autenticación» más abajo).
 //   supabase secrets set FCM_SERVICE_ACCOUNT_JSON='<contenido de la clave JSON
 //     de la cuenta de servicio de Firebase>'
 //   supabase secrets set SUPABASE_URL='https://<proyecto>.supabase.co'
@@ -34,18 +39,113 @@
 //     headers := '{"Content-Type": "application/json", "Authorization": "Bearer <service_role key>"}'::jsonb,
 //     body := '{"mode": "reminders"}'::jsonb);
 // cada 15 minutos.
+//
+// Autenticación (2026-12-16) — quién puede llamar y para qué:
+//   - 'system': Authorization con la service_role key (pg_cron). Puede todo:
+//     el barrido de recordatorios y el envío de cualquier aviso.
+//   - 'staff': sesión real de Supabase Auth de un usuario con fila en
+//     staff_roles o con profiles.role = 'super_admin' (panel de barberos y
+//     Centro de Soporte, que llaman con su sesión). Puede enviar cualquier
+//     aviso que ya exista.
+//   - 'anon': la anon key pública (la app del cliente, sin sesión). SOLO
+//     puede disparar el push de un aviso QUE LLEVE CÓDIGO DE CITA si
+//     presenta ese mismo código (body.appointmentCode): es la prueba de
+//     propiedad que usa toda la app del cliente. Así la app puede empujar
+//     el aviso de su propia reserva y el aviso «Nueva cita» de su barbero
+//     (ambos cuelgan de su código), pero ningún aviso sin código (los
+//     generales de 'app', los memos y masivos del panel) ni avisos de
+//     códigos ajenos.
+//   - Sin token válido, o un usuario autenticado sin rol: 401/403.
+// El texto del push NUNCA viene en la petición: sale siempre de la fila de
+// public.notifications (título, cuerpo y destinatarios). La petición solo
+// trae { mode, notificationId } (+ appointmentCode para el llamante anónimo),
+// así que nadie puede mandar texto libre a ningún teléfono con esta función.
 // ===========================================================================
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import admin from 'npm:firebase-admin@12.7.0';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+// CORS: solo el dominio de la barbería (y localhost para desarrollo). Antes
+// era '*' (cualquier sitio podía invocar la función desde un navegador).
+const ALLOWED_ORIGIN_PATTERNS = [
+  /^https:\/\/(www\.)?goatstylesalon\.com$/,
+  /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
+];
 
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+function corsFor(req: Request) {
+  const origin = req.headers.get('Origin') || '';
+  const allowed = ALLOWED_ORIGIN_PATTERNS.some((pattern) => pattern.test(origin));
+  if (!allowed) return { 'Vary': 'Origin' };
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Vary': 'Origin',
+  };
+}
+
+function json(body: unknown, status = 200, cors: Record<string, string> = {}) {
+  return new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+}
+
+type Caller = 'system' | 'staff' | 'anon' | 'user' | null;
+
+// Lee los claims de un JWT sin verificar la firma (la firma la valida la
+// puerta de Supabase al desplegar SIN --no-verify-jwt; aquí los claims solo
+// distinguen la anon key pública de un token cualquiera).
+function jwtClaims(token: string): Record<string, unknown> | null {
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const base64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(base64)) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+// Determina quién llama a partir del encabezado Authorization.
+// Devuelve null si no hay credencial reconocible.
+async function resolveCaller(
+  supabase: ReturnType<typeof createClient>,
+  req: Request,
+): Promise<Caller> {
+  const header = req.headers.get('Authorization') || '';
+  const token = header.replace(/^Bearer\s+/i, '').trim();
+  if (!token) return null;
+  // El propio sistema (pg_cron): la service_role key como Bearer.
+  if (token === (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '')) return 'system';
+  // Sesión real de un usuario: se valida contra Auth con la clave de servicio.
+  try {
+    const { data } = await supabase.auth.getUser(token);
+    if (data && data.user) {
+      const userId = data.user.id;
+      const { data: staffRow } = await supabase
+        .from('staff_roles')
+        .select('user_id')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (staffRow) return 'staff';
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role, estado')
+        .eq('id', userId)
+        .maybeSingle();
+      if (profile && profile.role === 'super_admin' && profile.estado === 'activo') return 'staff';
+      return 'user';
+    }
+  } catch {
+    // No es un token de usuario: se prueba si es la anon key pública.
+  }
+  const claims = jwtClaims(token);
+  const projectRef = (() => {
+    try {
+      return new URL(Deno.env.get('SUPABASE_URL') || '').hostname.split('.')[0];
+    } catch {
+      return '';
+    }
+  })();
+  if (claims && claims.role === 'anon' && projectRef && claims.ref === projectRef) return 'anon';
+  return null;
 }
 
 function serviceAccount() {
@@ -167,17 +267,17 @@ function wantsNotice(
   return true;
 }
 
-async function sendOne(supabase: ReturnType<typeof createClient>, body: Record<string, unknown>) {
+async function sendOne(supabase: ReturnType<typeof createClient>, body: Record<string, unknown>, cors: Record<string, string>) {
   const id = body.notificationId;
-  if (typeof id !== 'string' || !id) return json({ error: 'Falta notificationId.' }, 400);
+  if (typeof id !== 'string' || !id) return json({ error: 'Falta notificationId.' }, 400, cors);
   const { data: note, error } = await supabase.from('notifications').select('*').eq('id', id).maybeSingle();
-  if (error || !note) return json({ error: 'Aviso no encontrado.' }, 404);
+  if (error || !note) return json({ error: 'Aviso no encontrado.' }, 404, cors);
   // PR #17 (D): si el destinatario apagó este aviso, no se envía el push
   // (el aviso ya existe en la app, pero no suena el teléfono).
   const pref = await prefFor(supabase, note);
-  if (!wantsNotice(note, pref)) return json({ sent: 0, skipped: 'preference' });
+  if (!wantsNotice(note, pref)) return json({ sent: 0, skipped: 'preference' }, 200, cors);
   const tokens = await tokensForNotification(supabase, note);
-  if (!tokens.length) return json({ sent: 0, note: 'Sin dispositivos registrados para este aviso.' });
+  if (!tokens.length) return json({ sent: 0, note: 'Sin dispositivos registrados para este aviso.' }, 200, cors);
   // Sin duplicados por endpoint: el mismo dispositivo no recibe dos veces.
   const seenEndpoints = new Set<string>();
   const uniqueTokens = tokens.filter((t) => {
@@ -199,7 +299,7 @@ async function sendOne(supabase: ReturnType<typeof createClient>, body: Record<s
     .is('push_sent_at', null)
     .select('id');
   if (!claim || !claim.length) {
-    return json({ sent: 0, skipped: 'already-sent' });
+    return json({ sent: 0, skipped: 'already-sent' }, 200, cors);
   }
   const result = await sendToTokens(supabase, uniqueTokens, note.title, note.body, {
     id: note.id,
@@ -214,12 +314,12 @@ async function sendOne(supabase: ReturnType<typeof createClient>, body: Record<s
   // reintento legítimo debe poder empujar el aviso.
   if (result.sent === 0 && result.failed > 0) {
     await supabase.from('notifications').update({ push_sent_at: null }).eq('id', id);
-    return json({ sent: 0, invalid: result.invalid, failed: result.failed, error: `FCM rechazó el envío (${result.firstError || 'sin código'}).` });
+    return json({ sent: 0, invalid: result.invalid, failed: result.failed, error: `FCM rechazó el envío (${result.firstError || 'sin código'}).` }, 200, cors);
   }
-  return json({ sent: result.sent, invalid: result.invalid, failed: result.failed });
+  return json({ sent: result.sent, invalid: result.invalid, failed: result.failed }, 200, cors);
 }
 
-async function sendReminders(supabase: ReturnType<typeof createClient>) {
+async function sendReminders(supabase: ReturnType<typeof createClient>, cors: Record<string, string>) {
   const now = new Date();
   // UN solo recordatorio al cliente: 3 horas antes de la cita (regla del
   // dueño, 2026-12-10; antes eran dos, de 24 h y de 1 h). Se marca en
@@ -231,7 +331,7 @@ async function sendReminders(supabase: ReturnType<typeof createClient>) {
     .in('status', ['PENDIENTE', 'APROBADA'])
     .gte('date_time', now.toISOString())
     .lte('date_time', in3h);
-  if (error) return json({ error: error.message }, 500);
+  if (error) return json({ error: error.message }, 500, cors);
   let created = 0;
   let sent = 0;
   let failed = 0;
@@ -295,20 +395,52 @@ async function sendReminders(supabase: ReturnType<typeof createClient>) {
       failed += result.failed;
     }
   }
-  return json({ created, sent, failed });
+  return json({ created, sent, failed }, 200, cors);
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  const cors = corsFor(req);
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   try {
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') || '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '',
     );
+    // Autenticación primero: sin un llamante reconocido no se hace nada.
+    const caller = await resolveCaller(supabase, req);
+    if (!caller) return json({ error: 'No autorizado.' }, 401, cors);
+    if (caller === 'user') return json({ error: 'Tu cuenta no tiene permiso para enviar push.' }, 403, cors);
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-    if (body.mode === 'reminders') return await sendReminders(supabase);
-    return await sendOne(supabase, body);
+    const mode = typeof body.mode === 'string' ? body.mode : 'send';
+    if (mode !== 'send' && mode !== 'reminders') {
+      return json({ error: 'Modo no válido.' }, 400, cors);
+    }
+    if (mode === 'reminders') {
+      // El barrido de recordatorios es SOLO del sistema (pg_cron con la
+      // service_role key): ni el personal ni la app pueden dispararlo.
+      if (caller !== 'system') return json({ error: 'El barrido de recordatorios es solo del sistema.' }, 403, cors);
+      return await sendReminders(supabase, cors);
+    }
+    if (caller === 'anon') {
+      // La app del cliente (sin sesión) solo puede disparar el push de un
+      // aviso que lleve código de cita, presentando ese mismo código: la
+      // misma prueba de propiedad que usa para leer sus avisos. Sin el
+      // código correcto, la respuesta es la misma haya o no haya aviso
+      // (no se filtra nada).
+      const code = typeof body.appointmentCode === 'string' ? body.appointmentCode.trim().toUpperCase() : '';
+      const id = typeof body.notificationId === 'string' ? body.notificationId : '';
+      if (!code || !id) return json({ error: 'No autorizado para este aviso.' }, 403, cors);
+      const { data: note } = await supabase
+        .from('notifications')
+        .select('id, audience, appointment_code')
+        .eq('id', id)
+        .maybeSingle();
+      if (!note || !note.appointment_code || note.appointment_code !== code) {
+        return json({ error: 'No autorizado para este aviso.' }, 403, cors);
+      }
+    }
+    return await sendOne(supabase, body, cors);
   } catch (error) {
-    return json({ error: error instanceof Error ? error.message : 'Error inesperado.' }, 500);
+    return json({ error: error instanceof Error ? error.message : 'Error inesperado.' }, 500, cors);
   }
 });

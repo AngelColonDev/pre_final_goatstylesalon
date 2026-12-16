@@ -506,34 +506,16 @@
         }
         if (rpcId) {
             id = rpcId;
-        } else if (!storedId) {
-            // Primera activación sin RPC (la migración aún no está aplicada o no
-            // hay Supabase): el insert directo es la vía que funcionaba antes.
-            // Solo se usa sin id guardado: con un id guardado, insertar otra
-            // fila con el mismo endpoint duplicaría el envío.
-            window.GabyData.updateState(state => {
-                state.pushTokens = state.pushTokens || [];
-                const existing = state.pushTokens.find(t => t.endpoint === token);
-                const row = {
-                    id: existing ? existing.id : window.GabyData.makeId('tok'),
-                    endpoint: token,
-                    keys: { p256dh: '', auth: '' },
-                    appointmentCodes: myCodes(),
-                    // Solo el reclamo explícito del botón del panel: jamás
-                    // se lee el barbero de la sesión (ese era el fallo que
-                    // vinculaba el teléfono de quien solo iniciaba sesión).
-                    barberId: barberClaim,
-                    userAgent: navigator.userAgent || '',
-                    createdAt: new Date().toISOString()
-                };
-                if (existing) Object.assign(existing, row);
-                else state.pushTokens.push(row);
-                id = row.id;
-            });
         } else {
-            // Ya había un token registrado y la RPC no pudo renovarlo: no se
-            // inventa otra fila (duplicaría el push) y se dice que falló, para
-            // que Ajustes lo muestre y el usuario pueda reintentarlo.
+            // Seguridad (2026-12-16): el token SOLO se registra por la RPC
+            // register_push_token. La vía vieja de escribir la fila en el
+            // estado local (y que el sync la insertara directo en la tabla)
+            // se eliminó: la tabla push_tokens ya no acepta INSERT/UPDATE
+            // directos de visitantes (cualquiera podía reescribir el token
+            // de otra persona). Si la RPC falla, se dice que falló — igual
+            // que cuando ya había un id guardado — para que Ajustes lo
+            // muestre y el usuario pueda reintentarlo; no se inventa otra
+            // fila (duplicaría el push).
             return { ok: false, reason: 'token' };
         }
         try { if (id) localStorage.setItem(TOKEN_KEY, id); } catch (_) { /* almacenamiento bloqueado */ }

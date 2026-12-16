@@ -249,7 +249,7 @@
 
     <script src="supabase-config.js?v=20261203a"></script>
     <script src="shared-data.js?v=20261216d"></script>
-    <script src="supabase-sync.js?v=20261216d"></script>
+    <script src="supabase-sync.js?v=20261216e"></script>
     <script src="site-guard.js?v=20261124b"></script>
     <script src="shared-preferences.js?v=20261124b"></script>
     <script src="shared-forms.js?v=20261201a"></script>
@@ -282,6 +282,8 @@
                 cancelBack: 'Volver',
                 cancelDone: 'Tu cita fue cancelada.',
                 cancelUnavailable: 'No se pudo cancelar desde aquí en este momento. Para cancelar tu cita, comunícate con la barbería.',
+                consultTooMany: 'Demasiados intentos con códigos incorrectos. Espera 15 minutos e inténtalo de nuevo.',
+                cancelTooMany: 'Demasiados intentos con códigos incorrectos. Espera 15 minutos antes de cancelar desde aquí; si es urgente, comunícate con la barbería.',
                 newBooking: 'Sacar otra cita',
                 checkStatusTitle: 'Consultar estado', codeLabel: 'Código', search: 'Buscar',
                 consultHint: 'Usa tu código para ver el estado de la solicitud.',
@@ -323,6 +325,8 @@
                 cancelBack: 'Go back',
                 cancelDone: 'Your appointment was cancelled.',
                 cancelUnavailable: 'We could not cancel it from here right now. To cancel your appointment, contact the barbershop.',
+                consultTooMany: 'Too many tries with wrong codes. Wait 15 minutes and try again.',
+                cancelTooMany: 'Too many attempts with wrong codes. Wait 15 minutes before cancelling here; if it is urgent, contact the barbershop.',
                 newBooking: 'Book another appointment',
                 checkStatusTitle: 'Check status', codeLabel: 'Code', search: 'Search',
                 consultHint: 'Use your code to see the status of your request.',
@@ -451,7 +455,12 @@
                             updated = await window.GabyCloud.cancelMyAppointment(code, box.querySelector('[data-cancel-reason]').value);
                         }
                     } catch (_) { updated = null; }
-                    if (updated) {
+                    if (updated && updated.blocked) {
+                        const msg = box.querySelector('[data-cancel-msg]');
+                        msg.textContent = t('cancelTooMany');
+                        msg.hidden = false;
+                        confirmBtn.disabled = false;
+                    } else if (updated) {
                         B.rememberMyAppointment({ ...item, status: updated.status || 'CANCELADA' });
                         if (window.GabyData && typeof window.GabyData.toast === 'function') window.GabyData.toast(t('cancelDone'), 'success');
                     } else {
@@ -527,7 +536,7 @@
                 found = await B.lookupByCode(code);
             } catch (error) {
                 result.style.color = '#f07171';
-                result.innerText = t('consultError');
+                result.innerText = /DEMASIADOS_INTENTOS/.test(String((error && error.message) || '')) ? t('consultTooMany') : t('consultError');
                 return;
             }
             if (found) {

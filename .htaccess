@@ -1,0 +1,75 @@
+# ============================================================
+# GOAT Style Salon — .htaccess (InterServer / Apache)
+# Seguridad web real a nivel de servidor.
+#
+# ⚠️ CSP EN MODO Report-Only (a propósito):
+# La página usa scripts y estilos en línea y varios CDN. Encender la CSP
+# en modo estricto de golpe puede romper la reserva, Turnstile o el panel
+# sin avisar. Primero se observa: probar reserva, login de barbero,
+# Centro de Soporte, Turnstile y notificaciones mirando la consola del
+# navegador. Cuando no salgan violaciones reales, se ACTIVA cambiando el
+# nombre del encabezado de la línea marcada con «ACTIVAR» a
+# Content-Security-Policy (y se borra la línea Report-Only).
+#
+# 'unsafe-inline' en script-src/style-src: la página tiene <script> y
+# <style> en línea en casi todos los HTML; sin 'unsafe-inline' la CSP
+# estricta los bloquearía todos. NO se usa 'unsafe-eval' en ningún lado.
+# 'unsafe-inline' se podrá quitar el día que los scripts/estilos en línea
+# se muevan a archivos externos.
+#
+# HSTS empieza corto (1 día). Subir max-age a 31536000 solo cuando TODO
+# el dominio y sus subdominios confirmen que sirven por HTTPS: un HSTS
+# largo mal puesto no se puede deshacer rápido en el navegador del
+# visitante.
+# ============================================================
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+  Header always set Strict-Transport-Security "max-age=86400"
+
+  # CSP — orígenes permitidos (solo lo que el código usa de verdad):
+  #   self                    → el propio dominio
+  #   *.supabase.co (+ wss)   → base de datos, Auth y tiempo real
+  #   *.googleapis.com, *.firebaseio.com, fcm.googleapis.com → Firebase / push
+  #   unpkg.com, cdn.jsdelivr.net, cdnjs.cloudflare.com      → librerías CDN
+  #   fonts.googleapis.com / fonts.gstatic.com               → Google Fonts
+  #   res.cloudinary.com      → fotos y logo
+  #   challenges.cloudflare.com → Turnstile (antibots de la reserva)
+  #   submit-form.com         → Formspark (formularios)
+  #   images.unsplash.com, i.pravatar.cc, api.qrserver.com   → imágenes/QR que usa el código
+  Header always set Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https://res.cloudinary.com https://images.unsplash.com https://i.pravatar.cc https://api.qrserver.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.googleapis.com https://*.firebaseio.com https://fcm.googleapis.com https://submit-form.com https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com https://www.google.com; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self' https://submit-form.com; frame-ancestors 'self'"
+  # ACTIVAR (cuando Report-Only no reporte violaciones reales, renombrar el encabezado de arriba a):
+  # Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https://res.cloudinary.com https://images.unsplash.com https://i.pravatar.cc https://api.qrserver.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.googleapis.com https://*.firebaseio.com https://fcm.googleapis.com https://submit-form.com https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com https://www.google.com; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self' https://submit-form.com; frame-ancestors 'self'"
+</IfModule>
+
+# ============================================================
+# Bloqueos de acceso web a archivos y carpetas internas.
+# Esto NO bloquea la página pública: los .html, .css, .js,
+# imágenes, manifest.webmanifest, sw.js y
+# firebase-messaging-sw.js quedan alcanzables como siempre.
+# ============================================================
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Archivos internos por extensión (.md .sql .txt .cjs).
+  # Excepción: robots.txt, para poder publicarlo el día que se cree.
+  RewriteCond %{REQUEST_URI} !/robots\.txt$ [NC]
+  RewriteRule \.(md|sql|txt|cjs)$ - [F,L]
+
+  # Carpetas internas del repo: nunca se sirven por web.
+  RewriteRule (^|/)(supabase|tests|docs)(/|$) - [F,L]
+
+  # Archivos ocultos (punto): .git, .env, .htaccess, etc.
+  # Excepción: .well-known/ (verificaciones de dominio/app).
+  RewriteRule (^|/)\.(?!well-known(/|$)) - [F,L]
+</IfModule>
+
+# Respaldo sin mod_rewrite: denegar .md/.sql/.cjs igual.
+# (El .txt se deja solo en la regla de arriba, porque ahí sí se puede
+# hacer la excepción de robots.txt; FilesMatch no permite excepciones.)
+<FilesMatch "\.(md|sql|cjs)$">
+  Require all denied
+</FilesMatch>

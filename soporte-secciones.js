@@ -1,5 +1,5 @@
 /* soporte-secciones.js — Centro de Soporte Técnico · GOAT Style Salon
-   Las 14 secciones del panel Super Admin. Se carga DESPUÉS de soporte-core.js
+   Las 13 secciones del panel Super Admin. Se carga DESPUÉS de soporte-core.js
    y se registra en window.GOATSupport. Sin core (p. ej. jsdom) solo expone
    window.GOATSupportSections._test con los helpers puros. */
 (function () {
@@ -751,7 +751,7 @@
               var m = buscarMemo(id);
               try { var reads = await api.select('memo_reads', { eq: [['memo_id', id]], order: 'leido_at', ascending: false, limit: 200 });
                 destino.innerHTML = reads.length ? '<div class="cs-subpanel">' + reads.map(function (r) { return '<div class="cs-read-row">' + ic('eye') + '<span>' + E(r.lector) + '</span><small>' + api.fmtFechaHora(r.leido_at) + '</small></div>'; }).join('') + '</div>'
-                  : '<p><small>' + (m && m.estado === 'enviado' ? 'Aún no lo ha leído nadie.' : 'Este memo todavía no se ha enviado.') + '</small></p>';
+                  : '<p><small>' + (m && m.estado === 'enviado' ? 'Aún no lo ha leído nadie.' : 'Este memo está en borrador; todavía no registra lecturas.') + '</small></p>';
               } catch (e) { destino.innerHTML = errBox(api, e, 'No se pudieron cargar las lecturas.'); }
             }); });
           }
@@ -763,7 +763,6 @@
             if (m.destinatario_tipo === 'persona' && m.destinatario_id) el.querySelector('#cs-memo-persona').value = m.destinatario_id;
             el.querySelector('#cs-memo-prioridad').value = m.prioridad || 'normal';
             el.querySelector('#cs-memo-etiquetas').value = (m.etiquetas || []).join(', ');
-            el.querySelector('#cs-memo-push').checked = !!m.enviar_push;
             el.querySelector('#cs-memo-form-title').textContent = 'Editando memo';
             togglePersona(); window.scrollTo(0, 0);
           }
@@ -778,11 +777,11 @@
               campo('Persona', '<select id="cs-memo-persona">' + opcionesPersona() + '</select>', { cls: 'full', id: 'cs-memo-persona-wrap', hidden: true }) +
               campo('Etiquetas', '<input id="cs-memo-etiquetas" placeholder="Etiquetas">', { cls: 'full', hint: 'Sepáralas con comas' }) +
               campo('Imagen (opcional)', '<input type="file" id="cs-memo-imagen" accept="image/*">', { cls: 'full' }) +
-              '<label class="cs-check"><input type="checkbox" id="cs-memo-push"><span>Enviar también por notificación push al enviar</span></label>' +
               '<div class="cs-form-actions">' + btn('Guardar borrador', 'id="cs-memo-borrador"', 'ghost') + btn('Enviar', 'id="cs-memo-enviar"', 'primary', 'send') + '</div>' +
               '</div>' }) +
             panel({ icon: 'mail', title: 'Memos', actions: '<span id="cs-memo-count" class="cs-panel-count"></span>', flush: true, body: '<div id="cs-memo-list"></div>' }) +
-            '</div>';
+            '</div>' +
+            '<div id="cs-memo-buscar"></div>';
           el.querySelector('#cs-memo-tipo').addEventListener('change', togglePersona);
           async function guardar(enviar, btnEl) {
             await conCarga(btnEl, async function () {
@@ -798,7 +797,6 @@
                 destinatario_nombre: tipo === 'persona' ? personaNombre : (tipo === 'clientes' ? 'Todos los clientes' : 'Todos los barberos'),
                 prioridad: el.querySelector('#cs-memo-prioridad').value,
                 etiquetas: el.querySelector('#cs-memo-etiquetas').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean),
-                enviar_push: el.querySelector('#cs-memo-push').checked,
                 estado: enviar ? 'enviado' : 'borrador',
                 updated_at: new Date().toISOString()
               };
@@ -815,13 +813,9 @@
               if (editando) { await api.update('support_memos', fila, [['id', editando]]); }
               else { fila.id = id; fila.created_by = sesionId(api); await api.insert('support_memos', fila); }
               await api.audit(enviar ? 'memo.send' : 'memo.save', { id: id, titulo: fila.titulo });
-              if (enviar && fila.enviar_push) {
-                try {
-                  if (tipo === 'barberos') await enviarPushMasivo(api, fila.titulo, fila.mensaje, 'barberos');
-                  else if (tipo === 'clientes') await enviarPushMasivo(api, fila.titulo, fila.mensaje, 'clientes');
-                  else { var partes = String(personaVal).split(':'); await enviarPushMasivo(api, fila.titulo, fila.mensaje, 'persona', { tipo: partes[0] === 'barber' ? 'barber' : 'client', id: partes.slice(1).join(':') }); }
-                } catch (e) { api.toast('El memo quedó enviado, pero el aviso push falló. ⚠️', 'warning'); }
-              }
+              // Los memos son registros INTERNOS del panel (decisión de Ángel,
+              // 2026-12-16): NO se envían a nadie. Aquí ya no se dispara
+              // ningún aviso ni push desde un memo.
               api.toast(enviar ? 'Memo enviado ✅' : 'Borrador guardado ✅', 'success');
               editando = null; el.querySelector('#cs-memo-form-title').textContent = 'Nuevo memo';
               el.querySelector('#cs-memo-titulo').value = ''; el.querySelector('#cs-memo-mensaje').value = '';
@@ -831,57 +825,65 @@
           el.querySelector('#cs-memo-borrador').addEventListener('click', function (ev) { guardar(false, ev.currentTarget); });
           el.querySelector('#cs-memo-enviar').addEventListener('click', function (ev) { guardar(true, ev.currentTarget); });
           await pintarLista();
+          // El buscador vive dentro de esta misma sección: se monta con la
+          // lista ya cargada (misma consulta amplia de la antigua sección).
+          var memosBuscador = (await api.select('support_memos', { order: 'created_at', ascending: false, limit: 500 }))
+            .filter(function (m) { return !m.deleted_at; });
+          montarBuscadorMemos(el.querySelector('#cs-memo-buscar'), api, memosBuscador);
         } catch (e) { el.innerHTML = errBox(api, e, 'No se pudo cargar la sección de memos.'); }
       }
     });
   }
 
   /* ================================================================
-     7. BUSCAR MEMOS
+     7. BUSCAR MEMOS — vive DENTRO de la sección Memos
+     (decisión de Ángel, 2026-12-16: ya no es una sección aparte).
+     montarBuscadorMemos pinta el buscador en el contenedor que le
+     pasa Memos, con la lista que esa sección ya cargó (support_memos,
+     created_at desc, límite 500, sin borrados). Se conservan todos
+     los ids cs-bm-*, los filtros y la exportación CSV/PDF.
      ================================================================ */
-  function registrarBuscarMemos() {
-    REG.register({
-      id: 'buscar-memos', title: 'Buscar memos', icon: 'search', color: '#90a4ae',
-      render: async function (el, api) {
-        cargando(el);
-        var E = function (s) { return api.esc ? api.esc(s) : escLocal(s); };
-        try {
-          var memos = (await api.select('support_memos', { order: 'created_at', ascending: false, limit: 500 }))
-            .filter(function (m) { return !m.deleted_at; });
-          var q0 = ''; try { q0 = api.takeSectionQuery('buscar-memos') || ''; } catch (e) {}
-          el.innerHTML =
-            panel({ icon: 'search', title: 'Buscar memos',
-              actions: btn('Limpiar', 'id="cs-bm-limpiar"', 'ghost', 'eraser') + btn('CSV', 'id="cs-bm-csv"', 'ghost', 'file-text') + btn('PDF', 'id="cs-bm-pdf"', 'ghost', 'file-down'),
-              body:
-              '<div class="cs-field-search">' + ic('search') + '<input type="search" id="cs-bm-texto" placeholder="Buscar por texto (sin importar acentos)…" value="' + E(q0) + '"></div>' +
-              '<details class="cs-details" open><summary>Filtros</summary><div class="cs-form-4">' +
-              campo('Fecha exacta', '<input type="date" id="cs-bm-fecha">') +
-              campo('Desde', '<input type="date" id="cs-bm-desde">') +
-              campo('Hasta', '<input type="date" id="cs-bm-hasta">') +
-              campo('Año', '<input type="number" id="cs-bm-anio" placeholder="2026">') +
-              campo('Día', '<select id="cs-bm-dia"><option value="">Cualquiera</option><option value="0">Domingo</option><option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option><option value="4">Jueves</option><option value="5">Viernes</option><option value="6">Sábado</option></select>') +
-              campo('Mes', '<select id="cs-bm-mes"><option value="">Cualquiera</option>' + ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'].map(function (mn, i) { return '<option value="' + (i + 1) + '">' + mn + '</option>'; }).join('') + '</select>') +
-              campo('Para', '<select id="cs-bm-tipo"><option value="">Todos</option><option value="clientes">Clientes</option><option value="barberos">Barberos</option><option value="persona">Una persona</option></select>') +
-              campo('Prioridad', '<select id="cs-bm-prio"><option value="">Todas</option><option value="normal">Normal</option><option value="importante">Importante</option><option value="urgente">Urgente</option></select>') +
-              campo('Estado', '<select id="cs-bm-estado"><option value="">Todos</option><option value="borrador">Borrador</option><option value="enviado">Enviado</option><option value="archivado">Archivado</option></select>') +
-              campo('Orden', '<select id="cs-bm-orden"><option value="reciente">Más reciente</option><option value="antiguo">Más antiguo</option><option value="prioridad">Por prioridad</option></select>') +
-              campo('Etiqueta', '<input id="cs-bm-etiqueta" placeholder="Etiqueta (ej.: pagos)">', { cls: 'full' }) +
-              '</div></details>' }) +
-            panel({ icon: 'list', title: 'Resultados', actions: '<span id="cs-bm-count" class="cs-panel-count"></span>', flush: true, body: '<div id="cs-bm-list"></div>' });
+  function montarBuscadorMemos(contenedor, api, memos) {
+    var E = function (s) { return api.esc ? api.esc(s) : escLocal(s); };
+    var q0 = ''; try { q0 = api.takeSectionQuery('memos') || api.takeSectionQuery('buscar-memos') || ''; } catch (e) {}
+    contenedor.innerHTML =
+      panel({ icon: 'search', title: 'Buscar memos', flush: true,
+        actions: btn('Limpiar', 'id="cs-bm-limpiar"', 'ghost', 'eraser') + btn('CSV', 'id="cs-bm-csv"', 'ghost', 'file-text') + btn('PDF', 'id="cs-bm-pdf"', 'ghost', 'file-down'),
+        body:
+        '<div class="cs-toolbar">' +
+        '<div class="cs-field-search">' + ic('search') + '<input type="search" id="cs-bm-texto" placeholder="Buscar por texto (sin importar acentos)…" value="' + E(q0) + '"></div>' +
+        '<span id="cs-bm-count" class="cs-panel-count"></span>' +
+        '</div>' +
+        '<div class="cs-panel-body">' +
+        '<details class="cs-details" open><summary>Filtros</summary><div class="cs-form-4">' +
+        campo('Fecha exacta', '<input type="date" id="cs-bm-fecha">') +
+        campo('Desde', '<input type="date" id="cs-bm-desde">') +
+        campo('Hasta', '<input type="date" id="cs-bm-hasta">') +
+        campo('Año', '<input type="number" id="cs-bm-anio" placeholder="2026">') +
+        campo('Día', '<select id="cs-bm-dia"><option value="">Cualquiera</option><option value="0">Domingo</option><option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option><option value="4">Jueves</option><option value="5">Viernes</option><option value="6">Sábado</option></select>') +
+        campo('Mes', '<select id="cs-bm-mes"><option value="">Cualquiera</option>' + ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'].map(function (mn, i) { return '<option value="' + (i + 1) + '">' + mn + '</option>'; }).join('') + '</select>') +
+        campo('Para', '<select id="cs-bm-tipo"><option value="">Todos</option><option value="clientes">Clientes</option><option value="barberos">Barberos</option><option value="persona">Una persona</option></select>') +
+        campo('Prioridad', '<select id="cs-bm-prio"><option value="">Todas</option><option value="normal">Normal</option><option value="importante">Importante</option><option value="urgente">Urgente</option></select>') +
+        campo('Estado', '<select id="cs-bm-estado"><option value="">Todos</option><option value="borrador">Borrador</option><option value="enviado">Enviado</option><option value="archivado">Archivado</option></select>') +
+        campo('Orden', '<select id="cs-bm-orden"><option value="reciente">Más reciente</option><option value="antiguo">Más antiguo</option><option value="prioridad">Por prioridad</option></select>') +
+        campo('Etiqueta', '<input id="cs-bm-etiqueta" placeholder="Etiqueta (ej.: pagos)">', { cls: 'full' }) +
+        '</div></details>' +
+        '</div>' +
+        '<div id="cs-bm-list"></div>' });
           var ultimos = [];
           function filtros() {
-            return { texto: el.querySelector('#cs-bm-texto').value.trim(), fechaExacta: el.querySelector('#cs-bm-fecha').value || undefined,
-              desde: el.querySelector('#cs-bm-desde').value || undefined, hasta: el.querySelector('#cs-bm-hasta').value || undefined,
-              diaSemana: el.querySelector('#cs-bm-dia').value, mes: el.querySelector('#cs-bm-mes').value,
-              anio: el.querySelector('#cs-bm-anio').value || undefined, destinatario_tipo: el.querySelector('#cs-bm-tipo').value || undefined,
-              prioridad: el.querySelector('#cs-bm-prio').value || undefined, estado: el.querySelector('#cs-bm-estado').value || undefined,
-              etiqueta: el.querySelector('#cs-bm-etiqueta').value.trim() || undefined };
+            return { texto: contenedor.querySelector('#cs-bm-texto').value.trim(), fechaExacta: contenedor.querySelector('#cs-bm-fecha').value || undefined,
+              desde: contenedor.querySelector('#cs-bm-desde').value || undefined, hasta: contenedor.querySelector('#cs-bm-hasta').value || undefined,
+              diaSemana: contenedor.querySelector('#cs-bm-dia').value, mes: contenedor.querySelector('#cs-bm-mes').value,
+              anio: contenedor.querySelector('#cs-bm-anio').value || undefined, destinatario_tipo: contenedor.querySelector('#cs-bm-tipo').value || undefined,
+              prioridad: contenedor.querySelector('#cs-bm-prio').value || undefined, estado: contenedor.querySelector('#cs-bm-estado').value || undefined,
+              etiqueta: contenedor.querySelector('#cs-bm-etiqueta').value.trim() || undefined };
           }
           function pintar() {
             var f = filtros();
-            ultimos = ordenarMemos(filtrarMemos(memos, f), el.querySelector('#cs-bm-orden').value);
-            el.querySelector('#cs-bm-count').textContent = ultimos.length + ' resultado' + (ultimos.length === 1 ? '' : 's');
-            el.querySelector('#cs-bm-list').innerHTML = ultimos.length ? ultimos.map(function (m) {
+            ultimos = ordenarMemos(filtrarMemos(memos, f), contenedor.querySelector('#cs-bm-orden').value);
+            contenedor.querySelector('#cs-bm-count').textContent = ultimos.length + ' resultado' + (ultimos.length === 1 ? '' : 's');
+            contenedor.querySelector('#cs-bm-list').innerHTML = ultimos.length ? ultimos.map(function (m) {
               var tit = resaltar(m.titulo, f.texto); var msg = resaltar(m.mensaje, f.texto);
               return filaUI({ cls: 'cs-bm-row', lead: 'mail', leadTone: 'gray',
                 title: (tit || E(m.titulo)) + ' ' + chip(m.prioridad, tonoPrioridad(m.prioridad)) + ' ' + chip(m.estado, tonoEstado(m.estado)),
@@ -890,29 +892,26 @@
             }).join('') : vacio('search', 'No se encontraron memos con esos filtros.');
           }
           ['#cs-bm-texto','#cs-bm-fecha','#cs-bm-desde','#cs-bm-hasta','#cs-bm-dia','#cs-bm-mes','#cs-bm-anio','#cs-bm-tipo','#cs-bm-prio','#cs-bm-estado','#cs-bm-orden','#cs-bm-etiqueta'].forEach(function (sel) {
-            var n = el.querySelector(sel); if (n) { n.addEventListener('input', pintar); n.addEventListener('change', pintar); }
+            var n = contenedor.querySelector(sel); if (n) { n.addEventListener('input', pintar); n.addEventListener('change', pintar); }
           });
-          el.querySelector('#cs-bm-limpiar').addEventListener('click', function () {
-            el.querySelectorAll('input').forEach(function (i) { i.value = ''; });
-            el.querySelectorAll('select').forEach(function (s) { s.value = s.id === 'cs-bm-orden' ? 'reciente' : ''; });
+          contenedor.querySelector('#cs-bm-limpiar').addEventListener('click', function () {
+            contenedor.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+            contenedor.querySelectorAll('select').forEach(function (s) { s.value = s.id === 'cs-bm-orden' ? 'reciente' : ''; });
             pintar();
           });
-          el.querySelector('#cs-bm-csv').addEventListener('click', function () {
+          contenedor.querySelector('#cs-bm-csv').addEventListener('click', function () {
             var csv = 'titulo,mensaje,para,prioridad,estado,fecha\n' + ultimos.map(function (m) {
               return [m.titulo, m.mensaje, m.destinatario_nombre || m.destinatario_tipo, m.prioridad, m.estado, m.created_at].map(function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(',');
             }).join('\n');
             descargar('memos.csv', '﻿' + csv, 'text/csv;charset=utf-8'); api.toast('CSV descargado ✅', 'success');
           });
-          el.querySelector('#cs-bm-pdf').addEventListener('click', function () {
+          contenedor.querySelector('#cs-bm-pdf').addEventListener('click', function () {
             var w = window.open('', '_blank');
             if (!w) { api.toast('El navegador bloqueó la ventana del PDF.', 'warning'); return; }
             w.document.write('<html><head><title>Memos — GOAT Style Salon</title></head><body><h1>Memos</h1>' + ultimos.map(function (m) { return '<h3>' + E(m.titulo) + '</h3><p>' + E(m.mensaje) + '</p><p><small>' + E(m.destinatario_nombre || '') + ' · ' + api.fmtFechaHora(m.created_at) + '</small></p><hr>'; }).join('') + '<script>window.print()<\/script></body></html>');
             w.document.close();
           });
-          pintar();
-        } catch (e) { el.innerHTML = errBox(api, e, 'No se pudieron cargar los memos.'); }
-      }
-    });
+    pintar();
   }
 
   /* ================================================================
@@ -934,7 +933,34 @@
           async function registrarLog(titulo, cuerpo, audiencia, destinatario, estado, programadaAt) {
             var fila = { titulo: titulo, cuerpo: cuerpo, audiencia: audiencia, destinatario: destinatario || '', estado: estado, programada_at: programadaAt || null, enviado_at: estado === 'enviado' ? new Date().toISOString() : null, created_by: sesionId(api) };
             try { await api.insert('notifications_log', fila); }
-            catch (e) { api.queue.add({ tipo: 'notifications_log', tabla: 'notifications_log', operacion: 'insert', payload: fila }); }
+            catch (e) {
+              // El fallo ya NO se traga en silencio ni se re-encola a ciegas:
+              // si el servidor RECHAZÓ el registro (p. ej. la audiencia «app»
+              // contra el CHECK viejo de la tabla), re-encolarlo solo repetía
+              // el mismo 400 en cada subida de la cola. Solo se encola para
+              // reintentar cuando el fallo parece de conexión (sin red o
+              // error de fetch), que es lo único que puede sanar solo.
+              var msg = (e && e.message) || String(e || 'Error desconocido');
+              var ses = null;
+              try { ses = typeof api.sessionInfo === 'function' ? api.sessionInfo() : (typeof api.session === 'function' ? api.session() : null); } catch (eSes) {}
+              try {
+                await api.insert('error_logs', {
+                  mensaje: 'No se pudo guardar en el historial de notificaciones: ' + msg,
+                  stack: 'audiencia=' + audiencia + ' · estado=' + estado + ' · título=' + titulo,
+                  pagina: 'centro-soporte.html · Notificaciones',
+                  usuario: (ses || {}).email || ''
+                });
+              } catch (eLog) {}
+              var esConexion = (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+                (typeof TypeError !== 'undefined' && e instanceof TypeError) ||
+                /failed to fetch|network|fetch/i.test(msg);
+              if (esConexion) {
+                api.queue.add({ tipo: 'notifications_log', tabla: 'notifications_log', operacion: 'insert', payload: fila });
+                api.toast('Sin conexión: el registro del historial quedó en la cola y se reintentará al volver la red.', 'warning');
+              } else {
+                api.toast('El servidor rechazó el registro del historial: ' + msg, 'error');
+              }
+            }
           }
           async function enviarAhora(titulo, cuerpo, audiencia, persona) {
             await enviarPushMasivo(api, titulo, cuerpo, audiencia, persona);
@@ -1477,9 +1503,9 @@
     });
   }
 
-  /* ================= Registro de las 14 secciones ================= */
+  /* ================= Registro de las 13 secciones ================= */
   registrarSeguridad(); registrarInternet(); registrarVelocidad(); registrarDiagnostico();
-  registrarSincronizacion(); registrarMemos(); registrarBuscarMemos(); registrarNotificaciones();
+  registrarSincronizacion(); registrarMemos(); registrarNotificaciones();
   registrarUsuarios(); registrarMantenimiento(); registrarErrores(); registrarHerramientas(); registrarLegal();
   registrarPapelera();
 })();
