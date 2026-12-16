@@ -380,14 +380,8 @@
 
     const SPECIALTY_FIXES = { Diseno: 'Diseño' };
 
-    // Quita las noticias de demostración y las retiradas por el dueño.
+    // Quita las noticias de demostración.
     const DEMO_NEWS_IDS = ['news-1', 'news-2'];
-    // Noticia de apertura retirada a petición del dueño (2026-12-16): se filtra
-    // siempre al cargar el estado, para que no reaparezca desde estados
-    // guardados en el dispositivo ni desde copias viejas en caché. La fila de
-    // la base de datos se borra con la migración
-    // 20261216110000_borrar_noticia_apertura.sql (aplicación manual).
-    const REMOVED_NEWS_IDS = ['news-apertura-2026'];
     const DEMO_APPOINTMENT_CODES = ['GS-123456', 'GS-789012'];
     const DEMO_REVIEW_IDS = ['review-1', 'review-2'];
     // Primera reseña del sitio. Se agrega una sola vez; si el personal la oculta o la borra, se respeta.
@@ -400,7 +394,7 @@
     function normalizeNews(news) {
         const defaults = clone(defaultState.news);
         const saved = (Array.isArray(news) ? news : [])
-            .filter(item => !DEMO_NEWS_IDS.includes(item.id) && !REMOVED_NEWS_IDS.includes(item.id));
+            .filter(item => !DEMO_NEWS_IDS.includes(item.id));
         const missingDefaults = defaults.filter(item => !saved.some(savedItem => savedItem.id === item.id));
         return [...saved, ...missingDefaults];
     }
