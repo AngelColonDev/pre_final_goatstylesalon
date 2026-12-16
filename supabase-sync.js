@@ -349,7 +349,20 @@
             if (myReadIds && staffRole && staffRole.barber_id) {
                 const readKey = `staff:${staffRole.barber_id}`;
                 (state.notifications || []).forEach(n => {
-                    if (n.audience === 'staff') n.readBy = myReadIds.has(n.id) ? [readKey] : [];
+                    if (n.audience !== 'staff') return;
+                    // Unión, NUNCA resta (2026-12-16): marcar leído es
+                    // monotónico en este sistema — nada «des-marca» un aviso
+                    // del personal. Se conserva SIEMPRE la marca local que
+                    // el panel ya tenía y se le suma la llave canónica si el
+                    // servidor ya registró ese aviso en notification_reads.
+                    // Antes la descarga REEMPLAZABA readBy solo con lo del
+                    // servidor: una marca local recién hecha cuya RPC aún no
+                    // había corrido (corre tras el commit y el panel vuelve
+                    // a descargar cada ~10 s) se perdía en la descarga
+                    // siguiente y el aviso «resucitaba» como no leído.
+                    const merged = new Set(localReadBy.get(n.id) || []);
+                    if (myReadIds.has(n.id)) merged.add(readKey);
+                    n.readBy = [...merged];
                 });
             } else if (results.notifications) {
                 // La lista de leídos del servidor NO llegó en esta descarga:
@@ -570,6 +583,24 @@
                 }
             }
             for (const row of updates) {
+                if (collection === 'reviews') {
+                    // Moderación de reseñas (2026-12-16): el trigger
+                    // guard_review CONGELA las palabras del cliente — en un
+                    // UPDATE solo permite cambiar status y hidden_reason
+                    // (hidden_by/hidden_at los sella el propio trigger). Si
+                    // se manda la fila entera, el viaje de ida y vuelta de
+                    // created_at por toDate() recorta los microsegundos de
+                    // PostgreSQL (.632108) a milisegundos (.632), el trigger
+                    // lo ve como «cambiaste algo más» y rechaza con «La
+                    // moderación no puede cambiar la opinión del cliente».
+                    // Por eso moderar SOLO envía { status, hidden_reason }:
+                    // ni created_at ni ninguna otra columna viaja en un
+                    // update de reseña. Los INSERT sí van con la fila entera.
+                    const moderation = { status: row.status, hidden_reason: row.hidden_reason };
+                    const { error } = await client.from(map.table).update(moderation).eq(map.key, row[map.key]);
+                    if (error) failures.push(error);
+                    continue;
+                }
                 let { error } = await client.from(map.table).update(row).eq(map.key, row[map.key]);
                 if (error && collection === 'appointments' && missingDrinkColumn(error)) {
                     ({ error } = await client.from(map.table).update(withoutDrink([row])[0]).eq(map.key, row[map.key]));

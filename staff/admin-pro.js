@@ -1792,7 +1792,13 @@
             // leído de cada barbero se guarda ahora en la base de datos
             // (notification_reads, RPC mark_staff_notifications_read) y pull()
             // lo vuelve a pintar en readBy al abrir el panel.
-            if (saved && ids.length && window.GabyCloud && typeof window.GabyCloud.markStaffNotificationsRead === 'function') {
+            // La RPC se llama AUNQUE el commit local reporte fallo (2026-12-16):
+            // la marca local ya quedó aplicada en el estado y es la RPC la que
+            // la hace permanente; si se esperaba a que el commit dijera «ok»,
+            // un fallo ajeno (otra colección) dejaba la marca sin subir y el
+            // aviso resucitaba en la siguiente descarga. Si la RPC misma falla,
+            // markStaffNotificationsRead lo deja en consola, como siempre.
+            if (ids.length && window.GabyCloud && typeof window.GabyCloud.markStaffNotificationsRead === 'function') {
                 await window.GabyCloud.markStaffNotificationsRead(ids);
             }
         });
