@@ -462,6 +462,28 @@
             body { padding-bottom: 0; }
             .nav { display: none; }
         }
+        /* Carrusel deslizable en celular (2026-12-15): los barberos se recorren
+           con el dedo, tarjeta por tarjeta con snap; la siguiente se insinúa al
+           borde. En escritorio se queda la cuadrícula de siempre. */
+        @media (max-width: 968px) {
+            .grid {
+                display: flex;
+                flex-direction: row;
+                overflow-x: auto;
+                overflow-y: hidden;
+                scroll-snap-type: x mandatory;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+                gap: 1rem;
+                padding-bottom: 1.25rem;
+            }
+            .grid::-webkit-scrollbar { display: none; }
+            .grid .card {
+                flex: 0 0 82%;
+                scroll-snap-align: start;
+            }
+        }
+
         .meta-card-wide { grid-column: 1 / -1; }
         .meta-card-wide strong { overflow-wrap: anywhere; }
     </style>
@@ -531,7 +553,7 @@
 
     <script src="supabase-config.js?v=20261124b"></script>
     <script src="shared-data.js?v=20261202f"></script>
-    <script src="supabase-sync.js?v=20261202f"></script>
+    <script src="supabase-sync.js?v=20261216a"></script>
     <script src="site-guard.js?v=20261124b"></script>
     <script src="shared-preferences.js?v=20261124b"></script>
     <script src="booksy-reviews.js?v=20261129a"></script>

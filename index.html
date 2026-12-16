@@ -536,6 +536,16 @@
             .barbers-marquee-track { animation: none; }
             .barbers-marquee-track [aria-hidden="true"] { display: none; }
         }
+        /* En celular el carrusel se desliza con el dedo (2026-12-15): sin giro
+           automático, tarjeta por tarjeta con snap y la siguiente insinuada al
+           borde; las copias del giro continuo no se muestran. Escritorio intacto. */
+        @media (max-width: 968px) {
+            .barbers-marquee { overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; -webkit-mask-image: none; mask-image: none; }
+            .barbers-marquee::-webkit-scrollbar { display: none; }
+            .barbers-marquee-track { animation: none; }
+            .barbers-marquee-track [aria-hidden="true"] { display: none; }
+            .barbers-marquee .barber-card { width: 78vw; max-width: 340px; scroll-snap-align: start; }
+        }
         .barber-card { position: relative; border-radius: 32px; overflow: hidden; min-height: 650px; display: flex; flex-direction: column; justify-content: flex-end; transition: transform 0.5s ease; }
         .barber-card:hover { transform: scale(1.02); }
         .barber-bg { position: absolute; inset: 0; background-size: cover; background-position: center; transition: transform 0.8s ease; z-index: 0; }
@@ -1389,7 +1399,7 @@
 
     <script src="supabase-config.js?v=20261203a"></script>
     <script src="shared-data.js?v=20261202f"></script>
-    <script src="supabase-sync.js?v=20261202f"></script>
+    <script src="supabase-sync.js?v=20261216a"></script>
     <script src="site-guard.js?v=20261124b"></script>
     <script src="password-policy.js?v=20261124b"></script>
     <script src="security.js?v=20261202c"></script>

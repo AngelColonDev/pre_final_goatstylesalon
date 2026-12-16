@@ -78,12 +78,12 @@
 
     <script src="supabase-config.js?v=20261124b"></script>
     <script src="shared-data.js?v=20261202f"></script>
-    <script src="supabase-sync.js?v=20261202f"></script>
+    <script src="supabase-sync.js?v=20261216a"></script>
     <script src="site-guard.js?v=20261124b"></script>
     <script src="shared-preferences.js?v=20261124b"></script>
     <script src="legal.js?v=20261202f"></script>
     <script src="firebase-config.js?v=20261124b"></script>
-    <script src="notifications.js?v=20261202b" data-gaby-notifications="1"></script>
+    <script src="notifications.js?v=20261216a" data-gaby-notifications="1"></script>
     <script src="site-chrome.js?v=20261124f"></script>
     <script>
         const translations = {
@@ -155,7 +155,7 @@
             if (!window.GabyNotifications) return;
             const all = window.GabyNotifications.visibleNotifications();
             const shown = filter === 'unread' ? all.filter(n => !n.readAt) : all;
-            noCodes.hidden = window.GabyNotifications.myCodes().length > 0;
+            noCodes.hidden = window.GabyNotifications.myCodes().length > 0 || all.length > 0;
             empty.hidden = all.length > 0;
             emptyUnread.hidden = !(filter === 'unread' && all.length > 0 && shown.length === 0);
             markAll.disabled = !all.some(n => !n.readAt);

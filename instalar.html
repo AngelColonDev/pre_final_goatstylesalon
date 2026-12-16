@@ -10,10 +10,10 @@
 body.light-mode .android-note strong{color:#8a6200}
 /* Guía animada de 5 pasos */
 .guide{margin-top:1.2rem}
-.guide-stage{position:relative;max-width:430px;margin:0 auto;border-radius:22px;overflow:hidden;border:1px solid rgba(212,175,55,.4);box-shadow:0 18px 44px rgba(0,0,0,.5);background:#000;aspect-ratio: 880 / 1080;touch-action:pan-y;cursor:pointer}
-.gs-slide{position:absolute;inset:0;opacity:0;transform:scale(1.04);transition:opacity .65s ease,transform .65s ease;pointer-events:none}
+.guide-stage{position:relative;display:grid;max-width:430px;margin:0 auto;border-radius:22px;overflow:hidden;border:1px solid rgba(212,175,55,.4);box-shadow:0 18px 44px rgba(0,0,0,.5);background:#000;touch-action:pan-y;cursor:pointer}
+.gs-slide{grid-area:1/1;align-self:center;opacity:0;transform:scale(1.04);transition:opacity .65s ease,transform .65s ease;pointer-events:none}
 .gs-slide.active{opacity:1;transform:scale(1);pointer-events:auto}
-.gs-slide img{width:100%;height:100%;object-fit:cover;display:block}
+.gs-slide img{width:100%;height:auto;display:block}
 .guide-meta{max-width:430px;margin:1rem auto 0}
 .gs-pill{display:inline-block;border:1px solid rgba(212,175,55,.55);color:var(--gold);border-radius:999px;padding:.3rem .95rem;font-weight:700;letter-spacing:.04em;font-size:.9rem}
 body.light-mode .gs-pill{color:#8a6200}
@@ -35,7 +35,7 @@ body.light-mode .gs-pill{color:#8a6200}
 
     <div class="mobile-bottom-nav"><a href="index.html"><i class="fas fa-house"></i><span data-i18n="homeTab">Inicio</span></a><a href="services.html"><i class="fas fa-scissors"></i><span data-i18n="servicesTab">Servicios</span></a><a href="booking.html"><i class="fas fa-calendar-check"></i><span data-i18n="bookingTab">Cita</span></a><a href="news.html"><i class="fas fa-newspaper"></i><span data-i18n="newsTab">Noticias</span></a><a class="active" href="settings.html"><i class="fas fa-gear"></i><span data-i18n="configTab">Config</span></a></div><script src="supabase-config.js?v=20261124b"></script>
     <script src="shared-data.js?v=20261202f"></script>
-    <script src="supabase-sync.js?v=20261202f"></script>
+    <script src="supabase-sync.js?v=20261216a"></script>
     <script src="site-guard.js?v=20261124b"></script><script src="shared-preferences.js?v=20261124b"></script>
     <script src="legal.js?v=20261202f"></script>
     <script src="site-chrome.js?v=20261201a"></script><script>

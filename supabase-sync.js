@@ -356,8 +356,7 @@
                 // ficha y por los códigos de sus citas. Si la migración aún
                 // no está aplicada, la RPC no existe y se sigue como antes.
                 try {
-                    const account = (window.GabyBooking && typeof window.GabyBooking.myAccount === 'function')
-                        ? window.GabyBooking.myAccount() : null;
+                    const account = localAccount();
                     if (account && account.email) {
                         const directed = await myAccountNotifications(account.email);
                         if (directed && directed.length) {
@@ -817,10 +816,40 @@
 
     // Códigos de las citas reservadas desde este navegador (sin cuenta).
     function myAppointmentCodes() {
+        // Activas + historial local: los avisos de una cita cancelada o
+        // completada (que ya salió de gs_my_appointments) siguen siendo del
+        // cliente y la RPC my_notifications debe pedirlos también por ese
+        // código; si no, la lista de avisos queda vacía aunque el servidor
+        // los tenga (verificado 2026-12-15).
+        const codes = new Set();
+        ['gs_my_appointments', 'gs_my_appointments_history'].forEach(key => {
+            try {
+                const list = JSON.parse(localStorage.getItem(key) || '[]');
+                if (Array.isArray(list)) list.forEach(item => { if (item && item.code) codes.add(item.code); });
+            } catch (_) { /* almacenamiento bloqueado */ }
+        });
+        return [...codes];
+    }
+
+    // Cuenta automática recordada en este dispositivo. booking-engine.js no
+    // está en todas las páginas (p. ej. notificaciones.html), así que si
+    // GabyBooking no está disponible se lee gs_my_account directo, con el
+    // mismo formato que guarda el motor de reservas (v61, 2026-12-16).
+    function localAccount() {
         try {
-            const list = JSON.parse(localStorage.getItem('gs_my_appointments') || '[]');
-            return Array.isArray(list) ? list.map(item => item && item.code).filter(Boolean) : [];
-        } catch (_) { return []; }
+            if (window.GabyBooking && typeof window.GabyBooking.myAccount === 'function') {
+                const account = window.GabyBooking.myAccount();
+                if (account) return account;
+            }
+        } catch (_) { /* sigue con la lectura directa */ }
+        try {
+            const parsed = JSON.parse(localStorage.getItem('gs_my_account') || 'null');
+            if (!parsed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(parsed.email || ''))) return null;
+            return {
+                email: String(parsed.email || '').trim().toLowerCase(),
+                clientId: parsed.clientId || parsed.client_id || null
+            };
+        } catch (_) { return null; }
     }
 
     // Avisos del cliente por sus códigos de cita (sin cuenta). El servidor solo
@@ -946,18 +975,32 @@
     // si falla, la cita ya está confirmada y la ficha se puede registrar
     // después. Sin configuración de Supabase no hace nada.
     async function registerClientForAppointment(code) {
-        try {
-            const cleanCode = String(code || '').trim().toUpperCase();
-            if (!cleanCode) return null;
-            const client = await getClient();
-            if (!client) return null;
-            const { data, error } = await client.rpc('register_client_for_appointment', { p_code: cleanCode });
-            if (error) throw error;
-            return (data && typeof data === 'object') ? data : null;
-        } catch (error) {
-            console.error('[GabyCloud] No se pudo registrar la ficha del cliente en el servidor:', error);
-            return null;
+        // v58: con REINTENTOS. La primera llamada salía a la vez que la cita
+        // todavía se estaba guardando en el servidor (el push del sync tarda
+        // ~1 s): la RPC respondía «No encontramos esa cita», el error se
+        // tragaba y la ficha NUNCA se creaba — la cita quedaba con client_id
+        // NULL y el cliente no aparecía en el panel (bug reportado por el
+        // dueño el 2026-12-12, confirmado con la cita GS-767571). La RPC es
+        // idempotente, así que reintentar es seguro: en cuanto la cita existe
+        // en el servidor, la ficha se crea y se enlaza.
+        const cleanCode = String(code || '').trim().toUpperCase();
+        if (!cleanCode) return null;
+        const delays = [0, 1500, 3000, 6000];
+        let lastError = null;
+        for (const wait of delays) {
+            try {
+                if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+                const client = await getClient();
+                if (!client) return null;
+                const { data, error } = await client.rpc('register_client_for_appointment', { p_code: cleanCode });
+                if (error) throw error;
+                return (data && typeof data === 'object') ? data : null;
+            } catch (error) {
+                lastError = error;
+            }
         }
+        console.error('[GabyCloud] No se pudo registrar la ficha del cliente en el servidor:', lastError);
+        return null;
     }
 
     // Cuenta automática del cliente (migración 20261209): al confirmar la
@@ -972,9 +1015,18 @@
         try {
             const cleanCode = String(code || '').trim().toUpperCase();
             if (!cleanCode) return null;
-            const client = await getClient();
-            if (!client) return null;
-            const { data, error } = await client.rpc('register_client_account', { p_code: cleanCode });
+            // v58: misma carrera que la ficha — la RPC busca la cita por
+            // código y la cita puede no haber llegado aún al servidor.
+            // Reintentos cortos; la RPC es idempotente.
+            let data = null;
+            let error = null;
+            for (const wait of [0, 1500, 3000]) {
+                if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+                const client = await getClient();
+                if (!client) return null;
+                ({ data, error } = await client.rpc('register_client_account', { p_code: cleanCode }));
+                if (!error) break;
+            }
             if (error) throw error;
             const account = (data && typeof data === 'object') ? data : null;
             if (account && window.GabyBooking && typeof window.GabyBooking.rememberMyAccount === 'function') {

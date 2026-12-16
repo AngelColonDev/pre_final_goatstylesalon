@@ -178,7 +178,30 @@ async function sendOne(supabase: ReturnType<typeof createClient>, body: Record<s
   if (!wantsNotice(note, pref)) return json({ sent: 0, skipped: 'preference' });
   const tokens = await tokensForNotification(supabase, note);
   if (!tokens.length) return json({ sent: 0, note: 'Sin dispositivos registrados para este aviso.' });
-  const result = await sendToTokens(supabase, tokens, note.title, note.body, {
+  // Sin duplicados por endpoint: el mismo dispositivo no recibe dos veces.
+  const seenEndpoints = new Set<string>();
+  const uniqueTokens = tokens.filter((t) => {
+    if (!t.endpoint || seenEndpoints.has(t.endpoint)) return false;
+    seenEndpoints.add(t.endpoint);
+    return true;
+  });
+  // Candado de envío único (2026-12-13): cada aviso se empuja UNA sola vez.
+  // El reclamo es atómico (solo gana quien encuentra push_sent_at en NULL),
+  // así que si el panel, la sincronización o un doble toque invocan dos
+  // veces para el mismo aviso, la segunda llamada se descarta aquí y el
+  // cliente no recibe el mensaje duplicado. Va justo antes de enviar, para
+  // no consumir el envío cuando el aviso se salta por preferencias o cuando
+  // todavía no hay dispositivos registrados.
+  const { data: claim } = await supabase
+    .from('notifications')
+    .update({ push_sent_at: new Date().toISOString() })
+    .eq('id', id)
+    .is('push_sent_at', null)
+    .select('id');
+  if (!claim || !claim.length) {
+    return json({ sent: 0, skipped: 'already-sent' });
+  }
+  const result = await sendToTokens(supabase, uniqueTokens, note.title, note.body, {
     id: note.id,
     code: note.appointment_code || '',
     type: note.type || '',
@@ -187,7 +210,10 @@ async function sendOne(supabase: ReturnType<typeof createClient>, body: Record<s
   });
   // Si había dispositivos y todos los envíos fallaron, la respuesta lo dice
   // con el código de error de FCM: ya no se confunde con «sin dispositivos».
+  // Además se libera el candado de envío único: nada llegó, así que un
+  // reintento legítimo debe poder empujar el aviso.
   if (result.sent === 0 && result.failed > 0) {
+    await supabase.from('notifications').update({ push_sent_at: null }).eq('id', id);
     return json({ sent: 0, invalid: result.invalid, failed: result.failed, error: `FCM rechazó el envío (${result.firstError || 'sin código'}).` });
   }
   return json({ sent: result.sent, invalid: result.invalid, failed: result.failed });

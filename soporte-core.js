@@ -187,6 +187,74 @@
             try { okBtn.focus(); } catch (_) {}
         });
     }
+    /* ------------------- papelera: borrado suave con motivo -------------------
+       Popup reutilizable de la Fase 1: motivo de una lista + texto libre, con
+       un mínimo de 10 caracteres en el motivo final (la misma regla que exige
+       la RPC soft_delete_record en el servidor). Resuelve con el motivo
+       (string) o con null si se cancela. El botón de confirmar queda
+       deshabilitado hasta que el motivo es válido. */
+    var SOFT_DELETE_REASONS = [
+        'Registro duplicado',
+        'Error de captura',
+        'Contenido incorrecto o desactualizado',
+        'Era una prueba del sistema',
+        'Ya no se necesita',
+        'Otro motivo'
+    ];
+    function softDeleteReason(opts) {
+        opts = opts || {};
+        return new Promise(function (resolve) {
+            var root = $('cs-modal-root');
+            if (!root) { resolve(null); return; }
+            var select = h('select', { id: 'cs-trash-reason', 'aria-label': 'Motivo' },
+                SOFT_DELETE_REASONS.map(function (r) { return h('option', { value: r }, r); }));
+            var text = h('textarea', { id: 'cs-trash-text', rows: 3, placeholder: 'Detalles del motivo (obligatorio si eliges «Otro motivo»)…' });
+            var count = h('p', { 'class': 'cs-muted', id: 'cs-trash-count' }, '');
+            var okBtn = h('button', { 'class': 'cs-btn cs-btn-danger', type: 'button', disabled: true }, opts.confirmText || 'Enviar a la papelera');
+            var cancelBtn = h('button', { 'class': 'cs-btn cs-btn-ghost', type: 'button' }, 'Cancelar');
+            var modal = h('div', { 'class': 'cs-modal', role: 'dialog', 'aria-modal': 'true' },
+                h('h3', {}, opts.title || 'Enviar a la papelera'),
+                h('p', { 'class': 'cs-muted' }, opts.body || 'No se borrará de verdad: quedará en la Papelera con tu motivo registrado y el super administrador podrá restaurarlo.'),
+                h('label', { 'class': 'cs-field' }, h('span', {}, 'Motivo'), select),
+                h('label', { 'class': 'cs-field' }, h('span', {}, 'Detalles'), text),
+                count,
+                h('div', { 'class': 'cs-modal-actions' }, cancelBtn, okBtn));
+            var backdrop = h('div', { 'class': 'cs-modal-backdrop' }, modal);
+            root.innerHTML = '';
+            root.appendChild(backdrop);
+            var done = function (v) {
+                document.removeEventListener('keydown', onKey, true);
+                if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+                resolve(v);
+            };
+            var onKey = function (e) { if (e.key === 'Escape') done(null); };
+            document.addEventListener('keydown', onKey, true);
+            function composed() {
+                var preset = select.value;
+                var extra = text.value.trim();
+                if (preset === 'Otro motivo') return extra;
+                return extra ? preset + ' — ' + extra : preset;
+            }
+            function validate() {
+                var reason = composed();
+                var ok = reason.trim().length >= 10;
+                okBtn.disabled = !ok;
+                count.textContent = reason.trim().length + ' / 10 caracteres mínimo del motivo';
+                return ok ? reason.trim() : null;
+            }
+            select.addEventListener('change', validate);
+            text.addEventListener('input', validate);
+            cancelBtn.addEventListener('click', function () { done(null); });
+            okBtn.addEventListener('click', function () { var r = validate(); if (r) done(r); });
+            backdrop.addEventListener('click', function (e) { if (e.target === backdrop) done(null); });
+            validate();
+            try { select.focus(); } catch (_) {}
+        });
+    }
+    async function softDelete(table, id, reason) {
+        return rpc('soft_delete_record', { p_table: table, p_id: id, p_reason: reason });
+    }
+
     function errorHtml(err, msgSencillo) {
         var tech = err ? (err.stack || err.message || String(err)) : 'Sin detalles.';
         return h('div', { 'class': 'cs-error-box' },
@@ -433,21 +501,116 @@
             grid.appendChild(buildCard(def, badge));
         }
         state.badges = badges;
+        // Menú lateral: un botón por sección, con su contador.
+        var nav = $('cs-nav');
+        if (nav) {
+            nav.innerHTML = '';
+            ids.forEach(function (id) { nav.appendChild(buildNavItem(GOATSupport.sections[id], badges[id])); });
+        }
+        renderStats(ids.length, badges);
+        var countEl = $('cs-grid-count');
+        if (countEl) countEl.textContent = ids.length + (ids.length === 1 ? ' área' : ' áreas');
+        markActiveNav();
         refreshStatusBar();
         refreshIcons();
+    }
+    /* Texto de estado bajo el nombre de la tarjeta: combina el estado del
+       badge con su contador («Funcionando», «3 pendientes», «2 con error»…). */
+    function badgeText(status, count, hasBadge) {
+        count = typeof count === 'number' ? count : 0;
+        if (status === 'error') return count > 0 ? count + ' con error' : 'Con error';
+        if (status === 'warn') return count > 0 ? count + ' pendientes' : 'Con avisos';
+        if (!hasBadge) return 'Sin avisos';
+        if (count > 0) return count + (count === 1 ? ' nuevo' : ' nuevos');
+        return 'Funcionando';
     }
     function buildCard(def, badge) {
         var status = badge && badge.status ? badge.status : null;
         var count = badge && typeof badge.count === 'number' ? badge.count : 0;
         var iconWrap = h('span', { 'class': 'cs-card-icon' },
-            h('i', { 'data-lucide': def.icon || 'circle', style: { color: def.color || '#d4af37' } }));
-        var children = [iconWrap,
+            h('i', { 'data-lucide': def.icon || 'circle' }));
+        var meta = h('span', { 'class': 'cs-card-meta' },
+            h('span', { 'class': 'cs-dot ' + (status || (badge ? 'ok' : '')), 'aria-hidden': 'true' }),
+            h('span', {}, badgeText(status, count, !!badge)));
+        var body = h('span', { 'class': 'cs-card-body' },
             h('span', { 'class': 'cs-card-name' }, def.title || def.id),
-            h('span', { 'class': 'cs-dot ' + (status || ''), 'aria-label': status ? ('Estado: ' + status) : 'Sin avisos' })];
+            meta);
+        var children = [iconWrap, body];
         if (count > 0) children.push(h('span', { 'class': 'cs-pill' }, String(count)));
-        var card = h('button', { 'class': 'cs-card', type: 'button', 'data-section': def.id }, children);
+        children.push(h('span', { 'class': 'cs-card-chevron', 'aria-hidden': 'true' }, h('i', { 'data-lucide': 'chevron-right' })));
+        var card = h('button', {
+            'class': 'cs-card' + (status === 'warn' ? ' warn' : '') + (status === 'error' ? ' error' : ''),
+            type: 'button', 'data-section': def.id,
+            'aria-label': (def.title || def.id) + ': ' + badgeText(status, count, !!badge)
+        }, children);
         card.addEventListener('click', function () { openSection(def.id); });
         return card;
+    }
+    function buildNavItem(def, badge) {
+        var status = badge && badge.status ? badge.status : null;
+        var count = badge && typeof badge.count === 'number' ? badge.count : 0;
+        var children = [
+            h('i', { 'data-lucide': def.icon || 'circle' }),
+            h('span', { 'class': 'cs-nav-name' }, def.title || def.id)
+        ];
+        if (count > 0) children.push(h('span', { 'class': 'cs-nav-count ' + (status || '') }, String(count)));
+        var btn = h('button', { 'class': 'cs-nav-item', type: 'button', 'data-section': def.id }, children);
+        btn.addEventListener('click', function () { openSection(def.id); });
+        return btn;
+    }
+    /* Las 4 tarjetas de números del Resumen: funcionando / con avisos /
+       con errores / pendientes (la suma de todos los contadores). */
+    function renderStats(total, badges) {
+        var box = $('cs-stats');
+        if (!box) return;
+        var ok = 0, warn = 0, error = 0, pendientes = 0;
+        Object.keys(badges || {}).forEach(function (id) {
+            var b = badges[id];
+            if (b && typeof b.count === 'number') pendientes += b.count;
+            if (b && b.status === 'error') error++;
+            else if (b && b.status === 'warn') warn++;
+            else ok++;
+        });
+        function stat(icon, tone, hot, num, label) {
+            return h('div', { 'class': 'cs-stat' + (hot ? ' ' + tone : '') },
+                h('span', { 'class': 'cs-stat-icon ' + tone }, h('i', { 'data-lucide': icon })),
+                h('span', { 'class': 'cs-stat-body' },
+                    h('span', { 'class': 'cs-stat-num' }, String(num)),
+                    h('span', { 'class': 'cs-stat-label' }, label)));
+        }
+        box.innerHTML = '';
+        box.appendChild(stat('circle-check', 'ok', false, ok, 'Funcionando'));
+        box.appendChild(stat('triangle-alert', 'warn', warn > 0, warn, 'Con avisos'));
+        box.appendChild(stat('circle-x', 'error', error > 0, error, 'Con errores'));
+        box.appendChild(stat('inbox', '', false, pendientes, 'Pendientes'));
+    }
+    /* Marca en el menú lateral la vista actual (Resumen o la sección abierta)
+       y actualiza la miga de pan de la barra superior. */
+    function markActiveNav() {
+        var current = state.currentSection;
+        var nav = $('cs-nav');
+        if (nav) {
+            Array.prototype.forEach.call(nav.children, function (btn) {
+                btn.classList.toggle('active', !!current && btn.getAttribute('data-section') === current);
+            });
+        }
+        var homeBtn = $('cs-nav-home');
+        if (homeBtn) homeBtn.classList.toggle('active', !current);
+        var crumb = $('cs-crumb-current');
+        if (crumb) {
+            var def = current ? GOATSupport.sections[current] : null;
+            crumb.textContent = def ? (def.title || def.id) : 'Resumen';
+        }
+    }
+    /* Abre/cierra el cajón lateral en pantallas pequeñas (clase en #cs-app
+       + fondo oscuro detrás). En escritorio no tiene efecto visual. */
+    function setNavOpen(open) {
+        var app = $('cs-app');
+        if (app) app.classList.toggle('nav-open', !!open);
+        var bd = $('cs-sidebar-backdrop');
+        if (bd) bd.hidden = !open;
+        var btn = $('cs-menu-btn');
+        if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
     function openSection(id) {
         var def = GOATSupport.sections[id];
@@ -456,6 +619,15 @@
         var home = $('cs-home-view'); if (home) home.hidden = true;
         var win = $('cs-section'); if (win) win.hidden = false;
         var title = $('cs-section-title'); if (title) title.textContent = def.title || id;
+        var iconBox = $('cs-section-icon');
+        if (iconBox) {
+            iconBox.innerHTML = '';
+            iconBox.appendChild(h('i', { 'data-lucide': def.icon || 'circle' }));
+        }
+        markActiveNav();
+        setNavOpen(false);
+        try { window.scrollTo(0, 0); } catch (_) {}
+        if (win) win.scrollTop = 0;
         var body = $('cs-section-body');
         if (body) {
             body.innerHTML = '';
@@ -481,6 +653,9 @@
         state.currentSection = null;
         var win = $('cs-section'); if (win) win.hidden = true;
         var home = $('cs-home-view'); if (home) home.hidden = false;
+        markActiveNav();
+        setNavOpen(false);
+        try { window.scrollTo(0, 0); } catch (_) {}
         refreshBadges();
     }
     function setSectionQuery(id, q) { state.sectionQueries[id] = String(q == null ? '' : q); }
@@ -507,7 +682,7 @@
             var seen = {};
             var memos = [];
             memosA.concat(memosB).forEach(function (m) { var k = m.id || m.titulo; if (!seen[k]) { seen[k] = 1; memos.push(m); } });
-            memos = memos.slice(0, 5);
+            memos = memos.filter(function (m) { return !m.deleted_at; }).slice(0, 5);
             var usersA = await select('profiles', { ilike: [['nombre', like]], limit: 5 }).catch(function () { return []; });
             var usersB = await select('profiles', { ilike: [['email', like]], limit: 5 }).catch(function () { return []; });
             var seenU = {};
@@ -602,6 +777,17 @@
         var app = $('cs-app'); if (app) app.hidden = false;
         var nameEl = $('cs-user-name'); if (nameEl) nameEl.textContent = state.session.nombre || 'Super Admin';
         var emailEl = $('cs-user-email'); if (emailEl) emailEl.textContent = state.session.email;
+        var avatar = $('cs-avatar');
+        if (avatar) {
+            var fuente = String(state.session.nombre || '').trim();
+            var iniciales = '';
+            if (fuente) {
+                iniciales = fuente.split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join('');
+            } else {
+                iniciales = String(state.session.email || 'SA').slice(0, 2);
+            }
+            avatar.textContent = iniciales.toUpperCase() || 'SA';
+        }
         ['click', 'keydown', 'touchstart', 'mousemove'].forEach(function (evt) {
             document.addEventListener(evt, noteActivity, { passive: true });
         });
@@ -679,6 +865,8 @@
         remove: remove,
         toast: toast,
         confirm: confirmModal,
+        softDeleteReason: softDeleteReason,
+        softDelete: softDelete,
         audit: audit,
         session: sessionInfo,
         queue: queue,
@@ -736,6 +924,21 @@
         });
         var logoutBtn = $('cs-logout-btn');
         if (logoutBtn) logoutBtn.addEventListener('click', function () { logout(false); });
+        var navHome = $('cs-nav-home');
+        if (navHome) navHome.addEventListener('click', goHome);
+        var refreshBtn = $('cs-refresh-btn');
+        if (refreshBtn) refreshBtn.addEventListener('click', async function () {
+            await renderGrid();
+            toast('Estado actualizado.', 'success');
+        });
+        var menuBtn = $('cs-menu-btn');
+        if (menuBtn) menuBtn.addEventListener('click', function () {
+            var app = $('cs-app');
+            setNavOpen(!(app && app.classList.contains('nav-open')));
+        });
+        var navBackdrop = $('cs-sidebar-backdrop');
+        if (navBackdrop) navBackdrop.addEventListener('click', function () { setNavOpen(false); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setNavOpen(false); });
         var backBtn = $('cs-section-back');
         if (backBtn) backBtn.addEventListener('click', goHome);
         var searchInput = $('cs-search-input');

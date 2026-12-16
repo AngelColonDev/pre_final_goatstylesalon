@@ -86,11 +86,21 @@
     }
 
     // Códigos de las citas reservadas desde este navegador (sin cuenta).
+    // Incluye el historial local (gs_my_appointments_history): cuando una
+    // cita se cancela o se completa sale de la lista activa, pero SUS avisos
+    // (incluido el de la propia cancelación) siguen siendo del cliente y
+    // deben verse. Sin esto, la campana marcaba los avisos y al entrar la
+    // lista salía vacía (verificado 2026-12-15: 5 avisos de una cita
+    // cancelada no se mostraban en ningún sitio).
     function myCodes() {
-        try {
-            const list = JSON.parse(localStorage.getItem(MY_KEY) || '[]');
-            return Array.isArray(list) ? list.map(item => item && item.code).filter(Boolean) : [];
-        } catch (_) { return []; }
+        const codes = new Set();
+        [MY_KEY, 'gs_my_appointments_history'].forEach(key => {
+            try {
+                const list = JSON.parse(localStorage.getItem(key) || '[]');
+                if (Array.isArray(list)) list.forEach(item => { if (item && item.code) codes.add(item.code); });
+            } catch (_) { /* almacenamiento bloqueado */ }
+        });
+        return [...codes];
     }
 
     // Cuenta automática recordada en este dispositivo (gs_my_account): con
@@ -98,8 +108,24 @@
     // aunque el código de la cita no esté guardado en este aparato.
     function myAccountInfo() {
         try {
-            return (window.GabyBooking && typeof window.GabyBooking.myAccount === 'function')
-                ? window.GabyBooking.myAccount() : null;
+            if (window.GabyBooking && typeof window.GabyBooking.myAccount === 'function') {
+                const account = window.GabyBooking.myAccount();
+                if (account) return account;
+            }
+        } catch (_) { /* sigue con la lectura directa */ }
+        // booking-engine.js no está en todas las páginas (p. ej. esta, la de
+        // notificaciones): sin él, la cuenta se lee directo de gs_my_account,
+        // con el mismo formato que guarda el motor de reservas. Sin esta
+        // lectura, los avisos dirigidos a la cuenta del cliente no se veían
+        // en su propia página de notificaciones (v61, 2026-12-16).
+        try {
+            const parsed = JSON.parse(localStorage.getItem('gs_my_account') || 'null');
+            if (!parsed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(parsed.email || ''))) return null;
+            return {
+                name: String(parsed.name || ''),
+                email: String(parsed.email || '').trim().toLowerCase(),
+                clientId: parsed.clientId || parsed.client_id || null
+            };
         } catch (_) { return null; }
     }
 

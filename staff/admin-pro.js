@@ -53,6 +53,29 @@
         return db.clients.filter(client => ids.has(client.id) || client.preferredBarber === ctx.config.role);
     }
 
+    // v58: auto-sanación de fichas. Una cita en línea puede quedar sin ficha
+    // enlazada (clientId null) si el registro inicial falló; sin ficha, el
+    // cliente NO aparece en Clientes aunque el barbero acepte la cita (bug
+    // confirmado por el dueño el 2026-12-12 con la cita GS-767571). La RPC
+    // del servidor crea/enlaza la ficha leyendo nombre y barbero de la
+    // propia cita; es idempotente. Se intenta una vez por código y sesión.
+    const healedClientCodes = new Set();
+    function healClientLink(ctx, code) {
+        if (!code || healedClientCodes.has(code)) return;
+        healedClientCodes.add(code);
+        try {
+            if (window.GabyCloud && typeof window.GabyCloud.registerClientForAppointment === 'function') {
+                window.GabyCloud.registerClientForAppointment(code).then(ficha => {
+                    if (ficha) ctx.rerender();
+                }).catch(() => { /* la sanación nunca bloquea el panel */ });
+            }
+        } catch (_) { /* la sanación nunca bloquea el panel */ }
+    }
+
+    function healUnlinkedAppointments(ctx) {
+        scopedAppointments(ctx).forEach(a => { if (!a.clientId && a.code) healClientLink(ctx, a.code); });
+    }
+
     function barberOptions(ctx, selected, includeAll) {
         const db = ctx.getDb();
         const list = ctx.isAdmin() ? db.barbers : db.barbers.filter(b => b.id === ctx.config.role);
@@ -162,6 +185,10 @@
         }
         if (status === 'NO_SHOW' && !window.confirm('¿Marcar esta cita como no-show? Se sumará al contador del cliente.')) return false;
         const labels = { APROBADA: 'aprobada. Se avisó al cliente', RECHAZADA: 'rechazada. El horario quedó libre', COMPLETADA: 'completada', NO_SHOW: 'marcada como no-show', CANCELADA: 'cancelada', PENDIENTE: 'marcada como pendiente. Se avisó al cliente' };
+        // v58: al decidir sobre una cita, si quedó sin ficha enlazada se
+        // manda a sanar en el servidor (la ficha se crea y el cliente
+        // aparece en Clientes en el próximo refresco).
+        healClientLink(ctx, code);
         return ctx.commit(state => { B().setStatus(state, code, status, { actor: ctx.actorName, reason: String(reason || '').trim() }); },
             { success: `Cita ${code} ${labels[status] || B().statusLabel(status)}.`, error: 'No se pudo actualizar la cita.' });
     }
@@ -561,7 +588,10 @@
         const stats30 = safeStats({ barberId: ctx.isAdmin() ? null : ctx.config.role, from: B().dateKey(B().addDays(now, -29)), to: t });
         const lowStock = (db.inventory || []).filter(i => Number(i.qty) <= Number(i.minQty));
         const pending = pendingRequests(ctx);
-        const alerts = (db.notifications || []).filter(n => n.audience === 'staff' && !n.readAt && (n.type === 'alerta-noshow' || n.type === 'bloqueo'));
+        // v58: las alertas de no-show/bloqueo son de UN barbero (el de la
+        // cita): el dueño (admin) las ve todas; cada barbero, solo las suyas.
+        // Antes no había filtro y le salían a todo el mundo en el inicio.
+        const alerts = (db.notifications || []).filter(n => n.audience === 'staff' && !n.readAt && (n.type === 'alerta-noshow' || n.type === 'bloqueo') && (ctx.isAdmin() || n.barberId === ctx.config.role));
         // PR #17 (B): conteos por estado, directos de las citas del barbero
         // (sin pasar por stats). "Citas hoy" incluye canceladas y rechazadas.
         const countByStatus = status => list.filter(a => a.status === status).length;
@@ -817,6 +847,10 @@
     // CLIENTES (perfil completo, notas internas, bloqueo)
     // ---------------------------------------------------------------------
     function renderClients(ctx) {
+        // v58: al abrir Clientes, sanar las citas que quedaron sin ficha
+        // (una vez por código y sesión) para que ningún cliente aceptado
+        // falte en la lista por un fallo de registro.
+        healUnlinkedAppointments(ctx);
         const db = ctx.getDb();
         const q = ui.clientSearch.trim().toLowerCase();
         const clients = scopedClients(ctx).filter(c => !q || [c.name, c.phone, c.email].some(v => String(v || '').toLowerCase().includes(q)))

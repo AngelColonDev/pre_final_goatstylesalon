@@ -418,6 +418,12 @@
             .bw-tag { display: inline-block; margin-left: .4rem; font-size: .68rem; padding: .1rem .45rem; border-radius: 99px; background: rgba(212,175,55,.18); color: var(--bw-soft); font-weight: 700; vertical-align: middle; }
             .bw-barbers { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
             .bw-barber { display: grid; grid-template-columns: 56px 1fr; gap: .8rem; align-items: center; }
+            /* En celular los barberos se deslizan con el dedo (2026-12-15), igual que las fechas: fila con snap, cada tarjeta ocupa ~80% y la siguiente se insinúa. */
+            @media (max-width: 968px) {
+                .bw-barbers { display: flex; gap: .6rem; overflow-x: auto; padding: .2rem .1rem .6rem; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+                .bw-barbers::-webkit-scrollbar { display: none; }
+                .bw-barbers .bw-barber { flex: 0 0 80%; width: auto; scroll-snap-align: start; }
+            }
             .bw-avatar { width: 56px; height: 56px; border-radius: 50%; background-size: cover; background-position: center top; border: 2px solid rgba(212,175,55,.5); }
             .bw-next { color: #3fb950; font-size: .78rem; font-weight: 700; margin-top: .2rem; display: block; }
             .bw-next.none { color: var(--bw-muted); font-weight: 500; }

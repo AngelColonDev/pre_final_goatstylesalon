@@ -1,5 +1,5 @@
 /* soporte-secciones.js — Centro de Soporte Técnico · GOAT Style Salon
-   Las 13 secciones del panel Super Admin. Se carga DESPUÉS de soporte-core.js
+   Las 14 secciones del panel Super Admin. Se carga DESPUÉS de soporte-core.js
    y se registra en window.GOATSupport. Sin core (p. ej. jsdom) solo expone
    window.GOATSupportSections._test con los helpers puros. */
 (function () {
@@ -92,7 +92,13 @@
   /* ================= Utilidades de UI compartidas ================= */
   function cargando(el) { el.innerHTML = '<div class="cs-loading" style="padding:24px;text-align:center">Cargando…</div>'; }
   function errBox(api, err, msg) {
-    if (api && typeof api.errorHtml === 'function') return api.errorHtml(err, msg);
+    if (api && typeof api.errorHtml === 'function') {
+      var r = api.errorHtml(err, msg);
+      // errorHtml devuelve un ELEMENTO: al meterlo en innerHTML salía
+      // "[object HTMLDivElement]". Se serializa a su HTML.
+      if (r && typeof r === 'object' && typeof r.outerHTML === 'string') return r.outerHTML;
+      return r;
+    }
     return '<div class="cs-error" style="color:#c62828;padding:10px">' + escLocal(msg || 'Algo salió mal.') +
       '<details><summary>Ver detalles</summary><pre style="white-space:pre-wrap">' + escLocal(err && err.message ? err.message : String(err || '')) + '</pre></details></div>';
   }
@@ -578,7 +584,8 @@
             return out;
           }
           async function pintarLista() {
-            var memos = await api.select('support_memos', { order: 'created_at', ascending: false, limit: 200 });
+            var memos = (await api.select('support_memos', { order: 'created_at', ascending: false, limit: 200 }))
+              .filter(function (m) { return !m.deleted_at; });
             var box = el.querySelector('#cs-memo-list');
             box.innerHTML = memos.length ? memos.map(function (m) {
               return '<div class="cs-memo-row" style="padding:10px;border-bottom:1px solid #26262b">' +
@@ -590,14 +597,26 @@
                 '<button class="cs-btn" data-memo-dup="' + E(m.id) + '">Duplicar</button>' +
                 '<button class="cs-btn" data-memo-reads="' + E(m.id) + '">Ver lecturas</button>' +
                 (m.estado !== 'archivado' ? '<button class="cs-btn" data-memo-arch="' + E(m.id) + '">Archivar</button>' : '') +
-                '<button class="cs-btn" data-memo-del="' + E(m.id) + '">Eliminar</button></div>' +
+                '<button class="cs-btn" data-memo-del="' + E(m.id) + '">Enviar a la papelera</button></div>' +
                 '<div data-memo-reads-box="' + E(m.id) + '"></div></div>';
             }).join('') : '<p>No hay memos todavía.</p>';
             function buscarMemo(id) { return memos.filter(function (x) { return String(x.id) === String(id); })[0]; }
             box.querySelectorAll('[data-memo-edit]').forEach(function (b) { b.addEventListener('click', function () { var m = buscarMemo(b.getAttribute('data-memo-edit')); if (m) rellenar(m); }); });
             box.querySelectorAll('[data-memo-dup]').forEach(function (b) { b.addEventListener('click', async function () { var m = buscarMemo(b.getAttribute('data-memo-dup')); if (!m) return; var copia = Object.assign({}, m); delete copia.id; delete copia.created_at; delete copia.updated_at; copia.titulo = m.titulo + ' (copia)'; copia.estado = 'borrador'; await conCarga(b, async function () { await api.insert('support_memos', copia); api.toast('Memo duplicado como borrador ✅', 'success'); pintarLista(); }); }); });
             box.querySelectorAll('[data-memo-arch]').forEach(function (b) { b.addEventListener('click', async function () { await conCarga(b, async function () { await api.update('support_memos', { estado: 'archivado', updated_at: new Date().toISOString() }, [['id', b.getAttribute('data-memo-arch')]]); api.toast('Memo archivado.', 'info'); pintarLista(); }); }); });
-            box.querySelectorAll('[data-memo-del]').forEach(function (b) { b.addEventListener('click', async function () { var ok = await api.confirm({ title: 'Eliminar memo', body: 'Este memo se eliminará para siempre. ¿Seguro?', confirmText: 'Eliminar', danger: true }); if (!ok) return; await api.remove('support_memos', [['id', b.getAttribute('data-memo-del')]]); api.toast('Memo eliminado.', 'info'); pintarLista(); }); });
+            box.querySelectorAll('[data-memo-del]').forEach(function (b) { b.addEventListener('click', async function () {
+              var id = b.getAttribute('data-memo-del');
+              var motivo = await api.softDeleteReason({ title: 'Enviar memo a la papelera', confirmText: 'Enviar a la papelera' });
+              if (!motivo) return;
+              await conCarga(b, async function () {
+                try {
+                  await api.softDelete('support_memos', id, motivo);
+                  await api.audit('trash.soft_delete', { tabla: 'support_memos', id: id, motivo: motivo });
+                  api.toast('Memo enviado a la papelera. Puedes restaurarlo en la sección Papelera.', 'info');
+                  pintarLista();
+                } catch (e) { api.toast('No se pudo enviar el memo a la papelera.', 'error'); b.insertAdjacentHTML('afterend', detalles(e)); }
+              });
+            }); });
             box.querySelectorAll('[data-memo-reads]').forEach(function (b) { b.addEventListener('click', async function () {
               var id = b.getAttribute('data-memo-reads'); var idEsc = (typeof CSS !== 'undefined' && CSS.escape) ? CSS.escape(id) : String(id).replace(/"/g, '');
               var destino = box.querySelector('[data-memo-reads-box="' + idEsc + '"]') || box.querySelector('[data-memo-reads-box]');
@@ -697,7 +716,8 @@
         cargando(el);
         var E = function (s) { return api.esc ? api.esc(s) : escLocal(s); };
         try {
-          var memos = await api.select('support_memos', { order: 'created_at', ascending: false, limit: 500 });
+          var memos = (await api.select('support_memos', { order: 'created_at', ascending: false, limit: 500 }))
+            .filter(function (m) { return !m.deleted_at; });
           var q0 = ''; try { q0 = api.takeSectionQuery('buscar-memos') || ''; } catch (e) {}
           el.innerHTML = '<h3>🔎 Buscar memos</h3>' +
             '<div style="display:grid;gap:8px;max-width:680px">' +
@@ -781,7 +801,7 @@
           var barberos = await api.select('barbers', { columns: 'id,name', limit: 100 });
           var clientes = await api.select('clients', { columns: 'id,name', limit: 500 });
           async function registrarLog(titulo, cuerpo, audiencia, destinatario, estado, programadaAt) {
-            var fila = { titulo: titulo, cuerpo: cuerpo, audiencia: audiencia, destinatario: destinatario || null, estado: estado, programada_at: programadaAt || null, enviado_at: estado === 'enviado' ? new Date().toISOString() : null, created_by: sesionId(api) };
+            var fila = { titulo: titulo, cuerpo: cuerpo, audiencia: audiencia, destinatario: destinatario || '', estado: estado, programada_at: programadaAt || null, enviado_at: estado === 'enviado' ? new Date().toISOString() : null, created_by: sesionId(api) };
             try { await api.insert('notifications_log', fila); }
             catch (e) { api.queue.add({ tipo: 'notifications_log', tabla: 'notifications_log', operacion: 'insert', payload: fila }); }
           }
@@ -1180,8 +1200,88 @@
     });
   }
 
-  /* ================= Registro de las 13 secciones ================= */
+  /* ================================================================
+     14. PAPELERA (Fase 1: borrado suave)
+     Todo lo que se «borra» en el panel llega aquí con quién lo borró,
+     cuándo y por qué. Restaurar lo devuelve a su sitio; eliminar para
+     siempre es SOLO del super administrador y exige escribir ELIMINAR
+     (la RPC purge_record vuelve a exigir rol y palabra en el servidor).
+     ================================================================ */
+  var TABLAS_PAPELERA = { support_memos: 'Memos', sync_queue_log: 'Registro de sincronización' };
+  function registrarPapelera() {
+    REG.register({
+      id: 'papelera', title: 'Papelera', icon: 'trash-2', color: '#d4af37',
+      badge: async function (api) {
+        try { var filas = await api.rpc('list_trash'); return { count: filas.length, level: filas.length > 0 ? 'warn' : null }; }
+        catch (e) { return { count: 0, level: null }; }
+      },
+      render: async function (el, api) {
+        cargando(el);
+        var E = function (s) { return api.esc ? api.esc(s) : escLocal(s); };
+        try {
+          var filas = await api.rpc('list_trash');
+          var grupos = {};
+          (filas || []).forEach(function (f) { (grupos[f.tabla] = grupos[f.tabla] || []).push(f); });
+          var orden = Object.keys(TABLAS_PAPELERA).filter(function (t) { return grupos[t]; })
+            .concat(Object.keys(grupos).filter(function (t) { return !TABLAS_PAPELERA[t]; }));
+          el.innerHTML = '<h3>🗑️ Papelera</h3>' +
+            '<p><small>Nada de esto está borrado de verdad todavía. Restaurar lo devuelve a su sitio; eliminar para siempre es solo del super administrador.</small></p>' +
+            (filas && filas.length ? orden.map(function (t) {
+              return '<h4>' + E(TABLAS_PAPELERA[t] || t) + '</h4>' + grupos[t].map(function (f) {
+                return '<div class="cs-trash-row" style="padding:10px;border-bottom:1px solid #26262b">' +
+                  '<strong>' + E(f.titulo || '(sin título)') + '</strong><br>' +
+                  '<small>Eliminado por ' + E(f.deleted_by || '—') + (f.deleted_role ? ' (' + E(f.deleted_role) + ')' : '') + ' · ' + api.fmtFechaHora(f.deleted_at) + '</small><br>' +
+                  '<small>Motivo: ' + E(f.deleted_reason || '—') + '</small>' +
+                  '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' +
+                  '<button class="cs-btn" data-trash-restore="' + E(f.tabla) + '|' + E(f.id) + '">Restaurar</button>' +
+                  '<button class="cs-btn" data-trash-purge="' + E(f.tabla) + '|' + E(f.id) + '" style="background:#c62828;color:#fff">Eliminar para siempre</button>' +
+                  '</div></div>';
+              }).join('');
+            }).join('') : '<p>La papelera está vacía. 🎉</p>') +
+            '<div id="cs-trash-modal"></div>';
+          function partir(b, attr) { var p = String(b.getAttribute(attr) || '').split('|'); return { tabla: p[0], id: p.slice(1).join('|') }; }
+          el.querySelectorAll('[data-trash-restore]').forEach(function (b) { b.addEventListener('click', async function () {
+            var d = partir(b, 'data-trash-restore');
+            var ok = await api.confirm({ title: 'Restaurar registro', body: 'El registro volverá a aparecer en su sección, como si no se hubiera borrado.', confirmText: 'Restaurar' });
+            if (!ok) return;
+            await conCarga(b, async function () {
+              try {
+                await api.rpc('restore_record', { p_table: d.tabla, p_id: d.id });
+                await api.audit('trash.restore', { tabla: d.tabla, id: d.id });
+                api.toast('Registro restaurado ✅', 'success'); api.refreshBadges(); if (api.openSection) api.openSection('papelera');
+              } catch (e) { api.toast('No se pudo restaurar.', 'error'); b.insertAdjacentHTML('afterend', detalles(e)); }
+            });
+          }); });
+          el.querySelectorAll('[data-trash-purge]').forEach(function (b) { b.addEventListener('click', function () {
+            var d = partir(b, 'data-trash-purge');
+            var modal = el.querySelector('#cs-trash-modal');
+            modal.innerHTML = '<div style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:9999"><div style="background:#161618;color:#f4f1ea;padding:20px;border-radius:10px;max-width:420px;width:92%">' +
+              '<h3 style="margin-top:0">⚠️ Eliminar para siempre</h3><p>Esto NO se puede deshacer. Escribe <strong>ELIMINAR</strong> para confirmar:</p>' +
+              '<input id="cs-purge-word" placeholder="ELIMINAR" style="width:100%;margin-bottom:12px">' +
+              '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="cs-btn" id="cs-purge-no">Volver</button><button class="cs-btn" id="cs-purge-si" style="background:#c62828;color:#fff" disabled>Eliminar para siempre</button></div></div></div>';
+            var input = modal.querySelector('#cs-purge-word'), si = modal.querySelector('#cs-purge-si');
+            input.addEventListener('input', function () { si.disabled = input.value.trim() !== 'ELIMINAR'; });
+            modal.querySelector('#cs-purge-no').addEventListener('click', function () { modal.innerHTML = ''; });
+            si.addEventListener('click', async function () {
+              if (input.value.trim() !== 'ELIMINAR') { api.toast('Debes escribir ELIMINAR exactamente.', 'warning'); return; }
+              await conCarga(si, async function () {
+                try {
+                  await api.rpc('purge_record', { p_table: d.tabla, p_id: d.id, p_confirm: 'ELIMINAR' });
+                  await api.audit('trash.purge', { tabla: d.tabla, id: d.id });
+                  api.toast('Registro eliminado para siempre.', 'info'); modal.innerHTML = ''; api.refreshBadges(); if (api.openSection) api.openSection('papelera');
+                } catch (e) { api.toast('No se pudo eliminar para siempre.', 'error'); }
+              });
+            });
+            try { input.focus(); } catch (e) {}
+          }); });
+        } catch (e) { el.innerHTML = errBox(api, e, 'No se pudo cargar la papelera. Si la migración de la Fase 1 aún no se aplicó en Supabase, este error es esperado.'); }
+      }
+    });
+  }
+
+  /* ================= Registro de las 14 secciones ================= */
   registrarSeguridad(); registrarInternet(); registrarVelocidad(); registrarDiagnostico();
   registrarSincronizacion(); registrarMemos(); registrarBuscarMemos(); registrarNotificaciones();
   registrarUsuarios(); registrarMantenimiento(); registrarErrores(); registrarHerramientas(); registrarLegal();
+  registrarPapelera();
 })();

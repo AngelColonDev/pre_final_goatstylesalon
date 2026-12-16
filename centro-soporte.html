@@ -5,14 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Centro de Soporte Técnico — GOAT Style Salon</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="stylesheet" href="centro-soporte.css?v=20261125c">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="centro-soporte.css?v=20261216b">
     <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
     <!-- ======================= LOGIN ======================= -->
     <div id="cs-login" class="cs-login">
         <div class="cs-login-card">
-            <div class="cs-login-logo" aria-hidden="true"><i data-lucide="life-buoy"></i></div>
+            <div class="cs-login-logo" aria-hidden="true"><img src="https://res.cloudinary.com/dtw3qx4qq/image/upload/c_fit,w_192,h_192/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png" alt=""></div>
             <h1>Centro de Soporte Técnico</h1>
             <p class="cs-subtitle">Panel de Super Admin · GOAT Style Salon</p>
             <form id="cs-login-form" autocomplete="off">
@@ -29,55 +32,95 @@
                 </label>
                 <p id="cs-login-error" class="cs-error" hidden></p>
                 <button type="submit" class="cs-btn cs-btn-primary cs-block" id="cs-login-btn">Entrar</button>
-                <p class="cs-note">Tras 3 intentos fallidos la cuenta se bloquea.</p>
+                <p class="cs-note"><i data-lucide="shield-alert"></i> Tras 3 intentos fallidos la cuenta se bloquea.</p>
             </form>
             <a class="cs-btn cs-btn-ghost cs-block cs-login-back" href="index.html"><i data-lucide="arrow-left"></i> Volver a la página principal</a>
+            <p class="cs-login-foot">Acceso restringido · Solo personal autorizado</p>
         </div>
     </div>
 
     <!-- ======================= APP ======================= -->
     <div id="cs-app" class="cs-app" hidden>
-        <header class="cs-topbar">
-            <div class="cs-topbar-user">
-                <strong id="cs-user-name">Super Admin</strong>
-                <span id="cs-user-email" class="cs-muted">—</span>
-            </div>
-            <div class="cs-topbar-search">
-                <div class="cs-search-wrap">
-                    <input type="search" id="cs-search-input" placeholder="Buscar en todo el panel…" aria-label="Búsqueda global" autocomplete="off">
-                    <button type="button" class="cs-btn cs-btn-ghost" id="cs-search-btn" aria-label="Buscar"><i data-lucide="search"></i></button>
-                    <div id="cs-search-panel" class="cs-search-panel" hidden></div>
+        <aside class="cs-sidebar" id="cs-sidebar">
+            <div class="cs-sidebar-brand">
+                <img class="cs-sidebar-logo" src="https://res.cloudinary.com/dtw3qx4qq/image/upload/c_fit,w_192,h_192/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png" alt="">
+                <div class="cs-sidebar-brand-text">
+                    <strong>GOAT Style Salon</strong>
+                    <span>Centro de Soporte</span>
                 </div>
             </div>
-            <div class="cs-topbar-meta">
-                <span class="cs-conn" id="cs-conn"><span class="cs-conn-dot" id="cs-conn-dot"></span><span id="cs-conn-text">En línea</span></span>
-                <span class="cs-clock" id="cs-clock" aria-label="Hora actual">--:--:--</span>
-                <button type="button" class="cs-btn cs-btn-ghost" id="cs-logout-btn"><i data-lucide="log-out"></i> Cerrar sesión</button>
-            </div>
-        </header>
-
-        <main class="cs-main">
-            <div id="cs-home-view">
-                <div id="cs-statusbar" class="cs-statusbar ok" role="status">Todo funcionando</div>
-                <div id="cs-grid" class="cs-grid" aria-label="Secciones del centro de soporte"></div>
-            </div>
-
-            <section id="cs-section" class="cs-section" hidden>
-                <div class="cs-section-head">
-                    <button type="button" class="cs-btn cs-btn-ghost" id="cs-section-back"><i data-lucide="arrow-left"></i> Volver</button>
-                    <h2 id="cs-section-title">Sección</h2>
+            <button type="button" class="cs-nav-item" id="cs-nav-home"><i data-lucide="layout-dashboard"></i><span class="cs-nav-name">Resumen</span></button>
+            <div class="cs-nav-label" aria-hidden="true">Secciones</div>
+            <nav id="cs-nav" class="cs-nav" aria-label="Secciones del centro de soporte"></nav>
+            <div class="cs-sidebar-user">
+                <span class="cs-avatar" id="cs-avatar" aria-hidden="true">SA</span>
+                <div class="cs-sidebar-user-info">
+                    <strong id="cs-user-name">Super Admin</strong>
+                    <span id="cs-user-email" class="cs-muted">—</span>
                 </div>
-                <div id="cs-section-body" class="cs-section-body"></div>
-            </section>
-        </main>
+                <button type="button" class="cs-btn cs-btn-ghost cs-logout-icon" id="cs-logout-btn" aria-label="Cerrar sesión" title="Cerrar sesión"><i data-lucide="log-out"></i></button>
+            </div>
+        </aside>
+        <div class="cs-sidebar-backdrop" id="cs-sidebar-backdrop" hidden></div>
+
+        <div class="cs-shell">
+            <header class="cs-topbar">
+                <button type="button" class="cs-btn cs-btn-ghost cs-menu-btn" id="cs-menu-btn" aria-label="Abrir menú" aria-expanded="false"><i data-lucide="menu"></i></button>
+                <nav class="cs-crumbs" aria-label="Migas de pan">
+                    <span>Centro de Soporte</span>
+                    <span class="cs-crumb-sep" aria-hidden="true">›</span>
+                    <span id="cs-crumb-current">Resumen</span>
+                </nav>
+                <div class="cs-topbar-search">
+                    <div class="cs-search-wrap">
+                        <i data-lucide="search" class="cs-search-icon"></i>
+                        <input type="search" id="cs-search-input" placeholder="Buscar en todo el panel…" aria-label="Búsqueda global" autocomplete="off">
+                        <button type="button" class="cs-search-go" id="cs-search-btn" aria-label="Buscar"><i data-lucide="arrow-right"></i></button>
+                        <div id="cs-search-panel" class="cs-search-panel" hidden></div>
+                    </div>
+                </div>
+                <div class="cs-topbar-meta">
+                    <span class="cs-conn" id="cs-conn"><span class="cs-conn-dot" id="cs-conn-dot"></span><span id="cs-conn-text">En línea</span></span>
+                    <span class="cs-clock" id="cs-clock" aria-label="Hora actual">--:--:--</span>
+                </div>
+            </header>
+
+            <main class="cs-main">
+                <div id="cs-home-view">
+                    <div class="cs-home-head">
+                        <div>
+                            <h1>Resumen del sistema</h1>
+                            <p class="cs-home-sub">Estado de la plataforma y acceso rápido a cada área.</p>
+                        </div>
+                        <button type="button" class="cs-btn" id="cs-refresh-btn"><i data-lucide="refresh-cw"></i> Actualizar</button>
+                    </div>
+                    <div id="cs-statusbar" class="cs-statusbar ok" role="status">Todo funcionando</div>
+                    <div id="cs-stats" class="cs-stats" aria-label="Resumen de estados"></div>
+                    <div class="cs-grid-head">
+                        <h2>Secciones</h2>
+                        <span id="cs-grid-count" class="cs-muted"></span>
+                    </div>
+                    <div id="cs-grid" class="cs-grid" aria-label="Secciones del centro de soporte"></div>
+                </div>
+
+                <section id="cs-section" class="cs-section" hidden>
+                    <div class="cs-section-head">
+                        <button type="button" class="cs-btn cs-btn-ghost" id="cs-section-back"><i data-lucide="arrow-left"></i> Volver</button>
+                        <span class="cs-section-icon" id="cs-section-icon" aria-hidden="true"><i data-lucide="circle"></i></span>
+                        <h2 id="cs-section-title">Sección</h2>
+                    </div>
+                    <div id="cs-section-body" class="cs-section-body"></div>
+                </section>
+            </main>
+        </div>
     </div>
 
     <div id="cs-toasts" class="cs-toasts" aria-live="polite"></div>
     <div id="cs-modal-root"></div>
 
     <script src="supabase-config.js?v=20261124f"></script>
-    <script src="supabase-sync.js?v=20261202f"></script>
-    <script src="soporte-core.js?v=20261125b"></script>
-    <script src="soporte-secciones.js?v=20261201b"></script>
+    <script src="supabase-sync.js?v=20261216a"></script>
+    <script src="soporte-core.js?v=20261216b"></script>
+    <script src="soporte-secciones.js?v=20261216b"></script>
 </body>
 </html>

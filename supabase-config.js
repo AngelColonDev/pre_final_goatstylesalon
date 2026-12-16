@@ -18,5 +18,5 @@ window.GABY_SUPABASE = {
 // barbero. Mientras siteKey esté vacía no se carga Turnstile y el aviso por
 // correo funciona exactamente como siempre.
 window.GABY_TURNSTILE = {
-    siteKey: ''
+    siteKey: '0x4AAAAAAGwMWiaLWJQj52qx'
 };

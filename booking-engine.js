@@ -980,22 +980,27 @@
                 }
             }
         }
-        if (status === 'NO_SHOW' && appointment.clientId) applyNoShowRules(state, appointment.clientId);
+        if (status === 'NO_SHOW' && appointment.clientId) applyNoShowRules(state, appointment);
         return appointment;
     }
 
-    function applyNoShowRules(state, clientId) {
+    function applyNoShowRules(state, appointment) {
+        const clientId = appointment.clientId;
         const count = clientStats(clientId, state).noShows;
         const rules = settings(state).booking.noShowRules || {};
         const client = state.clients.find(item => item.id === clientId);
         const name = client ? client.name : 'Cliente';
         if (!rules.enabled) return;
+        // v58: estas alertas iban SIN destinatario (barberId null) y por eso
+        // le aparecían a TODOS los barberos, en el panel y por push. Son del
+        // barbero de la cita que faltó: van dirigidas a él, con la ficha del
+        // cliente enlazada.
         if (count >= rules.alertAt) {
-            notify(state, { type: 'alerta-noshow', title: 'Alerta de no-shows', body: `${name} tiene ${count} no-show(s).` });
+            notify(state, { barberId: appointment.barber || null, clientId, type: 'alerta-noshow', title: 'Alerta de no-shows', body: `${name} tiene ${count} no-show(s).` });
         }
         if (count >= rules.blockAt && !activeBlock(clientId, state)) {
             state.clientBlocks.push({ id: uid('blk'), clientId, reason: `Múltiples no-shows (${count})`, at: nowIso(), by: 'Sistema (regla automática)', active: true, automatic: true });
-            notify(state, { type: 'bloqueo', title: 'Cliente bloqueado automáticamente', body: `${name} no puede reservar en línea por ${count} no-shows. Puedes desbloquearlo en Clientes.` });
+            notify(state, { barberId: appointment.barber || null, clientId, type: 'bloqueo', title: 'Cliente bloqueado automáticamente', body: `${name} no puede reservar en línea por ${count} no-shows. Puedes desbloquearlo en Clientes.` });
         }
     }
 
