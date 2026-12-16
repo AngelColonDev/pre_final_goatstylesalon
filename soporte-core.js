@@ -972,6 +972,27 @@
         tickClock();
         setInterval(tickClock, 1000);
         refreshIcons();
+        // Iconos automáticos: las secciones pintan su contenido (y sus datos)
+        // de forma asíncrona, así que cuando aparezcan <i data-lucide> nuevos
+        // dentro del cuerpo de la sección se convierten sin que cada sección
+        // tenga que pedirlo. La comprobación previa evita el bucle: las
+        // mutaciones que provoca el propio createIcons ya no dejan ningún
+        // <i data-lucide> pendiente, y no se vuelve a agendar.
+        var sectionBody = $('cs-section-body');
+        if (sectionBody && typeof MutationObserver !== 'undefined' && typeof requestAnimationFrame === 'function') {
+            var iconRefreshQueued = false;
+            var queueIconRefresh = function () {
+                if (iconRefreshQueued) return;
+                if (!sectionBody.querySelector('i[data-lucide]')) return;
+                iconRefreshQueued = true;
+                requestAnimationFrame(function () {
+                    iconRefreshQueued = false;
+                    refreshIcons();
+                });
+            };
+            var iconObserver = new MutationObserver(queueIconRefresh);
+            iconObserver.observe(sectionBody, { childList: true, subtree: true });
+        }
         if (state.session) renderGrid();
     }
     if (typeof document !== 'undefined') {

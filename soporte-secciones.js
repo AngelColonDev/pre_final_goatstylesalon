@@ -89,8 +89,83 @@
   if (!window.GOATSupport || typeof window.GOATSupport.register !== 'function') return;
   var REG = window.GOATSupport;
 
-  /* ================= Utilidades de UI compartidas ================= */
-  function cargando(el) { el.innerHTML = '<div class="cs-loading" style="padding:24px;text-align:center">Cargando…</div>'; }
+  /* ================= Piezas reutilizables de UI =================
+     Todas devuelven HTML en texto. Los textos que vienen de datos se
+     escapan dentro de cada pieza; title/meta/body de filaUI y el valor
+     de metrica llegan ya compuestos por quien llama (con E()). */
+  function ic(nombre) { return '<i data-lucide="' + nombre + '"></i>'; }
+  function capitalizar(s) { s = String(s == null ? '' : s); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+  function chip(texto, tono) {
+    return '<span class="cs-chip' + (tono ? ' t-' + tono : '') + '">' + escLocal(capitalizar(texto)) + '</span>';
+  }
+  function tonoPrioridad(p) { return p === 'urgente' ? 'error' : p === 'importante' ? 'warn' : ''; }
+  function tonoEstado(e) {
+    e = String(e == null ? '' : e).toLowerCase();
+    if (e === 'enviado' || e === 'activo' || e === 'subido') return 'ok';
+    if (e === 'programada') return 'info';
+    if (e === 'fallido' || e === 'bloqueado' || e === 'cancelado') return 'error';
+    if (e === 'descartado') return 'warn';
+    return '';
+  }
+  function tonoVel(v) {
+    if (v === 'Excelente' || v === 'Buena') return 'ok';
+    if (v === 'Lenta') return 'warn';
+    if (v === 'Muy lenta') return 'error';
+    return '';
+  }
+  function panel(o) {
+    o = o || {};
+    return '<section class="cs-panel"><div class="cs-panel-head">' +
+      '<span class="cs-panel-icon">' + ic(o.icon || 'circle') + '</span>' +
+      '<div class="cs-panel-titles"><h3' + (o.titleId ? ' id="' + o.titleId + '"' : '') + '>' + escLocal(o.title || '') + '</h3>' +
+      (o.sub ? '<p>' + escLocal(o.sub) + '</p>' : '') + '</div>' +
+      (o.actions ? '<div class="cs-panel-actions">' + o.actions + '</div>' : '') +
+      '</div><div class="cs-panel-body' + (o.flush ? ' flush' : '') + '">' + (o.body || '') + '</div></section>';
+  }
+  function vacio(icono, texto) {
+    return '<div class="cs-empty">' + ic(icono) + '<p>' + escLocal(texto) + '</p></div>';
+  }
+  function filaUI(o) {
+    o = o || {};
+    return '<div class="cs-item' + (o.cls ? ' ' + o.cls : '') + '"' + (o.attrs || '') + '>' +
+      '<span class="cs-item-lead' + (o.leadTone ? ' t-' + o.leadTone : '') + '">' + (o.leadHtml || (o.lead ? ic(o.lead) : '')) + '</span>' +
+      '<div class="cs-item-main"><div class="cs-item-title">' + (o.title || '') + '</div>' +
+      (o.meta ? '<div class="cs-item-meta">' + o.meta + '</div>' : '') +
+      (o.body ? '<div class="cs-item-body">' + o.body + '</div>' : '') + '</div>' +
+      (o.actions ? '<div class="cs-item-actions">' + o.actions + '</div>' : '') +
+      (o.after ? '<div class="cs-item-extra">' + o.after + '</div>' : '') + '</div>';
+  }
+  function campo(etiqueta, control, o) {
+    o = o || {};
+    return '<label class="cs-f' + (o.cls ? ' ' + o.cls : '') + '"' + (o.id ? ' id="' + o.id + '"' : '') +
+      (o.hidden ? ' style="display:none"' : '') + '><span class="cs-f-label">' + escLocal(etiqueta) + '</span>' +
+      control + (o.hint ? '<small class="cs-f-hint">' + escLocal(o.hint) + '</small>' : '') + '</label>';
+  }
+  function interruptor(attrs, checked) {
+    return '<label class="cs-switch"><input type="checkbox" ' + (attrs || '') + (checked ? ' checked' : '') +
+      '><span class="cs-switch-track" aria-hidden="true"></span></label>';
+  }
+  function metrica(etiqueta, valor, o) {
+    o = o || {};
+    return '<div class="cs-metric' + (o.cls ? ' ' + o.cls : '') + '"' + (o.id ? ' id="' + o.id + '"' : '') +
+      '><span class="cs-metric-label">' + escLocal(etiqueta) + '</span>' +
+      '<span class="cs-metric-value">' + valor + '</span></div>';
+  }
+  function btn(texto, attrs, tipo, icono) {
+    return '<button class="cs-btn' + (tipo ? ' cs-btn-' + tipo : '') + '"' + (attrs ? ' ' + attrs : '') + '>' +
+      (icono ? ic(icono) : '') + escLocal(texto) + '</button>';
+  }
+  function barra(pct, tono) {
+    var p = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+    return '<div class="cs-progress' + (tono ? ' t-' + tono : '') + '"><div style="width:' + p + '%"></div></div>';
+  }
+  function detalles(err) {
+    return '<details class="cs-details"><summary>Ver detalles técnicos</summary><pre>' +
+      escLocal(err && err.message ? err.message : String(err || '')) + '</pre></details>';
+  }
+
+  /* ================= Utilidades compartidas ================= */
+  function cargando(el) { el.innerHTML = '<div class="cs-loading">Cargando…</div>'; }
   function errBox(api, err, msg) {
     if (api && typeof api.errorHtml === 'function') {
       var r = api.errorHtml(err, msg);
@@ -99,16 +174,13 @@
       if (r && typeof r === 'object' && typeof r.outerHTML === 'string') return r.outerHTML;
       return r;
     }
-    return '<div class="cs-error" style="color:#c62828;padding:10px">' + escLocal(msg || 'Algo salió mal.') +
-      '<details><summary>Ver detalles</summary><pre style="white-space:pre-wrap">' + escLocal(err && err.message ? err.message : String(err || '')) + '</pre></details></div>';
-  }
-  function detalles(err) {
-    return '<details><summary>Ver detalles</summary><pre style="white-space:pre-wrap;font-size:12px">' + escLocal(err && err.message ? err.message : String(err || '')) + '</pre></details>';
+    return '<div class="cs-error-box"><p>' + escLocal(msg || 'Algo salió mal.') + '</p>' + detalles(err) + '</div>';
   }
   async function conCarga(btn, fn) {
     if (!btn) return fn();
-    var txt = btn.textContent; btn.disabled = true; btn.textContent = 'Trabajando…';
-    try { return await fn(); } finally { btn.disabled = false; btn.textContent = txt; }
+    var html = btn.innerHTML; btn.disabled = true;
+    btn.innerHTML = '<span class="cs-spin" aria-hidden="true"></span> Trabajando…';
+    try { return await fn(); } finally { btn.disabled = false; btn.innerHTML = html; }
   }
   function sesionId(api) { try { var s = api.session(); return s && (s.userId || s.user_id || (s.user && s.user.id)) || null; } catch (e) { return null; } }
   async function pingSupabase(api) {
@@ -154,35 +226,59 @@
           var attempts = await api.select('login_attempts', { order: 'last_at', ascending: false, limit: 100 });
           var sesiones = await api.select('profiles', { columns: 'id,nombre,email,ultimo_login_at', order: 'ultimo_login_at', ascending: false, limit: 50 });
           var auditoria = await api.select('audit_log', { order: 'created_at', ascending: false, limit: 100 });
+          var sesionesActivas = sesiones.filter(function (p) { return p.ultimo_login_at; });
+          var totalIntentos = attempts.reduce(function (n, a) { return n + (a.count || 0); }, 0);
           el.innerHTML =
-            '<h3>🔒 Cuentas bloqueadas</h3>' +
-            (locks.length ? locks.map(function (l) {
-              return '<div class="cs-row" style="display:flex;justify-content:space-between;gap:8px;padding:8px;border-bottom:1px solid #26262b"><div><strong>' + E(l.email) + '</strong><br><small>Bloqueada: ' + api.fmtFechaHora(l.locked_at) + ' · Intentos: ' + (l.attempts || 0) + (l.user_agent ? '<br>' + E(l.user_agent) : '') + '</small></div>' +
-                '<button class="cs-btn" data-unlock="' + E(l.email) + '">Desbloquear</button></div>';
-            }).join('') : '<p>No hay cuentas bloqueadas. 🎉</p>') +
-            '<h3>⚠️ Intentos fallidos de inicio de sesión</h3>' +
-            '<div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="cs-att-q" placeholder="Buscar por correo…"><input type="date" id="cs-att-fecha"><button class="cs-btn" id="cs-att-filtrar">Filtrar</button></div>' +
-            '<div id="cs-att-list">' + tablaIntentos(attempts) + '</div>' +
-            '<h3>🖥️ Sesiones recientes</h3>' +
-            sesiones.filter(function (p) { return p.ultimo_login_at; }).map(function (p) {
-              return '<div class="cs-row" style="display:flex;justify-content:space-between;gap:8px;padding:8px;border-bottom:1px solid #26262b"><div><strong>' + E(p.nombre || '') + '</strong> · ' + E(p.email) + '<br><small>Último acceso: ' + api.fmtFechaHora(p.ultimo_login_at) + '</small></div>' +
-                '<button class="cs-btn" data-close-session="' + E(p.id) + '">Cerrar sesión</button></div>';
-            }).join('') +
-            '<h3>🔑 Restablecer contraseña</h3>' +
-            '<div style="display:flex;gap:8px"><input type="email" id="cs-reset-email" placeholder="correo@ejemplo.com" style="flex:1"><button class="cs-btn" id="cs-reset-btn">Enviar enlace</button></div>' +
-            '<p><small>Se envía un correo con un enlace para crear una contraseña nueva.</small></p>' +
-            '<h3>📜 Auditoría (últimas 100 acciones)</h3>' +
-            '<input type="search" id="cs-aud-q" placeholder="Filtrar por texto…" style="width:100%">' +
-            '<div id="cs-aud-list">' + tablaAuditoria(auditoria) + '</div>';
+            '<div class="cs-metrics">' +
+            metrica('Cuentas bloqueadas', locks.length, { cls: locks.length ? 'error' : '' }) +
+            metrica('Intentos fallidos', totalIntentos, { cls: totalIntentos ? 'warn' : '' }) +
+            metrica('Sesiones recientes', sesionesActivas.length) +
+            metrica('Acciones auditadas', auditoria.length) +
+            '</div>' +
+            panel({ icon: 'lock', title: 'Cuentas bloqueadas', flush: true, body:
+              locks.length ? locks.map(function (l) {
+                return filaUI({ cls: 'cs-row', lead: 'user-x', leadTone: 'error',
+                  title: E(l.email),
+                  meta: 'Bloqueada: ' + api.fmtFechaHora(l.locked_at) + ' · Intentos: ' + (l.attempts || 0),
+                  body: l.user_agent ? E(l.user_agent) : '',
+                  actions: btn('Desbloquear', 'data-unlock="' + E(l.email) + '"', 'primary', 'lock-open') });
+              }).join('') : vacio('shield-check', 'No hay cuentas bloqueadas.') }) +
+            panel({ icon: 'shield-alert', title: 'Intentos fallidos', flush: true, body:
+              '<div class="cs-toolbar"><input type="search" id="cs-att-q" placeholder="Buscar por correo…">' +
+              '<input type="date" id="cs-att-fecha">' + btn('Filtrar', 'id="cs-att-filtrar"', 'ghost', 'filter') + '</div>' +
+              '<div id="cs-att-list">' + tablaIntentos(attempts) + '</div>' }) +
+            '<div class="cs-split cs-split-2">' +
+            panel({ icon: 'monitor-smartphone', title: 'Sesiones recientes', flush: true, body:
+              sesionesActivas.length ? sesionesActivas.map(function (p) {
+                return filaUI({ cls: 'cs-row', lead: 'monitor-smartphone', leadTone: 'gray',
+                  title: E(p.nombre || p.email || ''),
+                  meta: E(p.email) + ' · Último acceso: ' + api.fmtFechaHora(p.ultimo_login_at),
+                  actions: btn('Cerrar sesión', 'data-close-session="' + E(p.id) + '"', 'ghost') });
+              }).join('') : vacio('monitor-smartphone', 'Sin sesiones recientes registradas.') }) +
+            panel({ icon: 'key-round', title: 'Restablecer contraseña', body:
+              '<div class="cs-form">' +
+              campo('Correo de la cuenta', '<input type="email" id="cs-reset-email" placeholder="correo@ejemplo.com">', { cls: 'full' }) +
+              '<div class="cs-form-actions">' + btn('Enviar enlace', 'id="cs-reset-btn"', 'primary', 'send') + '</div>' +
+              '<p class="cs-f-hint">Se envía un correo con un enlace para crear una contraseña nueva.</p>' +
+              '</div>' }) +
+            '</div>' +
+            panel({ icon: 'scroll-text', title: 'Auditoría', sub: 'Últimas 100 acciones', flush: true, body:
+              '<div class="cs-toolbar"><input type="search" id="cs-aud-q" placeholder="Filtrar por texto…"></div>' +
+              '<div id="cs-aud-list">' + tablaAuditoria(auditoria) + '</div>' });
           function tablaIntentos(rows) {
             return rows.length ? rows.map(function (a) {
-              return '<div style="padding:6px;border-bottom:1px solid #26262b"><strong>' + E(a.email) + '</strong> · Intentos: ' + (a.count || 0) + '<br><small>Último: ' + api.fmtFechaHora(a.last_at) + (a.last_ip ? ' · IP: ' + E(a.last_ip) : '') + (a.last_device ? ' · ' + E(a.last_device) : '') + (a.blocked_until ? ' · Bloqueado hasta: ' + api.fmtFechaHora(a.blocked_until) : '') + '</small></div>';
-            }).join('') : '<p>Sin intentos fallidos registrados.</p>';
+              return filaUI({ lead: 'shield-alert', leadTone: 'warn',
+                title: E(a.email),
+                meta: 'Último: ' + api.fmtFechaHora(a.last_at) + (a.last_ip ? ' · IP: ' + E(a.last_ip) : '') + (a.last_device ? ' · ' + E(a.last_device) : '') + (a.blocked_until ? ' · Bloqueado hasta: ' + api.fmtFechaHora(a.blocked_until) : ''),
+                actions: chip((a.count || 0) + ' intentos', 'warn') });
+            }).join('') : vacio('shield-check', 'Sin intentos fallidos registrados.');
           }
           function tablaAuditoria(rows) {
-            return rows.length ? rows.map(function (a) {
-              return '<div style="padding:6px;border-bottom:1px solid #26262b"><small>' + api.fmtFechaHora(a.created_at) + '</small><br><strong>' + E(a.actor_email || '') + '</strong> · ' + E(a.action) + ' <small>(' + E(a.target_type || '') + ' ' + E(a.target_id || '') + ')</small></div>';
-            }).join('') : '<p>Sin registros de auditoría.</p>';
+            return rows.length ? '<div class="cs-timeline">' + rows.map(function (a) {
+              return '<div class="cs-tl-item"><span class="cs-tl-dot"></span><div class="cs-tl-main"><strong>' + E(a.action) + '</strong>' +
+                '<div class="cs-item-meta">' + E(a.actor_email || '') + ' · ' + api.fmtFechaHora(a.created_at) +
+                ((a.target_type || a.target_id) ? ' · ' + E(a.target_type || '') + ' ' + E(a.target_id || '') : '') + '</div></div></div>';
+            }).join('') + '</div>' : vacio('scroll-text', 'Sin registros de auditoría.');
           }
           el.querySelectorAll('[data-unlock]').forEach(function (b) {
             b.addEventListener('click', function () {
@@ -246,13 +342,22 @@
         if (internetTimer) { clearInterval(internetTimer); internetTimer = null; }
         function pintar() {
           var on = navigator.onLine;
-          el.innerHTML = '<h3>🌐 Estado de la conexión</h3>' +
-            '<p style="font-size:20px">' + (on ? '🟢 Conectado' : '🔴 Sin conexión') + '</p>' +
-            '<p>Tipo de conexión: <strong>' + escLocal((navigator.connection && navigator.connection.effectiveType) || 'No disponible') + '</strong></p>' +
-            '<p>Respuesta de la base de datos: <strong id="cs-ping">midiendo…</strong></p>' +
-            '<h4>Caídas en esta sesión</h4>' + (caidas.length ? caidas.map(function (c) {
-              return '<div style="padding:6px;border-bottom:1px solid #26262b">🔴 Cayó: ' + api.fmtHora(c.caida) + (c.regreso ? ' · 🟢 Volvió: ' + api.fmtHora(c.regreso) : ' · aún sin conexión') + '</div>';
-            }).join('') : '<p>Sin caídas registradas en esta sesión.</p>');
+          el.innerHTML =
+            '<div class="cs-hero ' + (on ? 'ok' : 'error') + '"><span class="cs-hero-icon">' + ic(on ? 'wifi' : 'wifi-off') + '</span>' +
+            '<div class="cs-hero-text"><strong>' + (on ? 'Conectado' : 'Sin conexión') + '</strong>' +
+            '<span>' + (on ? 'La conexión a internet de este dispositivo está activa.' : 'Este dispositivo no tiene conexión a internet.') + '</span></div></div>' +
+            '<div class="cs-metrics">' +
+            metrica('Tipo de conexión', escLocal((navigator.connection && navigator.connection.effectiveType) || 'No disponible')) +
+            metrica('Respuesta de la base de datos', '<span id="cs-ping">midiendo…</span>') +
+            metrica('Caídas en esta sesión', caidas.length) +
+            '</div>' +
+            panel({ icon: 'activity', title: 'Caídas en esta sesión', flush: true, body:
+              caidas.length ? caidas.map(function (c) {
+                return filaUI({ lead: 'wifi-off', leadTone: 'error',
+                  title: 'Cayó: ' + api.fmtHora(c.caida),
+                  meta: c.regreso ? 'Volvió: ' + api.fmtHora(c.regreso) : 'Aún sin conexión',
+                  actions: chip(c.regreso ? 'Recuperada' : 'Sin conexión', c.regreso ? 'ok' : 'error') });
+              }).join('') : vacio('activity', 'Sin caídas registradas en esta sesión.') });
         }
         pintar();
         async function medir() { try { var ms = await pingSupabase(api); var n = el.querySelector('#cs-ping'); if (n && el.isConnected) n.textContent = ms + ' ms'; } catch (e) { var n2 = el.querySelector('#cs-ping'); if (n2 && el.isConnected) n2.textContent = 'sin respuesta'; } }
@@ -276,21 +381,25 @@
       id: 'velocidad', title: 'Velocidad', icon: 'gauge', color: '#b388ff',
       render: async function (el, api) {
         var E = function (s) { return api.esc ? api.esc(s) : escLocal(s); };
-        el.innerHTML = '<h3>🚀 Prueba de velocidad</h3>' +
-          '<button class="cs-btn" id="cs-speed-btn" style="font-size:18px;padding:14px 22px">Probar internet</button>' +
-          '<div id="cs-speed-result" style="margin-top:14px"></div><div id="cs-speed-hist"><p>Cargando historial…</p></div>';
+        el.innerHTML =
+          panel({ icon: 'gauge', title: 'Prueba de velocidad',
+            actions: btn('Probar internet', 'id="cs-speed-btn"', 'primary', 'gauge'),
+            body: '<div id="cs-speed-result" class="cs-speed-box"></div>' }) +
+          '<div id="cs-speed-hist"><div class="cs-loading">Cargando historial…</div></div>';
         async function historial() {
           try {
             var rows = await api.select('speed_tests', { order: 'created_at', ascending: false, limit: 10 });
-            el.querySelector('#cs-speed-hist').innerHTML = '<h4>Historial (últimas 10)</h4>' + (rows.length ? rows.map(function (r) {
-              return '<div style="padding:6px;border-bottom:1px solid #26262b">' + api.fmtFechaHora(r.created_at) + ' · <strong>' + r.descarga_mbps + ' Mbps</strong> · ' + (r.latencia_ms || '—') + ' ms · ' + E(r.veredicto || '') + '</div>';
-            }).join('') : '<p>Todavía no hay pruebas guardadas.</p>');
+            el.querySelector('#cs-speed-hist').innerHTML = panel({ icon: 'history', title: 'Historial', sub: 'Últimas 10 pruebas', flush: true, body:
+              rows.length ? '<table class="cs-table"><thead><tr><th>Fecha</th><th>Descarga</th><th>Ping</th><th>Resultado</th></tr></thead><tbody>' +
+                rows.map(function (r) {
+                  return '<tr><td>' + api.fmtFechaHora(r.created_at) + '</td><td><strong>' + r.descarga_mbps + ' Mbps</strong></td><td>' + (r.latencia_ms || '—') + ' ms</td><td>' + (r.veredicto ? chip(r.veredicto, tonoVel(r.veredicto)) : '—') + '</td></tr>';
+                }).join('') + '</tbody></table>' : vacio('gauge', 'Todavía no hay pruebas guardadas.') });
           } catch (e) { el.querySelector('#cs-speed-hist').innerHTML = errBox(api, e, 'No se pudo cargar el historial.'); }
         }
         historial();
         el.querySelector('#cs-speed-btn').addEventListener('click', function (ev) {
           conCarga(ev.currentTarget, async function () {
-            var box = el.querySelector('#cs-speed-result'); box.innerHTML = 'Midiendo… ⏳';
+            var box = el.querySelector('#cs-speed-result'); box.innerHTML = '<span class="cs-spin" aria-hidden="true"></span> Midiendo…';
             try {
               var t0 = performance.now();
               var resp = await fetch('index.html?cs_speed=' + Date.now(), { cache: 'no-store' });
@@ -302,10 +411,14 @@
               for (var i = 0; i < 5; i++) estabilidad.push(await pingSupabase(api));
               var veredicto = veredictoVelocidad(mbps, latencia);
               var pct = Math.min(100, mbps / 50 * 100);
-              box.innerHTML = '<div style="background:#26262b;border-radius:8px;height:22px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:#7e57c2"></div></div>' +
-                '<p style="font-size:20px"><strong>' + mbps + ' Mbps</strong> · ' + veredicto + '</p>' +
-                '<p>Respuesta (ping): ' + latencia + ' ms · Estabilidad (5 mediciones): ' + estabilidad.join(', ') + ' ms</p>' +
-                '<p><small>25 Mbps o más es excelente para el panel. Si sale “Muy lenta”, revisa el wifi antes de culpar a la aplicación. 😉</small></p>';
+              var dispersion = Math.max.apply(null, estabilidad) - Math.min.apply(null, estabilidad);
+              box.innerHTML = '<div class="cs-speed">' +
+                '<div class="cs-speed-num">' + mbps + ' <span>Mbps</span></div>' +
+                chip(veredicto, tonoVel(veredicto)) +
+                barra(pct, tonoVel(veredicto)) +
+                '<div class="cs-metrics">' + metrica('Ping', latencia + ' ms') + metrica('Estabilidad', dispersion + ' ms') + '</div>' +
+                '<p class="cs-speed-note">' + ic('info') + '<span>25 Mbps o más es excelente para el panel. Si sale “Muy lenta”, revisa el wifi antes de culpar a la aplicación.</span></p>' +
+                '<p class="cs-item-meta">Mediciones de ping: ' + estabilidad.join(', ') + ' ms</p></div>';
               var fila = { descarga_mbps: mbps, latencia_ms: latencia, estabilidad_ms: estabilidad, veredicto: veredicto, created_by: sesionId(api) };
               try { await api.insert('speed_tests', fila); historial(); }
               catch (e2) { api.queue.add({ tipo: 'speed_test', tabla: 'speed_tests', operacion: 'insert', payload: fila }); api.toast('No se pudo guardar la prueba ahora; quedó en la cola para subirla luego. ⚠️', 'warning'); }
@@ -368,22 +481,30 @@
           { id: 'cache', nombre: 'Caché', explicacion: 'No se pudo revisar la caché de la aplicación.', solucion: 'cache',
             run: async function () { if (typeof caches === 'undefined') throw new Error('API de caché no disponible'); var ks = await caches.keys(); return ks.length + ' caché(s)'; } }
         ];
-        el.innerHTML = '<h3>🩺 Diagnóstico completo</h3>' +
-          '<button class="cs-btn" id="cs-diag-run" style="font-size:16px;padding:12px 20px">Revisar todo</button> ' +
-          '<button class="cs-btn" id="cs-diag-copy">Copiar reporte</button>' +
-          '<div id="cs-diag-list" style="margin-top:12px"><p>Pulsa “Revisar todo” para empezar.</p></div>';
+        el.innerHTML = panel({ icon: 'stethoscope', title: 'Diagnóstico completo',
+          actions: btn('Copiar reporte', 'id="cs-diag-copy"', 'ghost', 'copy') + btn('Revisar todo', 'id="cs-diag-run"', 'primary', 'stethoscope'),
+          body: '<div id="cs-diag-list"></div>' });
         function pintar() {
-          el.querySelector('#cs-diag-list').innerHTML = resultados.map(function (r, i) {
-            var icono = r.estado === 'ok' ? '✓' : r.estado === 'warn' ? '⚠' : r.estado === 'run' ? '⏳' : '✗';
-            var color = r.estado === 'ok' ? '#2e7d32' : r.estado === 'warn' ? '#ef6c00' : r.estado === 'run' ? '#666' : '#c62828';
-            return '<div class="cs-diag-row" data-prueba="' + r.id + '" style="padding:10px;border-bottom:1px solid #26262b">' +
-              '<span style="color:' + color + ';font-weight:bold">' + icono + ' ' + E(r.nombre) + '</span>' +
-              (r.ms != null ? ' <small>(' + r.ms + ' ms)</small>' : '') +
-              (r.detalle ? '<br><small>' + E(r.detalle) + '</small>' : '') +
-              (r.estado === 'error' ? '<br><small>' + E(r.explicacion || '') + '</small>' + detalles(r.error) +
-                '<br><button class="cs-btn" data-solucion="' + i + '">' + (r.solucion === 'cache' ? 'Limpiar caché' : r.solucion === 'sw' ? 'Re-registrar Service Worker' : 'Reintentar') + '</button>' : '') +
-              '</div>';
-          }).join('');
+          var list = el.querySelector('#cs-diag-list');
+          if (!resultados.length) { list.innerHTML = vacio('stethoscope', 'Pulsa “Revisar todo” para empezar.'); return; }
+          var nOk = resultados.filter(function (r) { return r.estado === 'ok'; }).length;
+          var nWarn = resultados.filter(function (r) { return r.estado === 'warn'; }).length;
+          var nErr = resultados.filter(function (r) { return r.estado === 'error'; }).length;
+          var hechas = nOk + nWarn + nErr;
+          var tono = nErr ? 'error' : nWarn ? 'warn' : 'ok';
+          var iconos = { ok: ['circle-check', 'ok'], warn: ['triangle-alert', 'warn'], error: ['circle-x', 'error'], run: ['loader-circle', 'spin'] };
+          list.innerHTML =
+            '<div class="cs-diag-summary">' + barra(PRUEBAS.length ? hechas / PRUEBAS.length * 100 : 0, tono) +
+            '<div class="cs-diag-chips">' + chip(hechas + ' de ' + PRUEBAS.length + ' pruebas', '') + chip(nOk + ' bien', 'ok') +
+            chip(nWarn + ' con aviso', 'warn') + chip(nErr + ' con error', 'error') + '</div></div>' +
+            resultados.map(function (r, i) {
+              var par = iconos[r.estado] || iconos.error;
+              return filaUI({ cls: 'cs-diag-row', attrs: ' data-prueba="' + r.id + '"', lead: par[0], leadTone: par[1],
+                title: E(r.nombre),
+                meta: (r.ms != null ? '<span class="cs-mono">' + r.ms + ' ms</span>' : '') + (r.detalle ? (r.ms != null ? ' · ' : '') + E(r.detalle) : ''),
+                actions: r.estado === 'error' ? btn(r.solucion === 'cache' ? 'Limpiar caché' : r.solucion === 'sw' ? 'Re-registrar Service Worker' : 'Reintentar', 'data-solucion="' + i + '"', 'ghost') : '',
+                after: r.estado === 'error' ? '<p class="cs-item-meta">' + E(r.explicacion || '') + '</p>' + detalles(r.error) : '' });
+            }).join('');
           el.querySelectorAll('[data-solucion]').forEach(function (b) {
             b.addEventListener('click', async function () {
               var r = resultados[Number(b.getAttribute('data-solucion'))];
@@ -407,6 +528,7 @@
           catch (e) { r.ms = Math.round(performance.now() - t0); r.estado = 'error'; r.error = e; r.detalle = 'Falló la prueba.'; }
           pintar();
         }
+        pintar();
         el.querySelector('#cs-diag-run').addEventListener('click', function (ev) {
           conCarga(ev.currentTarget, async function () { resultados = []; for (var i = 0; i < PRUEBAS.length; i++) await correrUna(PRUEBAS[i].id); });
         });
@@ -437,16 +559,22 @@
           var items = api.queue.list() || [];
           var hist = [];
           try { hist = await api.select('sync_queue_log', { order: 'created_at', ascending: false, limit: 20 }); } catch (e) {}
-          el.innerHTML = '<h3>🔄 Cola de subida</h3>' +
-            '<button class="cs-btn" id="cs-q-flush" style="padding:10px 18px">Subir todo ahora</button>' +
-            '<div id="cs-q-progress" style="margin:10px 0"></div>' +
-            (items.length ? items.map(function (it) {
-              return '<div class="cs-q-row" style="padding:8px;border-bottom:1px solid #26262b;display:flex;justify-content:space-between;gap:8px"><div><strong>' + E(it.tipo || it.tabla || '—') + '</strong><br><small>' + api.fmtFechaHora(it.created_at || it.queued_at || Date.now()) + (it.error ? '<br>Error: ' + E(typeof it.error === 'string' ? it.error : (it.error.message || '')) : '') + '</small></div>' +
-                '<span><button class="cs-btn" data-q-retry="' + E(it.id) + '">Reintentar este</button> <button class="cs-btn" data-q-drop="' + E(it.id) + '">Descartar</button></span></div>';
-            }).join('') : '<p>La cola está vacía. Todo está subido. 🎉</p>') +
-            '<h4>Historial (últimos 20)</h4>' + (hist.length ? hist.map(function (hh) {
-              return '<div style="padding:6px;border-bottom:1px solid #26262b"><small>' + api.fmtFechaHora(hh.created_at) + '</small> · ' + E(hh.tipo || '') + ' · ' + E(hh.tabla || '') + ' · <strong>' + E(hh.resultado || '') + '</strong>' + (hh.motivo ? '<br><small>' + E(hh.motivo) + '</small>' : '') + '</div>';
-            }).join('') : '<p>Sin historial todavía.</p>');
+          el.innerHTML =
+            panel({ icon: 'cloud-upload', title: 'Cola de subida',
+              actions: btn('Subir todo ahora', 'id="cs-q-flush"', 'primary', 'cloud-upload'),
+              flush: true, body:
+              '<div id="cs-q-progress" class="cs-q-progress"></div>' +
+              (items.length ? items.map(function (it) {
+                return filaUI({ cls: 'cs-q-row', lead: 'file-up', leadTone: 'info',
+                  title: E(it.tipo || it.tabla || '—'),
+                  meta: api.fmtFechaHora(it.created_at || it.queued_at || Date.now()) + (it.error ? '<br>Error: ' + E(typeof it.error === 'string' ? it.error : (it.error.message || '')) : ''),
+                  actions: btn('Reintentar', 'data-q-retry="' + E(it.id) + '"', 'ghost') + btn('Descartar', 'data-q-drop="' + E(it.id) + '"', 'danger-ghost') });
+              }).join('') : vacio('cloud-upload', 'La cola está vacía. Todo está subido.')) }) +
+            panel({ icon: 'history', title: 'Historial', sub: 'Últimos 20 movimientos', flush: true, body:
+              hist.length ? '<table class="cs-table"><thead><tr><th>Fecha</th><th>Tipo</th><th>Tabla</th><th>Resultado</th></tr></thead><tbody>' +
+                hist.map(function (hh) {
+                  return '<tr><td>' + api.fmtFechaHora(hh.created_at) + '</td><td>' + E(hh.tipo || '') + '</td><td>' + E(hh.tabla || '') + '</td><td>' + chip(hh.resultado || '', tonoEstado(hh.resultado)) + (hh.motivo ? '<br><small>' + E(hh.motivo) + '</small>' : '') + '</td></tr>';
+                }).join('') + '</tbody></table>' : vacio('history', 'Sin historial todavía.') });
           async function ejecutarItem(it) {
             var op = it.operacion || 'insert';
             if (op === 'insert') await api.insert(it.tabla, it.payload);
@@ -481,10 +609,10 @@
             conCarga(flushBtn, async function () {
               var antes = await api.queue.count();
               var prog = el.querySelector('#cs-q-progress');
-              try { await api.queue.flush(function (p, totalArg) { var done, total; if (p && typeof p === 'object') { done = (p.subidos || 0) + (p.fallidos || 0); total = p.total; } else { done = p; total = totalArg; } if (prog) prog.innerHTML = '<div style="background:#26262b;border-radius:8px;height:18px;overflow:hidden"><div style="height:100%;background:#26a69a;width:' + (total ? Math.round(done / total * 100) : 100) + '%"></div></div><small>Subiendo ' + done + ' de ' + total + '…</small>'; }); }
+              try { await api.queue.flush(function (p, totalArg) { var done, total; if (p && typeof p === 'object') { done = (p.subidos || 0) + (p.fallidos || 0); total = p.total; } else { done = p; total = totalArg; } if (prog) prog.innerHTML = barra(total ? done / total * 100 : 100, 'ok') + '<small>Subiendo ' + done + ' de ' + total + '…</small>'; }); }
               catch (e) { api.toast('La subida se interrumpió.', 'error'); }
               var despues = await api.queue.count();
-              if (prog) prog.innerHTML = '<p>✅ Subidos: <strong>' + (antes - despues) + '</strong> · ❌ Fallidos (siguen en cola): <strong>' + despues + '</strong></p>';
+              if (prog) prog.innerHTML = chip('Subidos: ' + (antes - despues), 'ok') + chip('Fallidos: ' + despues, despues ? 'error' : '');
               api.refreshBadges(); pintar();
             });
           });
@@ -570,7 +698,6 @@
       render: async function (el, api) {
         cargando(el);
         var E = function (s) { return api.esc ? api.esc(s) : escLocal(s); };
-        var PRIO_COLOR = { normal: '#757575', importante: '#ef6c00', urgente: '#c62828' };
         try {
           var profiles = await api.select('profiles', { columns: 'id,nombre,email,role,barber_id', limit: 200 });
           var barberos = await api.select('barbers', { columns: 'id,name', limit: 100 });
@@ -586,20 +713,21 @@
           async function pintarLista() {
             var memos = (await api.select('support_memos', { order: 'created_at', ascending: false, limit: 200 }))
               .filter(function (m) { return !m.deleted_at; });
+            var count = el.querySelector('#cs-memo-count');
+            if (count) count.textContent = memos.length + (memos.length === 1 ? ' memo' : ' memos');
             var box = el.querySelector('#cs-memo-list');
             box.innerHTML = memos.length ? memos.map(function (m) {
-              return '<div class="cs-memo-row" style="padding:10px;border-bottom:1px solid #26262b">' +
-                '<span style="background:' + (PRIO_COLOR[m.prioridad] || '#757575') + ';color:#fff;border-radius:10px;padding:2px 8px;font-size:12px">' + E(m.prioridad) + '</span> ' +
-                '<span style="background:rgba(212,175,55,.16);color:#e9d189;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600">' + E(m.estado) + '</span> ' +
-                '<strong>' + E(m.titulo) + '</strong><br><small>Para: ' + E(m.destinatario_nombre || m.destinatario_tipo) + ' · ' + api.fmtFechaHora(m.created_at) + (m.etiquetas && m.etiquetas.length ? ' · 🏷️ ' + E(m.etiquetas.join(', ')) : '') + '</small>' +
-                '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' +
-                '<button class="cs-btn" data-memo-edit="' + E(m.id) + '">Editar</button>' +
-                '<button class="cs-btn" data-memo-dup="' + E(m.id) + '">Duplicar</button>' +
-                '<button class="cs-btn" data-memo-reads="' + E(m.id) + '">Ver lecturas</button>' +
-                (m.estado !== 'archivado' ? '<button class="cs-btn" data-memo-arch="' + E(m.id) + '">Archivar</button>' : '') +
-                '<button class="cs-btn" data-memo-del="' + E(m.id) + '">Enviar a la papelera</button></div>' +
-                '<div data-memo-reads-box="' + E(m.id) + '"></div></div>';
-            }).join('') : '<p>No hay memos todavía.</p>';
+              return filaUI({ cls: 'cs-memo-row', lead: 'mail', leadTone: tonoPrioridad(m.prioridad),
+                title: E(m.titulo) + ' ' + chip(m.prioridad, tonoPrioridad(m.prioridad)) + ' ' + chip(m.estado, tonoEstado(m.estado)),
+                meta: 'Para: ' + E(m.destinatario_nombre || m.destinatario_tipo) + ' · ' + api.fmtFechaHora(m.created_at),
+                body: (m.etiquetas && m.etiquetas.length) ? '<span class="cs-tags">' + m.etiquetas.map(function (t) { return '<span class="cs-tag">#' + E(t) + '</span>'; }).join(' ') + '</span>' : '',
+                actions: btn('Editar', 'data-memo-edit="' + E(m.id) + '"', 'ghost', 'pencil') +
+                  btn('Duplicar', 'data-memo-dup="' + E(m.id) + '"', 'ghost', 'copy') +
+                  btn('Lecturas', 'data-memo-reads="' + E(m.id) + '"', 'ghost', 'eye') +
+                  (m.estado !== 'archivado' ? btn('Archivar', 'data-memo-arch="' + E(m.id) + '"', 'ghost', 'archive') : '') +
+                  btn('Eliminar', 'data-memo-del="' + E(m.id) + '"', 'danger-ghost', 'trash-2'),
+                after: '<div data-memo-reads-box="' + E(m.id) + '"></div>' });
+            }).join('') : vacio('mail', 'No hay memos todavía.');
             function buscarMemo(id) { return memos.filter(function (x) { return String(x.id) === String(id); })[0]; }
             box.querySelectorAll('[data-memo-edit]').forEach(function (b) { b.addEventListener('click', function () { var m = buscarMemo(b.getAttribute('data-memo-edit')); if (m) rellenar(m); }); });
             box.querySelectorAll('[data-memo-dup]').forEach(function (b) { b.addEventListener('click', async function () { var m = buscarMemo(b.getAttribute('data-memo-dup')); if (!m) return; var copia = Object.assign({}, m); delete copia.id; delete copia.created_at; delete copia.updated_at; copia.titulo = m.titulo + ' (copia)'; copia.estado = 'borrador'; await conCarga(b, async function () { await api.insert('support_memos', copia); api.toast('Memo duplicado como borrador ✅', 'success'); pintarLista(); }); }); });
@@ -622,8 +750,8 @@
               var destino = box.querySelector('[data-memo-reads-box="' + idEsc + '"]') || box.querySelector('[data-memo-reads-box]');
               var m = buscarMemo(id);
               try { var reads = await api.select('memo_reads', { eq: [['memo_id', id]], order: 'leido_at', ascending: false, limit: 200 });
-                destino.innerHTML = reads.length ? '<div style="background:#101012;padding:8px;margin-top:6px">' + reads.map(function (r) { return '<div>👁️ ' + E(r.lector) + ' · ' + api.fmtFechaHora(r.leido_at) + '</div>'; }).join('') + '</div>'
-                  : '<p style="margin-top:6px"><small>' + (m && m.estado === 'enviado' ? 'Aún no lo ha leído nadie.' : 'Este memo todavía no se ha enviado.') + '</small></p>';
+                destino.innerHTML = reads.length ? '<div class="cs-subpanel">' + reads.map(function (r) { return '<div class="cs-read-row">' + ic('eye') + '<span>' + E(r.lector) + '</span><small>' + api.fmtFechaHora(r.leido_at) + '</small></div>'; }).join('') + '</div>'
+                  : '<p><small>' + (m && m.estado === 'enviado' ? 'Aún no lo ha leído nadie.' : 'Este memo todavía no se ha enviado.') + '</small></p>';
               } catch (e) { destino.innerHTML = errBox(api, e, 'No se pudieron cargar las lecturas.'); }
             }); });
           }
@@ -636,26 +764,28 @@
             el.querySelector('#cs-memo-prioridad').value = m.prioridad || 'normal';
             el.querySelector('#cs-memo-etiquetas').value = (m.etiquetas || []).join(', ');
             el.querySelector('#cs-memo-push').checked = !!m.enviar_push;
-            el.querySelector('#cs-memo-form-title').textContent = '✏️ Editando memo';
+            el.querySelector('#cs-memo-form-title').textContent = 'Editando memo';
             togglePersona(); window.scrollTo(0, 0);
           }
           function togglePersona() { var t = el.querySelector('#cs-memo-tipo').value; el.querySelector('#cs-memo-persona-wrap').style.display = t === 'persona' ? '' : 'none'; }
-          el.innerHTML =
-            '<h3 id="cs-memo-form-title">✉️ Nuevo memo</h3>' +
-            '<div style="display:grid;gap:8px;max-width:640px">' +
-            '<input id="cs-memo-titulo" placeholder="Título del memo">' +
-            '<textarea id="cs-memo-mensaje" rows="4" placeholder="Mensaje…"></textarea>' +
-            '<label>Enviar a: <select id="cs-memo-tipo"><option value="clientes">Todos los clientes</option><option value="barberos">Todos los barberos</option><option value="persona">Una persona</option></select></label>' +
-            '<label id="cs-memo-persona-wrap" style="display:none">Persona: <select id="cs-memo-persona">' + opcionesPersona() + '</select></label>' +
-            '<label>Prioridad: <select id="cs-memo-prioridad"><option value="normal">🟢 Normal</option><option value="importante">🟠 Importante</option><option value="urgente">🔴 Urgente</option></select></label>' +
-            '<input id="cs-memo-etiquetas" placeholder="Etiquetas, separadas por comas">' +
-            '<label>Imagen (opcional): <input type="file" id="cs-memo-imagen" accept="image/*"></label>' +
-            '<label><input type="checkbox" id="cs-memo-push"> Enviar también por notificación push al enviar</label>' +
-            '<div style="display:flex;gap:8px"><button class="cs-btn" id="cs-memo-borrador">Guardar como borrador</button><button class="cs-btn" id="cs-memo-enviar" style="font-weight:bold">Enviar</button></div>' +
-            '</div><h3>📬 Memos</h3><div id="cs-memo-list">Cargando…</div>';
+          el.innerHTML = '<div class="cs-split">' +
+            panel({ icon: 'square-pen', title: 'Nuevo memo', titleId: 'cs-memo-form-title', body:
+              '<div class="cs-form">' +
+              campo('Título', '<input id="cs-memo-titulo" placeholder="Título del memo">', { cls: 'full' }) +
+              campo('Mensaje', '<textarea id="cs-memo-mensaje" rows="4" placeholder="Mensaje…"></textarea>', { cls: 'full' }) +
+              campo('Enviar a', '<select id="cs-memo-tipo"><option value="clientes">Todos los clientes</option><option value="barberos">Todos los barberos</option><option value="persona">Una persona</option></select>') +
+              campo('Prioridad', '<select id="cs-memo-prioridad"><option value="normal">Normal</option><option value="importante">Importante</option><option value="urgente">Urgente</option></select>') +
+              campo('Persona', '<select id="cs-memo-persona">' + opcionesPersona() + '</select>', { cls: 'full', id: 'cs-memo-persona-wrap', hidden: true }) +
+              campo('Etiquetas', '<input id="cs-memo-etiquetas" placeholder="Etiquetas">', { cls: 'full', hint: 'Sepáralas con comas' }) +
+              campo('Imagen (opcional)', '<input type="file" id="cs-memo-imagen" accept="image/*">', { cls: 'full' }) +
+              '<label class="cs-check"><input type="checkbox" id="cs-memo-push"><span>Enviar también por notificación push al enviar</span></label>' +
+              '<div class="cs-form-actions">' + btn('Guardar borrador', 'id="cs-memo-borrador"', 'ghost') + btn('Enviar', 'id="cs-memo-enviar"', 'primary', 'send') + '</div>' +
+              '</div>' }) +
+            panel({ icon: 'mail', title: 'Memos', actions: '<span id="cs-memo-count" class="cs-panel-count"></span>', flush: true, body: '<div id="cs-memo-list"></div>' }) +
+            '</div>';
           el.querySelector('#cs-memo-tipo').addEventListener('change', togglePersona);
-          async function guardar(enviar, btn) {
-            await conCarga(btn, async function () {
+          async function guardar(enviar, btnEl) {
+            await conCarga(btnEl, async function () {
               var tipo = el.querySelector('#cs-memo-tipo').value;
               var personaVal = el.querySelector('#cs-memo-persona').value;
               var personaNombre = '';
@@ -693,7 +823,7 @@
                 } catch (e) { api.toast('El memo quedó enviado, pero el aviso push falló. ⚠️', 'warning'); }
               }
               api.toast(enviar ? 'Memo enviado ✅' : 'Borrador guardado ✅', 'success');
-              editando = null; el.querySelector('#cs-memo-form-title').textContent = '✉️ Nuevo memo';
+              editando = null; el.querySelector('#cs-memo-form-title').textContent = 'Nuevo memo';
               el.querySelector('#cs-memo-titulo').value = ''; el.querySelector('#cs-memo-mensaje').value = '';
               pintarLista();
             }).catch(function (e) { api.toast('No se pudo guardar el memo.', 'error'); });
@@ -719,25 +849,25 @@
           var memos = (await api.select('support_memos', { order: 'created_at', ascending: false, limit: 500 }))
             .filter(function (m) { return !m.deleted_at; });
           var q0 = ''; try { q0 = api.takeSectionQuery('buscar-memos') || ''; } catch (e) {}
-          el.innerHTML = '<h3>🔎 Buscar memos</h3>' +
-            '<div style="display:grid;gap:8px;max-width:680px">' +
-            '<input type="search" id="cs-bm-texto" placeholder="Buscar por texto (sin importar acentos)…" value="' + E(q0) + '">' +
-            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-            '<label>Fecha exacta <input type="date" id="cs-bm-fecha"></label>' +
-            '<label>Desde <input type="date" id="cs-bm-desde"></label>' +
-            '<label>Hasta <input type="date" id="cs-bm-hasta"></label></div>' +
-            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-            '<label>Día <select id="cs-bm-dia"><option value="">Cualquiera</option><option value="0">Domingo</option><option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option><option value="4">Jueves</option><option value="5">Viernes</option><option value="6">Sábado</option></select></label>' +
-            '<label>Mes <select id="cs-bm-mes"><option value="">Cualquiera</option>' + ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'].map(function (mn, i) { return '<option value="' + (i + 1) + '">' + mn + '</option>'; }).join('') + '</select></label>' +
-            '<label>Año <input type="number" id="cs-bm-anio" placeholder="2026" style="width:90px"></label></div>' +
-            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-            '<label>Para <select id="cs-bm-tipo"><option value="">Todos</option><option value="clientes">Clientes</option><option value="barberos">Barberos</option><option value="persona">Una persona</option></select></label>' +
-            '<label>Prioridad <select id="cs-bm-prio"><option value="">Todas</option><option value="normal">Normal</option><option value="importante">Importante</option><option value="urgente">Urgente</option></select></label>' +
-            '<label>Estado <select id="cs-bm-estado"><option value="">Todos</option><option value="borrador">Borrador</option><option value="enviado">Enviado</option><option value="archivado">Archivado</option></select></label>' +
-            '<label>Orden <select id="cs-bm-orden"><option value="reciente">Más reciente</option><option value="antiguo">Más antiguo</option><option value="prioridad">Por prioridad</option></select></label></div>' +
-            '<input id="cs-bm-etiqueta" placeholder="Etiqueta (ej.: pagos)">' +
-            '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="cs-btn" id="cs-bm-limpiar">Limpiar filtros</button><button class="cs-btn" id="cs-bm-csv">Exportar CSV</button><button class="cs-btn" id="cs-bm-pdf">Exportar PDF</button></div>' +
-            '</div><p id="cs-bm-count" style="font-weight:bold;margin-top:12px"></p><div id="cs-bm-list"></div>';
+          el.innerHTML =
+            panel({ icon: 'search', title: 'Buscar memos',
+              actions: btn('Limpiar', 'id="cs-bm-limpiar"', 'ghost', 'eraser') + btn('CSV', 'id="cs-bm-csv"', 'ghost', 'file-text') + btn('PDF', 'id="cs-bm-pdf"', 'ghost', 'file-down'),
+              body:
+              '<div class="cs-field-search">' + ic('search') + '<input type="search" id="cs-bm-texto" placeholder="Buscar por texto (sin importar acentos)…" value="' + E(q0) + '"></div>' +
+              '<details class="cs-details" open><summary>Filtros</summary><div class="cs-form-4">' +
+              campo('Fecha exacta', '<input type="date" id="cs-bm-fecha">') +
+              campo('Desde', '<input type="date" id="cs-bm-desde">') +
+              campo('Hasta', '<input type="date" id="cs-bm-hasta">') +
+              campo('Año', '<input type="number" id="cs-bm-anio" placeholder="2026">') +
+              campo('Día', '<select id="cs-bm-dia"><option value="">Cualquiera</option><option value="0">Domingo</option><option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option><option value="4">Jueves</option><option value="5">Viernes</option><option value="6">Sábado</option></select>') +
+              campo('Mes', '<select id="cs-bm-mes"><option value="">Cualquiera</option>' + ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'].map(function (mn, i) { return '<option value="' + (i + 1) + '">' + mn + '</option>'; }).join('') + '</select>') +
+              campo('Para', '<select id="cs-bm-tipo"><option value="">Todos</option><option value="clientes">Clientes</option><option value="barberos">Barberos</option><option value="persona">Una persona</option></select>') +
+              campo('Prioridad', '<select id="cs-bm-prio"><option value="">Todas</option><option value="normal">Normal</option><option value="importante">Importante</option><option value="urgente">Urgente</option></select>') +
+              campo('Estado', '<select id="cs-bm-estado"><option value="">Todos</option><option value="borrador">Borrador</option><option value="enviado">Enviado</option><option value="archivado">Archivado</option></select>') +
+              campo('Orden', '<select id="cs-bm-orden"><option value="reciente">Más reciente</option><option value="antiguo">Más antiguo</option><option value="prioridad">Por prioridad</option></select>') +
+              campo('Etiqueta', '<input id="cs-bm-etiqueta" placeholder="Etiqueta (ej.: pagos)">', { cls: 'full' }) +
+              '</div></details>' }) +
+            panel({ icon: 'list', title: 'Resultados', actions: '<span id="cs-bm-count" class="cs-panel-count"></span>', flush: true, body: '<div id="cs-bm-list"></div>' });
           var ultimos = [];
           function filtros() {
             return { texto: el.querySelector('#cs-bm-texto').value.trim(), fechaExacta: el.querySelector('#cs-bm-fecha').value || undefined,
@@ -753,10 +883,11 @@
             el.querySelector('#cs-bm-count').textContent = ultimos.length + ' resultado' + (ultimos.length === 1 ? '' : 's');
             el.querySelector('#cs-bm-list').innerHTML = ultimos.length ? ultimos.map(function (m) {
               var tit = resaltar(m.titulo, f.texto); var msg = resaltar(m.mensaje, f.texto);
-              return '<div class="cs-bm-row" style="padding:10px;border-bottom:1px solid #26262b"><strong>' + (tit || E(m.titulo)) + '</strong> ' +
-                '<span style="background:rgba(212,175,55,.16);color:#e9d189;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600">' + E(m.prioridad) + ' · ' + E(m.estado) + '</span><br>' +
-                '<span>' + (msg || E(m.mensaje)) + '</span><br><small>Para: ' + E(m.destinatario_nombre || m.destinatario_tipo) + ' · ' + api.fmtFechaHora(m.created_at) + '</small></div>';
-            }).join('') : '<p>No se encontraron memos con esos filtros.</p>';
+              return filaUI({ cls: 'cs-bm-row', lead: 'mail', leadTone: 'gray',
+                title: (tit || E(m.titulo)) + ' ' + chip(m.prioridad, tonoPrioridad(m.prioridad)) + ' ' + chip(m.estado, tonoEstado(m.estado)),
+                meta: 'Para: ' + E(m.destinatario_nombre || m.destinatario_tipo) + ' · ' + api.fmtFechaHora(m.created_at),
+                body: (msg || E(m.mensaje)) });
+            }).join('') : vacio('search', 'No se encontraron memos con esos filtros.');
           }
           ['#cs-bm-texto','#cs-bm-fecha','#cs-bm-desde','#cs-bm-hasta','#cs-bm-dia','#cs-bm-mes','#cs-bm-anio','#cs-bm-tipo','#cs-bm-prio','#cs-bm-estado','#cs-bm-orden','#cs-bm-etiqueta'].forEach(function (sel) {
             var n = el.querySelector(sel); if (n) { n.addEventListener('input', pintar); n.addEventListener('change', pintar); }
@@ -829,19 +960,26 @@
           var opcionesPersona = '';
           barberos.forEach(function (b) { opcionesPersona += '<option value="barber:' + E(b.id) + '|' + E(b.name) + '">💈 ' + E(b.name) + '</option>'; });
           clientes.forEach(function (c) { opcionesPersona += '<option value="client:' + E(c.id) + '|' + E(c.name) + '">👤 ' + E(c.name) + '</option>'; });
-          el.innerHTML = '<h3>🔔 Enviar notificación</h3>' +
-            '<div style="display:grid;gap:8px;max-width:640px">' +
-            '<input id="cs-nt-titulo" placeholder="Título">' +
-            '<textarea id="cs-nt-cuerpo" rows="3" placeholder="Mensaje…"></textarea>' +
-            '<label>Audiencia: <select id="cs-nt-aud"><option value="todos">Todos</option><option value="barberos">Barberos</option><option value="clientes">Clientes</option><option value="persona">Una persona</option><option value="app">Toda la app (todos los instalados)</option></select></label>' +
-            '<label id="cs-nt-persona-wrap" style="display:none">Persona: <select id="cs-nt-persona">' + opcionesPersona + '</select></label>' +
-            '<label><input type="checkbox" id="cs-nt-prog"> Programar envío</label>' +
-            '<label id="cs-nt-fecha-wrap" style="display:none">Fecha y hora: <input type="datetime-local" id="cs-nt-fecha"></label>' +
-            '<p><small>⏰ El envío programado se envía cuando el panel está abierto a esa hora.</small></p>' +
-            '<button class="cs-btn" id="cs-nt-enviar" style="font-weight:bold">Enviar / Programar</button></div>' +
-            '<h3>🕘 Historial (últimas 30)</h3>' + (hist.length ? hist.map(function (hh) {
-              return '<div style="padding:8px;border-bottom:1px solid #26262b"><strong>' + E(hh.titulo) + '</strong> <span style="background:rgba(212,175,55,.16);color:#e9d189;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600">' + E(hh.estado) + '</span><br><small>' + E(hh.cuerpo) + '</small><br><small>Audiencia: ' + E(hh.audiencia) + (hh.destinatario ? ' · ' + E(hh.destinatario) : '') + ' · ' + api.fmtFechaHora(hh.enviado_at || hh.programada_at || hh.created_at) + '</small></div>';
-            }).join('') : '<p>Sin notificaciones registradas todavía.</p>');
+          el.innerHTML = '<div class="cs-split">' +
+            panel({ icon: 'send', title: 'Enviar notificación', body:
+              '<div class="cs-form">' +
+              campo('Título', '<input id="cs-nt-titulo" placeholder="Título">', { cls: 'full' }) +
+              campo('Mensaje', '<textarea id="cs-nt-cuerpo" rows="3" placeholder="Mensaje…"></textarea>', { cls: 'full' }) +
+              campo('Audiencia', '<select id="cs-nt-aud"><option value="todos">Todos</option><option value="barberos">Barberos</option><option value="clientes">Clientes</option><option value="persona">Una persona</option><option value="app">Toda la app (todos los instalados)</option></select>', { cls: 'full' }) +
+              campo('Persona', '<select id="cs-nt-persona">' + opcionesPersona + '</select>', { cls: 'full', id: 'cs-nt-persona-wrap', hidden: true }) +
+              '<label class="cs-check"><input type="checkbox" id="cs-nt-prog"><span>Programar envío<small>El envío programado se envía cuando el panel está abierto a esa hora.</small></span></label>' +
+              campo('Fecha y hora', '<input type="datetime-local" id="cs-nt-fecha">', { cls: 'full', id: 'cs-nt-fecha-wrap', hidden: true }) +
+              '<div class="cs-form-actions">' + btn('Enviar / Programar', 'id="cs-nt-enviar"', 'primary', 'send') + '</div>' +
+              '</div>' }) +
+            panel({ icon: 'history', title: 'Historial', sub: 'Últimas 30', flush: true, body:
+              hist.length ? hist.map(function (hh) {
+                var esProg = hh.estado === 'programada', esFall = hh.estado === 'fallido';
+                return filaUI({ lead: esProg ? 'calendar-clock' : esFall ? 'bell-off' : 'bell', leadTone: esProg ? 'info' : esFall ? 'error' : 'ok',
+                  title: E(hh.titulo) + ' ' + chip(hh.estado, tonoEstado(hh.estado)),
+                  body: E(hh.cuerpo),
+                  meta: 'Audiencia: ' + E(hh.audiencia) + (hh.destinatario ? ' · ' + E(hh.destinatario) : '') + ' · ' + api.fmtFechaHora(hh.enviado_at || hh.programada_at || hh.created_at) });
+              }).join('') : vacio('bell', 'Sin notificaciones registradas todavía.') }) +
+            '</div>';
           function toggle() { var a = el.querySelector('#cs-nt-aud').value; el.querySelector('#cs-nt-persona-wrap').style.display = a === 'persona' ? '' : 'none'; el.querySelector('#cs-nt-fecha-wrap').style.display = el.querySelector('#cs-nt-prog').checked ? '' : 'none'; }
           el.querySelector('#cs-nt-aud').addEventListener('change', toggle);
           el.querySelector('#cs-nt-prog').addEventListener('change', toggle);
@@ -890,25 +1028,42 @@
           var profiles = await api.select('profiles', { order: 'created_at', ascending: false, limit: 300 });
           var barberos = await api.select('barbers', { limit: 100 });
           var barberPorId = {}; barberos.forEach(function (b) { barberPorId[b.id] = b; });
-          el.innerHTML = '<h3>👥 Usuarios</h3>' +
-            '<input type="search" id="cs-us-q" placeholder="Buscar por nombre o correo…" style="width:100%" value="' + E(q0) + '">' +
-            '<div id="cs-us-list" style="margin-top:10px"></div><div id="cs-us-modal"></div>';
+          el.innerHTML =
+            '<div class="cs-metrics">' +
+            metrica('Cuentas', profiles.length) +
+            metrica('Activas', profiles.filter(function (p) { return p.estado === 'activo'; }).length, { cls: 'ok' }) +
+            metrica('Bloqueadas', profiles.filter(function (p) { return p.estado === 'bloqueado'; }).length, { cls: profiles.some(function (p) { return p.estado === 'bloqueado'; }) ? 'error' : '' }) +
+            metrica('Barberos', barberos.length) +
+            '</div>' +
+            panel({ icon: 'users', title: 'Usuarios', flush: true, body:
+              '<div class="cs-toolbar"><input type="search" id="cs-us-q" placeholder="Buscar por nombre o correo…" value="' + E(q0) + '">' +
+              '<span id="cs-us-count" class="cs-panel-count"></span></div>' +
+              '<div id="cs-us-list"></div>' }) +
+            '<div id="cs-us-modal"></div>';
+          function inicialesDe(p) {
+            var fuente = String(p.nombre || p.email || '?').trim();
+            var partes = fuente.split(/[\s@.]+/).filter(Boolean);
+            return ((partes[0] || '?').charAt(0) + (partes[1] ? partes[1].charAt(0) : '')).toUpperCase();
+          }
           function pintar() {
             var q = normalizarTexto(el.querySelector('#cs-us-q').value);
             var rows = profiles.filter(function (p) { return !q || normalizarTexto((p.nombre || '') + ' ' + (p.email || '')).indexOf(q) !== -1; });
+            var count = el.querySelector('#cs-us-count');
+            if (count) count.textContent = rows.length + ' de ' + profiles.length;
             el.querySelector('#cs-us-list').innerHTML = rows.length ? rows.map(function (p) {
               var b = p.barber_id ? barberPorId[p.barber_id] : null;
-              return '<div class="cs-us-row" style="padding:10px;border-bottom:1px solid #26262b">' +
-                '<strong>' + E(p.nombre || '(sin nombre)') + '</strong> · ' + E(p.email) + '<br>' +
-                '<small>Rol: ' + E(p.role) + ' · Estado: ' + E(p.estado) + (b ? ' · 💈 ' + E(b.name) : '') + '</small>' +
-                '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' +
-                '<button class="cs-btn" data-us-ver="' + E(p.id) + '">Ver perfil</button>' +
-                (p.estado === 'activo' ? '<button class="cs-btn" data-us-estado="bloqueado|' + E(p.id) + '">Desactivar</button>' : '<button class="cs-btn" data-us-estado="activo|' + E(p.id) + '">Activar</button>') +
-                '<button class="cs-btn" data-us-cancel="' + E(p.id) + '">Cancelar cuenta</button>' +
-                (p.barber_id ? '<button class="cs-btn" data-us-perms="' + E(p.id) + '">Permisos por área</button>' : '') +
-                ((p.role === 'admin' || p.role === 'barbero') ? '<button class="cs-btn" data-us-support="' + E(p.id) + '">Entrar como este admin</button>' : '') +
-                '</div><div data-us-extra="' + E(p.id) + '"></div></div>';
-            }).join('') : '<p>No se encontraron usuarios.</p>';
+              var esAdmin = p.role === 'admin' || p.role === 'super_admin';
+              return filaUI({ cls: 'cs-us-row' + (p.estado !== 'activo' ? ' is-off' : ''), leadTone: 'avatar',
+                leadHtml: '<span class="cs-initials">' + E(inicialesDe(p)) + '</span>',
+                title: E(p.nombre || '(sin nombre)') + ' ' + chip(String(p.role || '').replace(/_/g, ' '), esAdmin ? 'gold' : '') + ' ' + chip(p.estado, tonoEstado(p.estado)),
+                meta: E(p.email) + (b ? ' · Barbero: ' + E(b.name) : ''),
+                actions: btn('Perfil', 'data-us-ver="' + E(p.id) + '"', 'ghost') +
+                  (p.barber_id ? btn('Permisos', 'data-us-perms="' + E(p.id) + '"', 'ghost') : '') +
+                  ((p.role === 'admin' || p.role === 'barbero') ? btn('Entrar como', 'data-us-support="' + E(p.id) + '"', 'ghost') : '') +
+                  (p.estado === 'activo' ? btn('Desactivar', 'data-us-estado="bloqueado|' + E(p.id) + '"', 'ghost') : btn('Activar', 'data-us-estado="activo|' + E(p.id) + '"', 'ghost')) +
+                  btn('Cancelar', 'data-us-cancel="' + E(p.id) + '"', 'danger-ghost'),
+                after: '<div data-us-extra="' + E(p.id) + '"></div>' });
+            }).join('') : vacio('users', 'No se encontraron usuarios.');
             enlazar();
           }
           function buscarP(id) { return profiles.filter(function (x) { return String(x.id) === String(id); })[0]; }
@@ -917,10 +1072,11 @@
             el.querySelectorAll('[data-us-ver]').forEach(function (b) { b.addEventListener('click', function () {
               var p = buscarP(b.getAttribute('data-us-ver')); if (!p) return;
               var bb = p.barber_id ? barberPorId[p.barber_id] : null;
-              extra(p.id).innerHTML = '<div style="background:#101012;padding:10px;margin-top:6px;border:1px solid #26262b">' +
-                Object.keys(p).map(function (k) { return '<div><small><strong>' + E(k) + ':</strong> ' + E(typeof p[k] === 'object' ? JSON.stringify(p[k]) : String(p[k])) + '</small></div>'; }).join('') +
-                (bb ? '<div><small><strong>Barbero:</strong> ' + E(bb.name) + ' · ' + E(bb.email || '') + ' · ' + E(bb.phone || '') + '</small></div>' : '') +
-                '<div><small>Último acceso: ' + (p.ultimo_login_at ? api.fmtFechaHora(p.ultimo_login_at) : 'nunca registrado') + '</small></div></div>';
+              extra(p.id).innerHTML = '<div class="cs-subpanel"><div class="cs-kv">' +
+                Object.keys(p).map(function (k) { return '<div class="cs-kv-cell"><span>' + E(k) + '</span><strong>' + E(typeof p[k] === 'object' ? JSON.stringify(p[k]) : String(p[k])) + '</strong></div>'; }).join('') +
+                (bb ? '<div class="cs-kv-cell"><span>Barbero</span><strong>' + E(bb.name) + ' · ' + E(bb.email || '') + ' · ' + E(bb.phone || '') + '</strong></div>' : '') +
+                '<div class="cs-kv-cell"><span>Último acceso</span><strong>' + (p.ultimo_login_at ? api.fmtFechaHora(p.ultimo_login_at) : 'nunca registrado') + '</strong></div>' +
+                '</div></div>';
             }); });
             el.querySelectorAll('[data-us-estado]').forEach(function (b) { b.addEventListener('click', async function () {
               var partes = b.getAttribute('data-us-estado').split('|'); var estado = partes[0], id = partes.slice(1).join('|');
@@ -937,11 +1093,15 @@
               var ok1 = await api.confirm({ title: 'Cancelar cuenta', body: 'Vas a cancelar la cuenta de ' + (p ? p.email : id) + '. Esta acción es seria.', confirmText: 'Continuar', danger: true });
               if (!ok1) return;
               var modal = el.querySelector('#cs-us-modal');
-              modal.innerHTML = '<div style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:9999"><div style="background:#161618;color:#f4f1ea;padding:20px;border-radius:10px;max-width:420px;width:92%">' +
-                '<h3 style="margin-top:0">✍️ Confirmación final</h3><p>Escribe <strong>CANCELAR</strong> para confirmar y el motivo (obligatorio):</p>' +
-                '<input id="cs-cancel-word" placeholder="CANCELAR" style="width:100%;margin-bottom:8px">' +
-                '<input id="cs-cancel-motivo" placeholder="Motivo (obligatorio)" style="width:100%;margin-bottom:12px">' +
-                '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="cs-btn" id="cs-cancel-no">Volver</button><button class="cs-btn" id="cs-cancel-si" style="background:#c62828;color:#fff">Cancelar cuenta</button></div></div></div>';
+              modal.innerHTML = '<div class="cs-ov"><div class="cs-dialog">' +
+                '<div class="cs-dialog-icon error">' + ic('triangle-alert') + '</div>' +
+                '<h3>Confirmación final</h3><p>Escribe <strong>CANCELAR</strong> para confirmar la cancelación de la cuenta de <strong>' + E(p ? p.email : id) + '</strong> y el motivo (obligatorio):</p>' +
+                '<div class="cs-form">' +
+                campo('Confirmación', '<input id="cs-cancel-word" placeholder="CANCELAR">', { cls: 'full' }) +
+                campo('Motivo', '<input id="cs-cancel-motivo" placeholder="Motivo (obligatorio)">', { cls: 'full' }) +
+                '</div>' +
+                '<div class="cs-dialog-actions">' + btn('Volver', 'id="cs-cancel-no"', 'ghost') + btn('Cancelar cuenta', 'id="cs-cancel-si"', 'danger') + '</div>' +
+                '</div></div>';
               modal.querySelector('#cs-cancel-no').addEventListener('click', function () { modal.innerHTML = ''; });
               modal.querySelector('#cs-cancel-si').addEventListener('click', async function () {
                 var palabra = modal.querySelector('#cs-cancel-word').value.trim(), motivo = modal.querySelector('#cs-cancel-motivo').value.trim();
@@ -957,8 +1117,10 @@
               try {
                 var perms = await api.select('area_permissions', { eq: [['barber_id', p.barber_id]], limit: 100 });
                 var mapa = {}; perms.forEach(function (x) { mapa[x.area] = !!x.permitido; });
-                box.innerHTML = '<div style="background:#101012;padding:10px;margin-top:6px"><strong>Permisos por área de ' + E(p.nombre || p.email) + '</strong>' +
-                  AREAS_PERMISOS.map(function (a) { return '<label style="display:flex;justify-content:space-between;padding:6px;border-bottom:1px solid #26262b"><span>' + E(a) + '</span><input type="checkbox" data-perm-area="' + E(a) + '" ' + (mapa[a] ? 'checked' : '') + '></label>'; }).join('') + '</div>';
+                box.innerHTML = '<div class="cs-subpanel"><strong>Permisos por área de ' + E(p.nombre || p.email) + '</strong>' +
+                  '<div class="cs-perm-grid">' +
+                  AREAS_PERMISOS.map(function (a) { return '<div class="cs-perm"><span>' + E(a) + '</span>' + interruptor('data-perm-area="' + E(a) + '"', mapa[a]) + '</div>'; }).join('') +
+                  '</div></div>';
                 box.querySelectorAll('[data-perm-area]').forEach(function (sw) { sw.addEventListener('change', async function () {
                   try { await api.rpc('set_area_permission', { p_barber_id: p.barber_id, p_area: sw.getAttribute('data-perm-area'), p_permitido: sw.checked }); api.toast('Permiso actualizado ✅', 'success'); }
                   catch (e) { sw.checked = !sw.checked; api.toast('No se pudo guardar el permiso.', 'error'); }
@@ -972,11 +1134,16 @@
               try {
                 var citas = p.barber_id ? await api.select('appointments', { eq: [['barber_id', p.barber_id]], order: 'created_at', ascending: false, limit: 30 }) : [];
                 var notifs = p.barber_id ? await api.select('notifications', { eq: [['barber_id', p.barber_id]], order: 'created_at', ascending: false, limit: 30 }) : [];
-                modal.innerHTML = '<div style="position:fixed;inset:0;background:rgba(0,0,0,.55);overflow:auto;z-index:9999"><div style="background:#161618;color:#f4f1ea;max-width:720px;margin:24px auto;border-radius:10px;overflow:hidden">' +
-                  '<div style="background:#c62828;color:#fff;padding:12px 16px"><strong>Modo soporte — estás viendo como ' + E(p.nombre || p.email) + ' (solo lectura)</strong><br><small>Esto NO es la sesión real de esta persona: es una vista de solo lectura para ayudarle.</small></div>' +
-                  '<div style="padding:16px"><h4>📅 Sus citas</h4>' + (citas.length ? citas.map(function (c) { return '<div style="padding:6px;border-bottom:1px solid #26262b">' + E(c.client_name || '') + ' · ' + E(c.service || '') + ' · ' + E(c.status || '') + ' · ' + (c.date_time ? api.fmtFechaHora(c.date_time) : '') + '</div>'; }).join('') : '<p>Sin citas.</p>') +
-                  '<h4>🔔 Sus notificaciones</h4>' + (notifs.length ? notifs.map(function (n) { return '<div style="padding:6px;border-bottom:1px solid #26262b"><strong>' + E(n.title) + '</strong><br><small>' + E(n.body) + ' · ' + api.fmtFechaHora(n.created_at) + '</small></div>'; }).join('') : '<p>Sin notificaciones.</p>') +
-                  '<button class="cs-btn" id="cs-support-close" style="margin-top:12px">Cerrar vista de soporte</button></div></div></div>';
+                modal.innerHTML = '<div class="cs-ov"><div class="cs-dialog cs-dialog-lg">' +
+                  '<div class="cs-support-strip">Modo soporte · ' + E(p.nombre || p.email) + ' (solo lectura)</div>' +
+                  '<div class="cs-dialog-body"><p><small>Esto NO es la sesión real de esta persona: es una vista de solo lectura para ayudarle.</small></p>' +
+                  '<h4>Sus citas</h4>' + (citas.length ? '<table class="cs-table"><thead><tr><th>Cliente</th><th>Servicio</th><th>Estado</th><th>Fecha</th></tr></thead><tbody>' +
+                    citas.map(function (c) { return '<tr><td>' + E(c.client_name || '') + '</td><td>' + E(c.service || '') + '</td><td>' + E(c.status || '') + '</td><td>' + (c.date_time ? api.fmtFechaHora(c.date_time) : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p>Sin citas.</p>') +
+                  '<h4>Sus notificaciones</h4>' + (notifs.length ? '<div class="cs-list">' + notifs.map(function (n) {
+                    return filaUI({ lead: 'bell', leadTone: 'gray', title: E(n.title), body: E(n.body), meta: api.fmtFechaHora(n.created_at) });
+                  }).join('') + '</div>' : '<p>Sin notificaciones.</p>') +
+                  '<div class="cs-dialog-actions">' + btn('Cerrar vista de soporte', 'id="cs-support-close"', 'primary') + '</div>' +
+                  '</div></div></div>';
                 modal.querySelector('#cs-support-close').addEventListener('click', function () { modal.innerHTML = ''; });
               } catch (e) { modal.innerHTML = errBox(api, e, 'No se pudo abrir la vista de soporte.'); }
             }); });
@@ -1008,17 +1175,22 @@
           var areas = AREAS_MANT.slice();
           rows.forEach(function (r) { if (areas.indexOf(r.area) === -1) areas.push(r.area); });
           var activas = areas.filter(function (a) { return porArea[a] && porArea[a].activa; });
-          el.innerHTML = '<h3>🛠️ Mantenimiento</h3>' +
-            '<p style="font-size:16px">Ahora en mantenimiento: <strong>' + (activas.length ? E(activas.join(', ')) : 'Ningún área en mantenimiento') + '</strong></p>' +
+          el.innerHTML =
+            '<div class="cs-hero ' + (activas.length ? 'warn' : 'ok') + '"><span class="cs-hero-icon">' + ic(activas.length ? 'wrench' : 'circle-check') + '</span>' +
+            '<div class="cs-hero-text"><strong>' + (activas.length ? 'En mantenimiento: ' + E(activas.join(', ')) : 'Ningún área en mantenimiento') + '</strong>' +
+            '<span>' + (activas.length ? 'Esas áreas están cerradas para los usuarios hasta que se desactiven.' : 'Todas las áreas están abiertas y funcionando.') + '</span></div></div>' +
+            '<div class="cs-mant-grid">' +
             areas.map(function (a) {
               var r = porArea[a] || { area: a, activa: false, mensaje: '', termina_at: null };
               var terminaVal = r.termina_at ? new Date(r.termina_at).toISOString().slice(0, 16) : '';
-              return '<div class="cs-mant-row" data-area="' + E(a) + '" style="padding:12px;border-bottom:1px solid #26262b">' +
-                '<label style="display:flex;justify-content:space-between;align-items:center"><strong>' + E(a) + '</strong><input type="checkbox" data-mant-activa ' + (r.activa ? 'checked' : '') + '></label>' +
-                '<div style="display:grid;gap:6px;margin-top:8px"><input data-mant-mensaje placeholder="Mensaje para los usuarios…" value="' + E(r.mensaje || '') + '">' +
-                '<label>Termina: <input type="datetime-local" data-mant-termina value="' + terminaVal + '"></label>' +
-                '<button class="cs-btn" data-mant-save>Guardar</button></div></div>';
-            }).join('');
+              return '<div class="cs-mant-card" data-area="' + E(a) + '">' +
+                '<div class="cs-mant-head"><strong>' + E(a) + '</strong>' + chip(r.activa ? 'Activo' : 'Inactivo', r.activa ? 'warn' : '') + interruptor('data-mant-activa', r.activa) + '</div>' +
+                '<div class="cs-form">' +
+                campo('Mensaje', '<input data-mant-mensaje placeholder="Mensaje para los usuarios…" value="' + E(r.mensaje || '') + '">', { cls: 'full' }) +
+                campo('Termina', '<input type="datetime-local" data-mant-termina value="' + terminaVal + '">', { cls: 'full' }) +
+                '<div class="cs-form-actions">' + btn('Guardar', 'data-mant-save', 'ghost') + '</div>' +
+                '</div></div>';
+            }).join('') + '</div>';
           el.querySelectorAll('[data-mant-save]').forEach(function (b) { b.addEventListener('click', function () {
             var row = b.closest('[data-area]'); var area = row.getAttribute('data-area');
             conCarga(b, async function () {
@@ -1049,16 +1221,25 @@
         var E = function (s) { return api.esc ? api.esc(s) : escLocal(s); };
         try {
           var todos = await api.select('error_logs', { order: 'created_at', ascending: false, limit: 200 });
-          el.innerHTML = '<h3>🐞 Registro de errores</h3>' +
-            '<div style="display:flex;gap:8px;flex-wrap:wrap"><input type="date" id="cs-err-desde"><input type="search" id="cs-err-q" placeholder="Buscar en mensaje o usuario…"><button class="cs-btn" id="cs-err-filtrar">Filtrar</button></div>' +
-            '<div id="cs-err-list" style="margin-top:10px"></div>';
+          var sinResolver = todos.filter(function (r) { return !r.resuelto; }).length;
+          el.innerHTML =
+            '<div class="cs-metrics">' +
+            metrica('Sin resolver', sinResolver, { cls: sinResolver ? 'error' : '' }) +
+            metrica('Resueltos', todos.length - sinResolver, { cls: 'ok' }) +
+            metrica('Total', todos.length) +
+            '</div>' +
+            panel({ icon: 'bug', title: 'Registro de errores', flush: true, body:
+              '<div class="cs-toolbar"><input type="date" id="cs-err-desde"><input type="search" id="cs-err-q" placeholder="Buscar en mensaje o usuario…">' +
+              btn('Filtrar', 'id="cs-err-filtrar"', 'ghost', 'filter') + '</div>' +
+              '<div id="cs-err-list"></div>' });
           function pintar(rows) {
             el.querySelector('#cs-err-list').innerHTML = rows.length ? rows.map(function (r) {
-              return '<div class="cs-err-row" style="padding:10px;border-bottom:1px solid #26262b;opacity:' + (r.resuelto ? '.55' : '1') + '">' +
-                '<small>' + api.fmtFechaHora(r.created_at) + '</small> · 👤 ' + E(r.usuario || '—') + ' · 📄 ' + E(r.pagina || '—') + '<br>' +
-                '<strong>' + E(r.mensaje) + '</strong>' + (r.stack ? detalles({ message: r.stack }) : '') + '<br>' +
-                '<button class="cs-btn" data-err-toggle="' + E(r.id) + '" data-resuelto="' + (r.resuelto ? '1' : '0') + '">' + (r.resuelto ? 'Reabrir' : 'Marcar como resuelto') + '</button></div>';
-            }).join('') : '<p>No hay errores con esos filtros. 🎉</p>';
+              return filaUI({ cls: 'cs-err-row' + (r.resuelto ? ' is-off' : ''), lead: 'bug', leadTone: r.resuelto ? 'ok' : 'error',
+                title: '<span class="cs-err-msg">' + E(r.mensaje) + '</span> ' + chip(r.resuelto ? 'Resuelto' : 'Abierto', r.resuelto ? 'ok' : 'error'),
+                meta: api.fmtFechaHora(r.created_at) + ' · ' + E(r.usuario || '—') + ' · ' + E(r.pagina || '—'),
+                actions: btn(r.resuelto ? 'Reabrir' : 'Marcar resuelto', 'data-err-toggle="' + E(r.id) + '" data-resuelto="' + (r.resuelto ? '1' : '0') + '"', 'ghost'),
+                after: r.stack ? detalles({ message: r.stack }) : '' });
+            }).join('') : vacio('bug', 'No hay errores con esos filtros.');
             el.querySelectorAll('[data-err-toggle]').forEach(function (b) { b.addEventListener('click', async function () {
               var nuevo = b.getAttribute('data-resuelto') !== '1';
               await conCarga(b, async function () {
@@ -1091,16 +1272,22 @@
     REG.register({
       id: 'herramientas', title: 'Herramientas', icon: 'hammer', color: '#a1887f',
       render: function (el, api) {
-        el.innerHTML = '<h3>🧰 Herramientas</h3>' +
-          '<div style="display:grid;gap:10px;max-width:560px">' +
-          '<button class="cs-btn" id="cs-h-cache">🧹 Limpiar caché de la aplicación</button>' +
-          '<button class="cs-btn" id="cs-h-update">⬆️ Forzar actualización</button>' +
-          '<button class="cs-btn" id="cs-h-version">🔢 Ver versión instalada</button>' +
+        function herramienta(icono, titulo, desc, botonHtml) {
+          return '<div class="cs-item cs-tool"><span class="cs-item-lead">' + ic(icono) + '</span>' +
+            '<div class="cs-item-main"><div class="cs-item-title">' + titulo + '</div>' +
+            '<div class="cs-item-meta">' + desc + '</div></div>' +
+            '<div class="cs-item-actions">' + botonHtml + '</div></div>';
+        }
+        el.innerHTML = panel({ icon: 'hammer', title: 'Herramientas', body:
+          '<div class="cs-tools">' +
+          herramienta('eraser', 'Limpiar caché de la aplicación', 'Borra la caché local de la aplicación en este dispositivo.', btn('Ejecutar', 'id="cs-h-cache"', 'ghost')) +
+          herramienta('circle-arrow-up', 'Forzar actualización', 'Busca una versión nueva del panel y recarga la página.', btn('Ejecutar', 'id="cs-h-update"', 'ghost')) +
+          herramienta('hash', 'Ver versión instalada', 'Muestra la versión del Service Worker que está corriendo.', btn('Ejecutar', 'id="cs-h-version"', 'ghost')) +
           '<div id="cs-h-version-out"></div>' +
-          '<button class="cs-btn" id="cs-h-notif">🔔 Probar notificación en este dispositivo</button>' +
-          '<p><small>La prueba de notificación es local: solo se ve en este dispositivo.</small></p>' +
-          '<button class="cs-btn" id="cs-h-export">💾 Exportar respaldo (JSON)</button>' +
-          '<div id="cs-h-export-out"></div></div>';
+          herramienta('bell-ring', 'Probar notificación en este dispositivo', 'La prueba de notificación es local: solo se ve en este dispositivo.', btn('Ejecutar', 'id="cs-h-notif"', 'ghost')) +
+          herramienta('database-backup', 'Exportar respaldo (JSON)', 'Descarga un respaldo con las tablas principales del sistema.', btn('Ejecutar', 'id="cs-h-export"', 'primary')) +
+          '<div id="cs-h-export-out"></div>' +
+          '</div>' });
         el.querySelector('#cs-h-cache').addEventListener('click', function (ev) {
           conCarga(ev.currentTarget, async function () {
             try { if (typeof caches !== 'undefined') { var ks = await caches.keys(); await Promise.all(ks.map(function (k) { return caches.delete(k); })); } api.toast('Caché limpiada ✅', 'success'); await api.audit('tools.clear_cache', {}); }
@@ -1164,14 +1351,23 @@
           var settings = await api.select('legal_settings', { eq: [['id', 1]], limit: 1 });
           var acept = await api.select('legal_acceptances', { order: 'created_at', ascending: false, limit: 20 });
           var requireReaccept = settings.length ? !!settings[0].require_reaccept : false;
-          el.innerHTML = '<h3>⚖️ Términos y políticas</h3>' +
-            '<label style="display:flex;gap:8px;align-items:flex-start;background:rgba(212,175,55,.10);padding:12px;border-radius:8px"><input type="checkbox" id="cs-legal-reaccept" ' + (requireReaccept ? 'checked' : '') + '><span><strong>Exigir que todos acepten de nuevo</strong><br><small>Si está activo, todos los usuarios tendrán que aceptar los documentos de nuevo la próxima vez que entren.</small></span></label>' +
-            '<h4>📄 Documentos</h4>' + (docs.length ? docs.map(function (d) {
-              return '<div class="cs-legal-row" style="padding:10px;border-bottom:1px solid #26262b"><strong>' + E(d.titulo) + '</strong> <small>(' + E(d.slug) + ')</small><br><small>Versión ' + d.version + ' · Actualizado: ' + api.fmtFechaHora(d.updated_at) + '</small> <button class="cs-btn" data-legal-edit="' + E(d.slug) + '">Editar</button><div data-legal-editor="' + E(d.slug) + '"></div></div>';
-            }).join('') : '<p>No hay documentos legales todavía.</p>') +
-            '<h4>✍️ Aceptaciones recientes</h4>' + (acept.length ? acept.map(function (a) {
-              return '<div style="padding:6px;border-bottom:1px solid #26262b"><small>Versión ' + E(a.version) + ' · ' + api.fmtFechaHora(a.created_at) + ' · ' + E(String(a.user_agent || '').slice(0, 60)) + '</small></div>';
-            }).join('') : '<p>Sin aceptaciones registradas.</p>');
+          el.innerHTML =
+            '<div class="cs-setting"><div class="cs-setting-text"><strong>Exigir que todos acepten de nuevo</strong>' +
+            '<small>Si está activo, todos los usuarios tendrán que aceptar los documentos de nuevo la próxima vez que entren.</small></div>' +
+            interruptor('id="cs-legal-reaccept"', requireReaccept) + '</div>' +
+            panel({ icon: 'file-text', title: 'Documentos', flush: true, body:
+              docs.length ? docs.map(function (d) {
+                return filaUI({ cls: 'cs-legal-row', lead: 'file-text', leadTone: 'gold',
+                  title: E(d.titulo) + ' ' + chip('V' + d.version, 'gold'),
+                  meta: '<span class="cs-mono">/' + E(d.slug) + '</span> · Actualizado: ' + api.fmtFechaHora(d.updated_at),
+                  actions: btn('Editar', 'data-legal-edit="' + E(d.slug) + '"', 'ghost', 'pencil'),
+                  after: '<div data-legal-editor="' + E(d.slug) + '"></div>' });
+              }).join('') : vacio('file-text', 'No hay documentos legales todavía.') }) +
+            panel({ icon: 'file-check', title: 'Aceptaciones recientes', flush: true, body:
+              acept.length ? '<table class="cs-table"><thead><tr><th>Versión</th><th>Fecha</th><th>Dispositivo</th></tr></thead><tbody>' +
+                acept.map(function (a) {
+                  return '<tr><td>' + E(a.version) + '</td><td>' + api.fmtFechaHora(a.created_at) + '</td><td>' + E(String(a.user_agent || '').slice(0, 60)) + '</td></tr>';
+                }).join('') + '</tbody></table>' : vacio('file-check', 'Sin aceptaciones registradas.') });
           var sw = el.querySelector('#cs-legal-reaccept');
           if (sw) sw.addEventListener('change', async function () {
             try { await api.update('legal_settings', { require_reaccept: sw.checked, updated_at: new Date().toISOString() }, [['id', 1]]); await api.audit('legal.require_reaccept', { activo: sw.checked }); api.toast(sw.checked ? 'Se exigirá aceptar de nuevo ✅' : 'Ya no se exigirá aceptar de nuevo.', 'success'); api.refreshBadges(); }
@@ -1181,9 +1377,11 @@
             var slug = b.getAttribute('data-legal-edit');
             var doc = docs.filter(function (x) { return x.slug === slug; })[0]; if (!doc) return;
             var box = el.querySelector('[data-legal-editor="' + slug + '"]');
-            box.innerHTML = '<div style="display:grid;gap:8px;margin-top:8px"><input data-legal-titulo value="' + E(doc.titulo) + '">' +
-              '<textarea data-legal-contenido rows="14" style="width:100%">' + E(doc.contenido || '') + '</textarea>' +
-              '<button class="cs-btn" data-legal-save style="font-weight:bold">Guardar y publicar nueva versión</button></div>';
+            box.innerHTML = '<div class="cs-subpanel"><div class="cs-form">' +
+              campo('Título', '<input data-legal-titulo value="' + E(doc.titulo) + '">', { cls: 'full' }) +
+              campo('Contenido', '<textarea data-legal-contenido rows="14" class="cs-tall">' + E(doc.contenido || '') + '</textarea>', { cls: 'full' }) +
+              '<div class="cs-form-actions">' + btn('Guardar y publicar', 'data-legal-save', 'primary') + '</div>' +
+              '</div></div>';
             box.querySelector('[data-legal-save]').addEventListener('click', function (ev) {
               conCarga(ev.currentTarget, async function () {
                 var nuevaVersion = (doc.version || 1) + 1;
@@ -1224,20 +1422,18 @@
           (filas || []).forEach(function (f) { (grupos[f.tabla] = grupos[f.tabla] || []).push(f); });
           var orden = Object.keys(TABLAS_PAPELERA).filter(function (t) { return grupos[t]; })
             .concat(Object.keys(grupos).filter(function (t) { return !TABLAS_PAPELERA[t]; }));
-          el.innerHTML = '<h3>🗑️ Papelera</h3>' +
-            '<p><small>Nada de esto está borrado de verdad todavía. Restaurar lo devuelve a su sitio; eliminar para siempre es solo del super administrador.</small></p>' +
+          el.innerHTML = '<p class="cs-trash-note"><small>Nada de esto está borrado de verdad todavía. Restaurar lo devuelve a su sitio; eliminar para siempre es solo del super administrador.</small></p>' +
             (filas && filas.length ? orden.map(function (t) {
-              return '<h4>' + E(TABLAS_PAPELERA[t] || t) + '</h4>' + grupos[t].map(function (f) {
-                return '<div class="cs-trash-row" style="padding:10px;border-bottom:1px solid #26262b">' +
-                  '<strong>' + E(f.titulo || '(sin título)') + '</strong><br>' +
-                  '<small>Eliminado por ' + E(f.deleted_by || '—') + (f.deleted_role ? ' (' + E(f.deleted_role) + ')' : '') + ' · ' + api.fmtFechaHora(f.deleted_at) + '</small><br>' +
-                  '<small>Motivo: ' + E(f.deleted_reason || '—') + '</small>' +
-                  '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' +
-                  '<button class="cs-btn" data-trash-restore="' + E(f.tabla) + '|' + E(f.id) + '">Restaurar</button>' +
-                  '<button class="cs-btn" data-trash-purge="' + E(f.tabla) + '|' + E(f.id) + '" style="background:#c62828;color:#fff">Eliminar para siempre</button>' +
-                  '</div></div>';
-              }).join('');
-            }).join('') : '<p>La papelera está vacía. 🎉</p>') +
+              return panel({ icon: 'trash-2', title: TABLAS_PAPELERA[t] || t, flush: true, body:
+                grupos[t].map(function (f) {
+                  return filaUI({ cls: 'cs-trash-row', lead: 'trash-2', leadTone: 'error',
+                    title: E(f.titulo || '(sin título)'),
+                    meta: 'Eliminado por ' + E(f.deleted_by || '—') + (f.deleted_role ? ' (' + E(f.deleted_role) + ')' : '') + ' · ' + api.fmtFechaHora(f.deleted_at),
+                    body: 'Motivo: ' + E(f.deleted_reason || '—'),
+                    actions: btn('Restaurar', 'data-trash-restore="' + E(f.tabla) + '|' + E(f.id) + '"', 'ghost', 'undo-2') +
+                      btn('Eliminar para siempre', 'data-trash-purge="' + E(f.tabla) + '|' + E(f.id) + '"', 'danger') });
+                }).join('') });
+            }).join('') : vacio('trash-2', 'La papelera está vacía.')) +
             '<div id="cs-trash-modal"></div>';
           function partir(b, attr) { var p = String(b.getAttribute(attr) || '').split('|'); return { tabla: p[0], id: p.slice(1).join('|') }; }
           el.querySelectorAll('[data-trash-restore]').forEach(function (b) { b.addEventListener('click', async function () {
@@ -1255,10 +1451,12 @@
           el.querySelectorAll('[data-trash-purge]').forEach(function (b) { b.addEventListener('click', function () {
             var d = partir(b, 'data-trash-purge');
             var modal = el.querySelector('#cs-trash-modal');
-            modal.innerHTML = '<div style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:9999"><div style="background:#161618;color:#f4f1ea;padding:20px;border-radius:10px;max-width:420px;width:92%">' +
-              '<h3 style="margin-top:0">⚠️ Eliminar para siempre</h3><p>Esto NO se puede deshacer. Escribe <strong>ELIMINAR</strong> para confirmar:</p>' +
-              '<input id="cs-purge-word" placeholder="ELIMINAR" style="width:100%;margin-bottom:12px">' +
-              '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="cs-btn" id="cs-purge-no">Volver</button><button class="cs-btn" id="cs-purge-si" style="background:#c62828;color:#fff" disabled>Eliminar para siempre</button></div></div></div>';
+            modal.innerHTML = '<div class="cs-ov"><div class="cs-dialog">' +
+              '<div class="cs-dialog-icon error">' + ic('triangle-alert') + '</div>' +
+              '<h3>Eliminar para siempre</h3><p>Esto NO se puede deshacer. Escribe <strong>ELIMINAR</strong> para confirmar:</p>' +
+              '<input id="cs-purge-word" placeholder="ELIMINAR">' +
+              '<div class="cs-dialog-actions">' + btn('Volver', 'id="cs-purge-no"', 'ghost') + btn('Eliminar para siempre', 'id="cs-purge-si" disabled', 'danger') + '</div>' +
+              '</div></div>';
             var input = modal.querySelector('#cs-purge-word'), si = modal.querySelector('#cs-purge-si');
             input.addEventListener('input', function () { si.disabled = input.value.trim() !== 'ELIMINAR'; });
             modal.querySelector('#cs-purge-no').addEventListener('click', function () { modal.innerHTML = ''; });
