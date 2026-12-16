@@ -630,12 +630,24 @@
     // OJO: api.client() es asíncrono — hay que esperarlo con await. Sin el
     // await, .functions cae sobre la promesa y el envío NUNCA ocurre (bug
     // corregido: los avisos salían en la campana pero el push no sonaba).
+    // Devuelve el resultado REAL de la función ({sent, note}) o null si la
+    // invocación falló: send-push responde 200 aunque no haya dispositivos
+    // ({sent:0, note:'Sin dispositivos registrados para este aviso.'}), así
+    // que «la llamada no reventó» NO significa «el aviso llegó». Quien envía
+    // usa este resultado para anotar el historial y avisar al usuario.
     try {
       var c = await api.client();
       if (c && c.functions && typeof c.functions.invoke === 'function') {
-        await c.functions.invoke('send-push', { body: { mode: 'send', notificationId: nid } });
+        var r = await c.functions.invoke('send-push', { body: { mode: 'send', notificationId: nid } });
+        if (r && !r.error && r.data) {
+          return {
+            sent: typeof r.data.sent === 'number' ? r.data.sent : 0,
+            note: r.data.note || (r.data.skipped === 'preference' ? 'Omitido por las preferencias del destinatario.' : null)
+          };
+        }
       }
     } catch (e) {}
+    return null;
   }
   // Aviso a clientes por su código de cita: la RPC send_mass_notification
   // busca en la base de datos el código de cita de cada cliente y guarda el
@@ -644,21 +656,49 @@
   // de la ficha y no le llegaba a ese cliente). Después se buscan los avisos
   // recién creados para disparar el push de cada uno, como con el personal.
   async function enviarAClientes(api, titulo, cuerpo, ids) {
-    if (!ids.length) return;
+    if (!ids.length) return { enviados: 0, nota: null };
     var desde = new Date(Date.now() - 5000).toISOString();
     var res = await api.rpc('send_mass_notification', { p_title: titulo, p_body: cuerpo, p_audience: 'client', p_client_ids: ids, p_barber_ids: [] });
     var n = (res && res.inserted) ? res.inserted : 0;
     var saltados = (res && res.skipped) ? res.skipped : 0;
+    var enviados = 0, nota = null;
     if (n > 0) {
       var filas = await api.select('notifications', { columns: 'id', eq: [['audience', 'client'], ['type', 'masiva'], ['title', titulo]], gte: [['created_at', desde]], order: 'created_at', ascending: false, limit: n });
-      for (var i = 0; i < filas.length; i++) await pushNtf(api, filas[i].id);
+      for (var i = 0; i < filas.length; i++) {
+        var rp = await pushNtf(api, filas[i].id);
+        if (rp) { enviados += rp.sent; if (!nota && rp.note) nota = rp.note; }
+      }
     }
     if (saltados > 0 && api.toast) api.toast('⚠️ ' + saltados + ' cliente(s) sin ninguna cita registrada no pueden recibir avisos en la app: sin código de cita no hay cómo identificar su teléfono.', 'warning');
+    return { enviados: enviados, nota: nota };
   }
   async function enviarPushMasivo(api, titulo, cuerpo, audiencia, persona) {
     // audiencia: 'barberos' | 'clientes' | 'todos' | 'persona' | 'app'
     // persona: {tipo:'barber'|'client'|'profile', id, nombre}
-    if (audiencia === 'barberos' || audiencia === 'todos') {
+    // Devuelve {enviados, nota}: cuántos dispositivos recibieron el push de
+    // verdad (la suma de los «sent» que reporta send-push) y la nota de la
+    // función cuando alguien se quedó sin recibirlo. El historial y los
+    // avisos al usuario se escriben con ESTE resultado, no con que la
+    // llamada «no reventara» (send-push responde 200 con sent:0 cuando no
+    // hay dispositivos, y el panel anotaba «enviado» igual).
+    if (audiencia === 'todos' || audiencia === 'app') {
+      // TODOS = TODA LA APP (regla del dueño, 2026-12-16): un solo aviso de
+      // audiencia 'app' y una sola invocación — send-push lo resuelve
+      // contra TODOS los tokens registrados en push_tokens, tenga o no
+      // tenga cita quien instaló la app. El camino viejo («todos» = filas
+      // del personal una por barbero + filas por cliente con cita) dejaba
+      // fuera a quien nunca ha reservado y a los barberos no les llegaba
+      // nada: sus filas se resuelven por el barber_id del token y los
+      // tokens casi nunca lo traen. «Todos» y «Toda la app» son el mismo
+      // envío; el formulario ya ofrece una sola opción para esto.
+      var idApp = uid('nt');
+      await api.insert('notifications', { id: idApp, audience: 'app', type: 'masiva', title: titulo, body: cuerpo });
+      var rApp = await pushNtf(api, idApp);
+      return { enviados: rApp ? rApp.sent : 0, nota: rApp ? rApp.note : 'No se pudo contactar la función de envío.' };
+    }
+    var total = { enviados: 0, nota: null };
+    function sumar(r) { if (r) { total.enviados += r.sent; if (!total.nota && r.note) total.nota = r.note; } }
+    if (audiencia === 'barberos') {
       var resM = await api.rpc('send_mass_notification', { p_title: titulo, p_body: cuerpo, p_audience: 'staff', p_client_ids: [], p_barber_ids: [] });
       // La RPC crea los avisos del personal pero no devuelve sus ids: se
       // buscan los recién creados para disparar el push de cada uno.
@@ -666,27 +706,25 @@
       if (nEsp > 0) {
         var desde = new Date(Date.now() - 3 * 60 * 1000).toISOString();
         var filasStaff = await api.select('notifications', { columns: 'id', eq: [['audience', 'staff'], ['type', 'masiva'], ['title', titulo]], gte: [['created_at', desde]], order: 'created_at', ascending: false, limit: nEsp });
-        for (var s = 0; s < filasStaff.length; s++) await pushNtf(api, filasStaff[s].id);
+        for (var s = 0; s < filasStaff.length; s++) sumar(await pushNtf(api, filasStaff[s].id));
       }
     }
-    if (audiencia === 'clientes' || audiencia === 'todos') {
+    if (audiencia === 'clientes') {
       var clientes = await api.select('clients', { columns: 'id', limit: 1000 });
-      await enviarAClientes(api, titulo, cuerpo, clientes.map(function (c) { return c.id; }));
-    }
-    if (audiencia === 'app') {
-      var idApp = uid('nt');
-      await api.insert('notifications', { id: idApp, audience: 'app', type: 'masiva', title: titulo, body: cuerpo });
-      await pushNtf(api, idApp);
+      var rCli = await enviarAClientes(api, titulo, cuerpo, clientes.map(function (c) { return c.id; }));
+      total.enviados += rCli.enviados; if (!total.nota && rCli.nota) total.nota = rCli.nota;
     }
     if (audiencia === 'persona' && persona) {
       if (persona.tipo === 'barber') {
         var id2 = uid('nt');
         await api.insert('notifications', { id: id2, audience: 'staff', barber_id: persona.id, type: 'masiva', title: titulo, body: cuerpo });
-        await pushNtf(api, id2);
+        sumar(await pushNtf(api, id2));
       } else {
-        await enviarAClientes(api, titulo, cuerpo, [persona.id]);
+        var rPer = await enviarAClientes(api, titulo, cuerpo, [persona.id]);
+        total.enviados += rPer.enviados; if (!total.nota && rPer.nota) total.nota = rPer.nota;
       }
     }
+    return total;
   }
 
   /* ================================================================
@@ -963,9 +1001,21 @@
             }
           }
           async function enviarAhora(titulo, cuerpo, audiencia, persona) {
-            await enviarPushMasivo(api, titulo, cuerpo, audiencia, persona);
-            await registrarLog(titulo, cuerpo, audiencia === 'persona' ? 'persona' : audiencia, persona ? persona.nombre : null, 'enviado', null);
-            await api.audit('notification.send', { titulo: titulo, audiencia: audiencia });
+            var res = await enviarPushMasivo(api, titulo, cuerpo, audiencia, persona);
+            // El historial dice la verdad del envío: «enviado» solo si el
+            // push llegó a algún dispositivo; si send-push reportó 0 (sin
+            // dispositivos para la audiencia), queda «fallido» y el
+            // destinatario guarda el porqué (la nota de la función) o el
+            // conteo de dispositivos alcanzados. Antes se anotaba
+            // «enviado» siempre, aunque nadie lo hubiera recibido.
+            var esBroadcast = audiencia === 'todos' || audiencia === 'app';
+            var audLog = esBroadcast ? 'app' : (audiencia === 'persona' ? 'persona' : audiencia);
+            var destLog = persona ? persona.nombre
+              : res.enviados > 0 ? res.enviados + (res.enviados === 1 ? ' dispositivo' : ' dispositivos')
+              : (res.nota || 'Sin dispositivos');
+            await registrarLog(titulo, cuerpo, audLog, destLog, res.enviados > 0 ? 'enviado' : 'fallido', null);
+            await api.audit('notification.send', { titulo: titulo, audiencia: audiencia, dispositivos: res.enviados });
+            return res;
           }
           async function enviarProgramadas() {
             var vencidas = [];
@@ -974,9 +1024,14 @@
               var v = vencidas[i];
               try {
                 var aud = v.audiencia === 'todos' ? 'todos' : v.audiencia === 'barberos' ? 'barberos' : v.audiencia === 'clientes' ? 'clientes' : v.audiencia === 'app' ? 'app' : 'persona';
-                await enviarPushMasivo(api, v.titulo, v.cuerpo, aud, null);
-                await api.update('notifications_log', { estado: 'enviado', enviado_at: new Date().toISOString() }, [['id', v.id]]);
-                api.toast('Notificación programada enviada: ' + v.titulo + ' ✅', 'success');
+                var resP = await enviarPushMasivo(api, v.titulo, v.cuerpo, aud, null);
+                if (resP.enviados > 0) {
+                  await api.update('notifications_log', { estado: 'enviado', enviado_at: new Date().toISOString() }, [['id', v.id]]);
+                  api.toast('Notificación programada enviada: ' + v.titulo + ' ✅ Llegó a ' + resP.enviados + (resP.enviados === 1 ? ' dispositivo.' : ' dispositivos.'), 'success');
+                } else {
+                  await api.update('notifications_log', { estado: 'fallido' }, [['id', v.id]]);
+                  api.toast('⚠️ La programada «' + v.titulo + '» no llegó a ningún teléfono: ' + (resP.nota || 'sin dispositivos registrados para esta audiencia.'), 'warning');
+                }
               } catch (e) { await api.update('notifications_log', { estado: 'fallido' }, [['id', v.id]]).catch(function () {}); }
             }
             if (vencidas.length) api.refreshBadges();
@@ -991,7 +1046,7 @@
               '<div class="cs-form">' +
               campo('Título', '<input id="cs-nt-titulo" placeholder="Título">', { cls: 'full' }) +
               campo('Mensaje', '<textarea id="cs-nt-cuerpo" rows="3" placeholder="Mensaje…"></textarea>', { cls: 'full' }) +
-              campo('Audiencia', '<select id="cs-nt-aud"><option value="todos">Todos</option><option value="barberos">Barberos</option><option value="clientes">Clientes</option><option value="persona">Una persona</option><option value="app">Toda la app (todos los instalados)</option></select>', { cls: 'full' }) +
+              campo('Audiencia', '<select id="cs-nt-aud"><option value="app">Todos (toda la app)</option><option value="barberos">Barberos</option><option value="clientes">Clientes</option><option value="persona">Una persona</option></select>', { cls: 'full' }) +
               campo('Persona', '<select id="cs-nt-persona">' + opcionesPersona + '</select>', { cls: 'full', id: 'cs-nt-persona-wrap', hidden: true }) +
               '<label class="cs-check"><input type="checkbox" id="cs-nt-prog"><span>Programar envío<small>El envío programado se envía cuando el panel está abierto a esa hora.</small></span></label>' +
               campo('Fecha y hora', '<input type="datetime-local" id="cs-nt-fecha">', { cls: 'full', id: 'cs-nt-fecha-wrap', hidden: true }) +
@@ -1023,8 +1078,12 @@
                   await registrarLog(titulo, cuerpo, aud === 'persona' ? 'persona' : aud, persona ? persona.nombre : null, 'programada', new Date(fecha).toISOString());
                   api.toast('Notificación programada ✅ Se enviará cuando el panel esté abierto a esa hora.', 'success'); api.refreshBadges();
                 } else {
-                  await enviarAhora(titulo, cuerpo, aud, persona);
-                  api.toast('Notificación enviada ✅', 'success');
+                  var resEnv = await enviarAhora(titulo, cuerpo, aud, persona);
+                  if (resEnv && resEnv.enviados > 0) {
+                    api.toast('Notificación enviada ✅ Llegó a ' + resEnv.enviados + (resEnv.enviados === 1 ? ' dispositivo.' : ' dispositivos.'), 'success');
+                  } else {
+                    api.toast('⚠️ El aviso se creó, pero ningún teléfono lo recibió: ' + ((resEnv && resEnv.nota) || 'sin dispositivos registrados para esta audiencia.'), 'warning');
+                  }
                 }
                 if (api.openSection) api.openSection('notificaciones');
               } catch (e) { api.toast('No se pudo completar el envío.', 'error'); ev.currentTarget.insertAdjacentHTML('afterend', detalles(e)); }

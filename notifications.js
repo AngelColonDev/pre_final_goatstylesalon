@@ -472,7 +472,9 @@
     // (staff/shared-admin.js). Es una decisión deliberada del que toca el
     // botón, nunca una deducción de la sesión: iniciar sesión como barbero
     // en un teléfono NO lo vincula. Sin barberId, la activación es de
-    // cliente y desvincula el teléfono de cualquier barbero.
+    // cliente (registra los códigos de cita de este navegador); desde la
+    // migración 20261216140000 ya NO desvincula un teléfono ya atado a un
+    // barbero: el vínculo solo se quita a mano.
     async function enablePush(options) {
         const barberClaim = (options && typeof options.barberId === 'string' && options.barberId) ? options.barberId : null;
         const messaging = await getMessaging();

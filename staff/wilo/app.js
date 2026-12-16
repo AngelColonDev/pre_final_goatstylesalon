@@ -6,5 +6,5 @@ window.AdminPortalConfig = {
 };
 
 const sharedScript = document.createElement('script');
-sharedScript.src = '../shared-admin.js?v=20261216d';
+sharedScript.src = '../shared-admin.js?v=20261216f';
 document.body.appendChild(sharedScript);

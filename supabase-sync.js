@@ -973,7 +973,11 @@
     //   barbero. La RPC lo valida contra la sesión (debe ser el barbero de
     //   la propia sesión); un reclamo ajeno no vincula.
     // - intent.clientIntent: true en la activación explícita como cliente
-    //   (ajustes de la app): desvincula el teléfono de cualquier barbero.
+    //   (ajustes de la app). Desde la migración 20261216140000 ya NO
+    //   desvincula: el vínculo con un barbero, una vez fijado, no lo borra
+    //   ningún registro automático ni activación de cliente (solo se quita
+    //   a mano); demasiados teléfonos de barbero quedaron «activados» pero
+    //   sin vincular y sin recibir avisos por perder el vínculo en silencio.
     // - Sin intención (renovaciones automáticas): la RPC renueva códigos y
     //   agente sin crear ni quitar vinculación. Iniciar sesión como personal
     //   NUNCA vincula por sí solo: la sesión ya no se consulta para esto.
@@ -992,6 +996,16 @@
                 p_client_intent: Boolean(intent && intent.clientIntent)
             });
             if (result.error) {
+                // Con reclamo de barbero NO hay reintento silencioso: si el
+                // servidor no acepta la llamada con el reclamo (p. ej. la
+                // migración de vinculación aún no se aplicó en esa base), el
+                // reintento de 3 argumentos registraría el teléfono SOLO como
+                // cliente y la activación diría «Activadas ✓» con el teléfono
+                // sin vincular — así quedaron los barberos sin recibir avisos
+                // aunque «activaron» en su panel. Que falle a la vista (la
+                // activación muestra el error) y se reintente cuando el
+                // servidor esté listo.
+                if (claim) throw result.error;
                 // Migración aún no aplicada: la RPC vieja no conoce los
                 // parámetros de intención y la llamada falla. Se reintenta
                 // sin ellos para que el registro siga funcionando; la

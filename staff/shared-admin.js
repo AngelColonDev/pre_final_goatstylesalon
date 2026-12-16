@@ -2091,7 +2091,7 @@
         if (staffNotificationsPromise) return staffNotificationsPromise;
         staffNotificationsPromise = new Promise(resolve => {
             const script = document.createElement('script');
-            script.src = '../../notifications.js?v=20261202b';
+            script.src = '../../notifications.js?v=20261216f';
             script.onload = () => resolve(window.GabyNotifications || null);
             script.onerror = () => { staffNotificationsPromise = null; resolve(null); };
             document.head.appendChild(script);
