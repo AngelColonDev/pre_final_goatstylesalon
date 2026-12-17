@@ -566,7 +566,7 @@
         });
         el.querySelector('#cs-diag-copy').addEventListener('click', async function () {
           if (!resultados.length) { api.toast('Primero corre la revisión.', 'warning'); return; }
-          var lineas = ['🩺 Reporte del Centro de Soporte — GOAT Style Salon', 'Fecha: ' + api.fmtFechaHora(new Date().toISOString()), ''];
+          var lineas = ['🩺 Reporte del Centro de Soporte — GOAT Style Salón', 'Fecha: ' + api.fmtFechaHora(new Date().toISOString()), ''];
           resultados.forEach(function (r) { lineas.push((r.estado === 'ok' ? '✓' : r.estado === 'warn' ? '⚠' : '✗') + ' ' + r.nombre + (r.ms != null ? ' (' + r.ms + ' ms)' : '') + (r.detalle ? ' — ' + r.detalle : '') + (r.error ? ' — Error: ' + (r.error.message || r.error) : '')); });
           await copiarTexto(lineas.join('\n'));
           api.toast('Reporte copiado, listo para enviar por WhatsApp ✅', 'success');
@@ -1059,7 +1059,7 @@
           contenedor.querySelector('#cs-bm-pdf').addEventListener('click', function () {
             var w = window.open('', '_blank');
             if (!w) { api.toast('El navegador bloqueó la ventana del PDF.', 'warning'); return; }
-            w.document.write('<html><head><title>Memos — GOAT Style Salon</title></head><body><h1>Memos (registro interno de clientes)</h1>' + ultimos.map(function (m) { return '<h3>' + E(m._cliente || 'Sin cliente asignado') + ' — ' + E(m.tipo_registro || 'Registro anterior') + '</h3><p>' + E(m.mensaje || '') + '</p><p><small>' + E(m.estado_pago || '') + (m.monto != null ? ' · Monto $' + Number(m.monto).toFixed(2) : '') + (m.monto_debe != null ? ' · Debe $' + Number(m.monto_debe).toFixed(2) : '') + (m.appointment_code ? ' · Cita ' + E(m.appointment_code) : '') + ' · ' + api.fmtFechaHora(m.created_at) + '</small></p><hr>'; }).join('') + '<script>window.print()<\/script></body></html>');
+            w.document.write('<html><head><title>Memos — GOAT Style Salón</title></head><body><h1>Memos (registro interno de clientes)</h1>' + ultimos.map(function (m) { return '<h3>' + E(m._cliente || 'Sin cliente asignado') + ' — ' + E(m.tipo_registro || 'Registro anterior') + '</h3><p>' + E(m.mensaje || '') + '</p><p><small>' + E(m.estado_pago || '') + (m.monto != null ? ' · Monto $' + Number(m.monto).toFixed(2) : '') + (m.monto_debe != null ? ' · Debe $' + Number(m.monto_debe).toFixed(2) : '') + (m.appointment_code ? ' · Cita ' + E(m.appointment_code) : '') + ' · ' + api.fmtFechaHora(m.created_at) + '</small></p><hr>'; }).join('') + '<script>window.print()<\/script></body></html>');
             w.document.close();
           });
     pintar();

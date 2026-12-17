@@ -108,7 +108,7 @@
         h.id = 'lg-title';
         h.textContent = 'Documentos actualizados';
         var p = document.createElement('p');
-        p.textContent = 'Actualizamos nuestros términos y políticas. Para seguir usando GOAT Style Salon, léelos y acéptalos.';
+        p.textContent = 'Actualizamos nuestros términos y políticas. Para seguir usando GOAT Style Salón, léelos y acéptalos.';
 
         var ul = document.createElement('ul');
         ul.className = 'lg-links';

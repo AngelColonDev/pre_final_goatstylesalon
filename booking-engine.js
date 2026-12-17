@@ -1000,7 +1000,7 @@
                     notify(state, {
                         audience: 'client', clientId: appointment.clientId, code, type: 'fidelidad',
                         title: clientText(state, '¡Ya eres cliente frecuente!', 'You are now a frequent client!'),
-                        body: clientText(state, `Completaste ${goal} visitas en GOAT Style Salon. ¡Gracias por tu confianza!`, `You completed ${goal} visits at GOAT Style Salon. Thank you for your trust!`)
+                        body: clientText(state, `Completaste ${goal} visitas en GOAT Style Salón. ¡Gracias por tu confianza!`, `You completed ${goal} visits at GOAT Style Salon. Thank you for your trust!`)
                     });
                 }
             }

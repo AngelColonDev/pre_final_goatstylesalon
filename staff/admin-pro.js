@@ -1685,7 +1685,7 @@
             const w = window.open('', '_blank');
             if (!w) { window.GabyData.toast('El navegador bloqueó la ventana del PDF.', 'warning'); return; }
             const tableHtml = `<table border="1" cellspacing="0" cellpadding="6"><thead><tr>${exportRows()[0].map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${exportRows().slice(1).map(row => `<tr>${row.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-            w.document.write(`<html><head><title>Reporte de bebidas — GOAT Style Salon</title></head><body><h1>Reporte de bebidas</h1><p>Del ${esc(range.from)} al ${esc(range.to)} · Citas aprobadas o completadas con bebida.</p>${tableHtml}<script>window.print()<\/script></body></html>`);
+            w.document.write(`<html><head><title>Reporte de bebidas — GOAT Style Salón</title></head><body><h1>Reporte de bebidas</h1><p>Del ${esc(range.from)} al ${esc(range.to)} · Citas aprobadas o completadas con bebida.</p>${tableHtml}<script>window.print()<\/script></body></html>`);
             w.document.close();
         });
     }
@@ -1732,20 +1732,20 @@
         tardanza: {
             title: 'Tu cita va con un poco de retraso',
             body: (a, ctx) => a
-                ? `Hola ${a.client}, tu cita de ${a.service} con ${ctx.barberName(a.barber)} (${fmtDateTime(a)}) va con unos minutos de retraso. Te avisamos en cuanto estemos listos para atenderte. Gracias por tu paciencia. — GOAT Style Salon`
-                : 'Hola, tu cita de hoy va con unos minutos de retraso. Te avisamos en cuanto estemos listos para atenderte. Gracias por tu paciencia. — GOAT Style Salon'
+                ? `Hola ${a.client}, tu cita de ${a.service} con ${ctx.barberName(a.barber)} (${fmtDateTime(a)}) va con unos minutos de retraso. Te avisamos en cuanto estemos listos para atenderte. Gracias por tu paciencia. — GOAT Style Salón`
+                : 'Hola, tu cita de hoy va con unos minutos de retraso. Te avisamos en cuanto estemos listos para atenderte. Gracias por tu paciencia. — GOAT Style Salón'
         },
         recordatorio: {
             title: 'Recordatorio de tu cita',
             body: (a, ctx) => a
-                ? `Hola ${a.client}, te recordamos tu cita de ${a.service} con ${ctx.barberName(a.barber)} el ${fmtDateTime(a)}. Si necesitas cambiarla, escríbenos. ¡Te esperamos! — GOAT Style Salon`
-                : 'Hola, te recordamos tu cita en GOAT Style Salon. Si necesitas cambiarla, escríbenos. ¡Te esperamos! — GOAT Style Salon'
+                ? `Hola ${a.client}, te recordamos tu cita de ${a.service} con ${ctx.barberName(a.barber)} el ${fmtDateTime(a)}. Si necesitas cambiarla, escríbenos. ¡Te esperamos! — GOAT Style Salón`
+                : 'Hola, te recordamos tu cita en GOAT Style Salón. Si necesitas cambiarla, escríbenos. ¡Te esperamos! — GOAT Style Salón'
         },
         cancelacion: {
             title: 'Tu cita fue cancelada',
             body: (a, ctx) => a
-                ? `Hola ${a.client}, lamentamos informarte que tu cita de ${a.service} con ${ctx.barberName(a.barber)} del ${fmtDateTime(a)} fue cancelada. Escríbenos para buscar otro horario que te convenga. — GOAT Style Salon`
-                : 'Hola, lamentamos informarte que tu cita fue cancelada. Escríbenos para buscar otro horario que te convenga. — GOAT Style Salon'
+                ? `Hola ${a.client}, lamentamos informarte que tu cita de ${a.service} con ${ctx.barberName(a.barber)} del ${fmtDateTime(a)} fue cancelada. Escríbenos para buscar otro horario que te convenga. — GOAT Style Salón`
+                : 'Hola, lamentamos informarte que tu cita fue cancelada. Escríbenos para buscar otro horario que te convenga. — GOAT Style Salón'
         }
     };
 

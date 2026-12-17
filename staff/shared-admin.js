@@ -311,7 +311,7 @@
             <section class="card" style="margin-top: 18px;">
                 <div class="section-title">Tus links directos</div>
                 <div class="direct-links">
-                    ${renderDirectLinkCard({ title: 'Perfil público', description: `Comparte el perfil de ${name} con fotos, contacto, productos y reseñas.`, path: `../../barber.html?id=${config.role}`, icon: 'fa-id-badge', shareText: `Mira el perfil de ${name} en Goat Style Salon` })}
+                    ${renderDirectLinkCard({ title: 'Perfil público', description: `Comparte el perfil de ${name} con fotos, contacto, productos y reseñas.`, path: `../../barber.html?id=${config.role}`, icon: 'fa-id-badge', shareText: `Mira el perfil de ${name} en Goat Style Salón` })}
                     ${renderDirectLinkCard({ title: 'Reservar contigo', description: `Abre la página de reservas con ${name} ya seleccionado.`, path: `../../booking.html?barber=${config.role}`, icon: 'fa-calendar-check', shareText: `Reserva tu cita con ${name}` })}
                 </div>
             </section>
@@ -421,7 +421,7 @@
         const barber = barberName(appointment.barber);
         const dateTime = formatDateTime(appointment.dateTime);
         const messages = {
-            APROBADA: `Hola ${firstName}, te confirmamos que tu cita para ${service} con ${barber}, pautada para ${dateTime}, ha sido aprobada. Te esperamos en GOAT Style Salon. Si necesitas algún ajuste, respondeme a la mayor brevedad.`,
+            APROBADA: `Hola ${firstName}, te confirmamos que tu cita para ${service} con ${barber}, pautada para ${dateTime}, ha sido aprobada. Te esperamos en GOAT Style Salón. Si necesitas algún ajuste, respondeme a la mayor brevedad.`,
             RECHAZADA: `Hola ${firstName}, queremos informarte que tu solicitud de cita para ${service} con ${barber}, pautada para ${dateTime}, fue rechazada. Si deseas, puedes comunicarte con nosotros para coordinar una nueva fecha disponible.`,
             CANCELADA: `Hola ${firstName}, te notificamos que tu cita para ${service} con ${barber}, pautada para ${dateTime}, ha sido cancelada. Si deseas reprogramarla, con gusto podemos ayudarte a encontrar otro espacio.`,
             PENDIENTE: `Hola ${firstName}, tu cita para ${service} con ${barber}, pautada para ${dateTime}, se encuentra pendiente de confirmación. Te estaremos notificando tan pronto tengamos el estatus final.`,
@@ -1177,7 +1177,7 @@
                     <button class="btn btn-primary" type="button" id="toggle-new-review">+ Añadir reseña</button>
                 </div>
                 <div class="direct-links" style="margin-top: 6px;">
-                    ${renderDirectLinkCard({ title: 'Link directo para reseñas', description: 'Envíalo a tus clientes después del servicio para que dejen su reseña.', path: '../../index.html#resenas', icon: 'fa-star', shareText: 'Cuéntanos cómo te fue en Goat Style Salon y deja tu reseña' })}
+                    ${renderDirectLinkCard({ title: 'Link directo para reseñas', description: 'Envíalo a tus clientes después del servicio para que dejen su reseña.', path: '../../index.html#resenas', icon: 'fa-star', shareText: 'Cuéntanos cómo te fue en Goat Style Salón y deja tu reseña' })}
                 </div>
                 <div class="list-grid" style="margin-top: 14px;">
                     ${reviews.map(item => `

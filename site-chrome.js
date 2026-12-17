@@ -26,7 +26,7 @@
     const TEXT = {
         es: {
             home: 'Inicio', services: 'Servicios', book: 'Reservar', barbers: 'Barberos', news: 'Noticias', contact: 'Contacto',
-            settings: 'Configuración', bookNow: 'Reservar cita', back: 'Volver a', goHome: 'Goat Style Salon, ir al inicio',
+            settings: 'Configuración', bookNow: 'Reservar cita', back: 'Volver a', goHome: 'Goat Style Salón, ir al inicio',
             tabHome: 'Inicio', tabServices: 'Servicios', tabBooking: 'Cita', tabMyBooking: 'Mi cita', tabNews: 'Noticias', tabSettings: 'Config', tabBarbers: 'Barberos',
             footerAbout: 'Cortes, color, tratamientos y una experiencia VIP diseñada para que cada visita se sienta especial.',
             footerNews: 'Noticias de la barbería', footerSupport: 'Contacto y soporte', legal: 'Legal', cookiePrefs: 'Preferencias de cookies',
@@ -359,7 +359,7 @@
                     </div>
                     <div class="site-footer-col">
                         <h4>${t('development')}</h4>
-                        <a class="site-footer-credit" href="https://angeltechsolutions.dev/" target="_blank" rel="noreferrer"><img src="${DEV_LOGO}" alt="">Angel Tech Solutions</a>
+                        <a class="site-footer-credit" href="https://angeltechsolutions.dev/" target="_blank" rel="noreferrer"><img src="${DEV_LOGO}" alt="">Ángel Tech Solutions</a>
                     </div>
                 </div>
                 <div class="site-footer-payments">
