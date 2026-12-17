@@ -31,7 +31,7 @@
             <dl>
                 <div><dt data-i18n="polSumServiceLabel">Servicio</dt><dd data-i18n="polSumService">El precio de cada servicio aparece en el <a href="services.html">menú de servicios</a> y junto al servicio que escojas al reservar.</dd></div>
                 <div><dt data-i18n="polSumDepositLabel">Depósito</dt><dd data-i18n="polSumDeposit">Los servicios no requieren depósito.</dd></div>
-                <div><dt data-i18n="polSumDrinkLabel">Bebidas</dt><dd data-i18n="polSumDrink">La bebida de cortesía es opcional. Las bebidas alcohólicas son solo para mayores de edad (18+): los menores no pueden pedirlas y los adultos deben presentar su identificación al llegar.</dd></div>
+                <div><dt data-i18n="polSumDrinkLabel">Bebidas</dt><dd data-i18n="polSumDrink">La bebida es opcional: si escoges una, su precio se suma al total de tu cita. Las bebidas alcohólicas son solo para mayores de edad (18+): los menores no pueden pedirlas y los adultos deben presentar su identificación al llegar.</dd></div>
                 <div><dt data-i18n="polSumFreeLabel">Cancelación gratuita</dt><dd data-i18n="polSumFree">Con <span data-legal="freeCancelHours"></span> horas o más de anticipación.</dd></div>
                 <div><dt data-i18n="polSumLateLabel">Cancelación tardía</dt><dd data-i18n="polSumLate">Si cancelas con menos de <span data-legal="freeCancelHours"></span> horas de anticipación, el cargo es <span data-legal="lateCancelFee"></span>.</dd></div>
                 <div><dt data-i18n="polSumNoShowLabel">No-Show</dt><dd data-i18n="polSumNoShow"><span data-legal="noShowConsequence"></span></dd></div>
@@ -138,13 +138,13 @@
     </div>
 
     <script src="supabase-config.js?v=20261124b"></script>
-    <script src="shared-data.js?v=20261216e"></script>
+    <script src="shared-data.js?v=20261216f"></script>
     <script src="supabase-sync.js?v=20261216k"></script>
     <script src="site-guard.js?v=20261124b"></script>
     <script src="shared-preferences.js?v=20261124b"></script>
     <script src="legal.js?v=20261201a"></script>
     <script src="site-chrome.js?v=20261201a"></script>
-    <script src="legal-i18n.js?v=20261216a"></script>
+    <script src="legal-i18n.js?v=20261216b"></script>
     <script>window.GabyPreferences.initPreferences({ translations: window.GabyLegalI18n, onApplied: function (r) { document.documentElement.lang = r.lang; if (r.lang === 'en') document.title = 'Booking Policy | Goat Style Salon'; } });</script>
 </body>
 </html>

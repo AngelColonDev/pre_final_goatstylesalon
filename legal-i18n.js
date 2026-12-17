@@ -17,7 +17,7 @@
             polSumDepositLabel: "Deposit",
             polSumDeposit: "Services do not require a deposit.",
             polSumDrinkLabel: "Drinks",
-            polSumDrink: "The courtesy drink is optional. Alcoholic drinks are for adults only (18+): minors cannot order them and adults must present their ID on arrival.",
+            polSumDrink: "The drink is optional: if you pick one, its price is added to your appointment total. Alcoholic drinks are for adults only (18+): minors cannot order them and adults must present their ID on arrival.",
             polSumFreeLabel: "Free cancellation",
             polSumFree: "With <span data-legal=\"freeCancelHours\"></span> or more hours in advance.",
             polSumLateLabel: "Late cancellation",

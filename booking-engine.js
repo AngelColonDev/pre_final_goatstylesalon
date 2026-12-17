@@ -154,11 +154,14 @@
     }
 
     // ---------------------------------------------------------------------
-    // Bebidas de cortesía: catálogo fijo de la barbería. Al reservar, el
-    // cliente escoge UNA (opcional) y queda guardada en la cita para que el
-    // barbero la tenga lista cuando el cliente llegue. Los servicios de
-    // niños/bebés NO ofrecen bebida: si la cita incluye uno, la bebida se
-    // descarta aunque venga pedida.
+    // Bebidas: catálogo fijo de la barbería. Al reservar, el cliente escoge
+    // UNA (opcional) y queda guardada en la cita para que el barbero la
+    // tenga lista cuando el cliente llegue. La bebida SE COBRA: su precio
+    // (el que Gabriel pone en Panel → Bebidas, guardado en
+    // shop_settings.drink_costs y descargado a settings.drinkCosts) se suma
+    // al total de la cita — un solo total, sin línea aparte. Los servicios
+    // de niños/bebés NO ofrecen bebida: si la cita incluye uno, la bebida
+    // se descarta aunque venga pedida.
     // ---------------------------------------------------------------------
     const DRINKS = [
         { name: 'Café', en: 'Coffee', icon: 'fa-mug-hot' },
@@ -241,9 +244,31 @@
         return services.reduce((sum, service) => sum + serviceMinutes(service), 0) || DEFAULT_MINUTES;
     }
 
-    function priceLabel(services) {
-        if (window.GabyForms) return window.GabyForms.estimateTotal(services).label;
-        return services.map(s => s.price).join(' + ');
+    // Precio que se le cobra al cliente por una bebida, según el precio
+    // vigente en drink_costs (settings.drinkCosts). Sin precio puesto (o
+    // precio 0) devuelve 0: la bebida no suma y nada se rompe. Si Gabriel
+    // cambia el precio en su panel, el total de las reservas nuevas cambia
+    // con él, porque el precio se lee en el momento de calcular.
+    function drinkPrice(name, state) {
+        if (!name) return 0;
+        const costs = (((state || db()).settings || {}).drinkCosts) || {};
+        const value = Number(costs[name]);
+        return Number.isFinite(value) && value > 0 ? value : 0;
+    }
+
+    // Etiqueta del precio TOTAL de la cita: servicios + la bebida escogida
+    // (un solo total; la bebida nunca sale como cargo aparte).
+    function priceLabel(services, drinkName, state) {
+        const extra = drinkPrice(drinkName, state);
+        if (window.GabyForms) return window.GabyForms.estimateTotal(services, extra).label;
+        if (!extra) return services.map(s => s.price).join(' + ');
+        const amounts = services.map(s => {
+            const match = String(s.price || '').replace(/,/g, '').match(/(\d+(?:\.\d+)?)/);
+            return match ? Number(match[1]) : null;
+        });
+        if (amounts.some(amount => amount === null)) return services.map(s => s.price).join(' + ');
+        const total = amounts.reduce((sum, amount) => sum + amount, 0) + extra;
+        return `$${total % 1 ? total.toFixed(2) : total}`;
     }
 
     function barberOffers(barber, service) {
@@ -573,7 +598,7 @@
         let record = client || (!manual ? matchClientByName(state, typedName) : null);
         const error = validateBooking({ clientId: record && record.id, barberId, services, date, time, staff: manual }, state);
         if (error) throw Object.assign(new Error('booking'), { userMessage: error });
-        // Bebida de cortesía ya depurada (fuera del catálogo o con servicio de
+        // Bebida ya depurada (fuera del catálogo o con servicio de
         // niños/bebés queda ''). La foto de identificación se valida igual que
         // la foto de referencia: imagen comprimida en data URL, con tope de peso.
         const chosenDrink = cleanDrink(drink, services);
@@ -618,7 +643,7 @@
             service: services.map(s => s.name).join(' + '),
             services: services.map(s => s.name),
             duration: totalMinutes(services),
-            price: priceLabel(services),
+            price: priceLabel(services, chosenDrink, state),
             barber: barberId,
             barberName: barberLabel(state, barberId),
             status,
@@ -905,7 +930,7 @@
         appointment.service = appointment.services.join(' + ');
         appointment.unknownCut = appointment.services.some(isUnknownCut);
         appointment.duration = totalMinutes(newServices);
-        appointment.price = priceLabel(newServices);
+        appointment.price = priceLabel(newServices, appointment.drink, state);
         pushHistory(appointment, 'Reprogramada', actor || by, `Antes: ${before} · Ahora: ${describe(appointment)} con ${appointment.barberName}`);
         notify(state, { barberId: newBarber, type: 'reprogramada', code, title: 'Cita reprogramada', body: `${appointment.client}: ${before} → ${describe(appointment)}.` });
         notify(state, {
@@ -1423,6 +1448,6 @@
         addPublicReview, setReviewStatus, publicReviews, isLegacyReview, reviewBarber, barberRating, reviewServiceLabel,
         stats, notify, describe, barberLabel, googleCalendarUrl,
         isValidEmail, cleanEmail, barberWantsBookingNotice, clientWantsNotice, barberPref, clientPref,
-        DRINKS, isKidsService, drinkApplies, cleanDrink, drinkLabel, drinkIcon, isAlcoholDrink, ageFromBirthDate, isMinorBirthDate
+        DRINKS, isKidsService, drinkApplies, cleanDrink, drinkLabel, drinkIcon, drinkPrice, isAlcoholDrink, ageFromBirthDate, isMinorBirthDate
     };
 })();

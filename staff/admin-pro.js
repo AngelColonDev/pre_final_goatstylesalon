@@ -31,8 +31,9 @@
     const dayOf = appointment => String(appointment.dateTime || '').slice(0, 10);
     const fmtDateTime = appointment => `${B().formatDate(dayOf(appointment), { weekday: 'short', day: 'numeric', month: 'short' })} · ${timeOf(appointment)}`;
     const fmtStamp = iso => iso ? new Date(iso).toLocaleString('es-PR', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
-    // Bebida de cortesía escogida por el cliente al reservar: se muestra en las
-    // listas y en el detalle para que el barbero la tenga lista cuando llegue.
+    // Bebida escogida por el cliente al reservar (se cobra: su precio va
+    // sumado en el total de la cita): se muestra en las listas y en el
+    // detalle para que el barbero la tenga lista cuando llegue.
     const drinkFragment = a => a && a.drink ? `<i class="fas ${esc(B().drinkIcon(a.drink))}" aria-hidden="true"></i> Bebida: ${esc(a.drink)}` : '';
 
     // Cada panel es de un barbero (gabriel, darialex o wilo): cada uno ve solo
@@ -1479,7 +1480,7 @@
     }
 
     // ---------------------------------------------------------------------
-    // BEBIDAS — reporte de gasto en bebidas de cortesía (SOLO admin).
+    // BEBIDAS — reporte de gasto en bebidas (SOLO admin).
     //
     // Las bebidas ya se guardan en cada cita (appointments.drink; catálogo
     // DRINKS de booking-engine.js): aquí NO se toca cómo se reserva, solo se
@@ -1615,7 +1616,7 @@
             <section class="card">
                 <div class="section-title-row"><div class="section-title"><i class="fas fa-glass-water"></i> Bebidas</div>
                 <div class="ap-row-actions"><button class="action-btn notify" type="button" data-drinks-csv><i class="fas fa-file-csv"></i> CSV</button><button class="action-btn notify" type="button" data-drinks-pdf><i class="fas fa-file-pdf"></i> PDF</button></div></div>
-                <p class="item-meta">Cuánto se está gastando en bebidas de cortesía. Cuentan solo las citas en las que el cliente vino: <strong>aprobadas o completadas</strong> con bebida (las creadas a mano por el personal nacen aprobadas). No cuentan las pendientes, canceladas, rechazadas ni los no-show.</p>
+                <p class="item-meta">Cuánto se está gastando en bebidas. Cuentan solo las citas en las que el cliente vino: <strong>aprobadas o completadas</strong> con bebida (las creadas a mano por el personal nacen aprobadas). No cuentan las pendientes, canceladas, rechazadas ni los no-show.</p>
                 ${report.source === 'local' ? '<p class="ap-warning">Vista con los datos de este dispositivo: el reporte protegido del servidor se activa cuando se aplique la migración del reporte de bebidas.</p>' : ''}
                 <div class="ap-toolbar">
                     <div class="ap-chips">${[['today', 'Hoy'], ['week', 'Esta semana'], ['month', 'Este mes'], ['lastMonth', 'Mes pasado'], ['custom', 'Personalizado']].map(([id, l]) => `<button class="ap-chip ${ui.drinkRange === id ? 'active' : ''}" data-drink-range="${id}">${l}</button>`).join('')}</div>
@@ -1641,11 +1642,11 @@
                 </table></div>
             </section>` : ''}
             <section class="card" style="margin-top:18px;">
-                <div class="section-title">Costo por bebida</div>
-                <p class="item-meta">Pon cuánto le cuesta a la barbería cada bebida y el reporte calcula el gasto. Si dejas una en blanco, su gasto sale como «—».</p>
+                <div class="section-title">Precio por bebida (lo que paga el cliente)</div>
+                <p class="item-meta">Pon el <strong>precio que se le cobra al cliente</strong> por cada bebida: ese precio se suma al total de su reserva y este reporte calcula el gasto con el mismo número. Si dejas una en blanco, esa bebida no suma al total de la reserva y su gasto sale como «—».</p>
                 <form id="dr-costs-form" class="form-grid">
                     ${names.map(n => `<div class="form-group"><label class="form-label">${esc(n)} ($)</label><input class="form-input" type="number" min="0" step="0.01" data-drink-cost="${esc(n)}" value="${report.costs[n] !== undefined && report.costs[n] !== null ? esc(report.costs[n]) : ''}" placeholder="—"></div>`).join('')}
-                    <div class="form-group full"><div class="form-actions"><button class="btn btn-primary" type="submit">Guardar costos</button></div></div>
+                    <div class="form-group full"><div class="form-actions"><button class="btn btn-primary" type="submit">Guardar precios</button></div></div>
                 </form>
             </section>
         `;
@@ -1665,10 +1666,10 @@
                 const { error } = await client.from('shop_settings').update({ drink_costs: costs, updated_at: new Date().toISOString() }).eq('id', 1);
                 if (error) throw error;
                 await ctx.commit(s => { s.settings.drinkCosts = costs; });
-                window.GabyData.toast('Costos de bebidas guardados.', 'success');
+                window.GabyData.toast('Precios de bebidas guardados.', 'success');
                 renderDrinks(ctx);
             } catch (error) {
-                window.GabyData.toast(`No se pudieron guardar los costos: ${error.message || error} Si el servidor aún no tiene la columna de costos, falta aplicar la migración del reporte de bebidas.`, 'error');
+                window.GabyData.toast(`No se pudieron guardar los precios: ${error.message || error} Si el servidor aún no tiene la columna de precios, falta aplicar la migración del reporte de bebidas.`, 'error');
             }
         });
         const exportRows = () => [['Barbero', 'Clientes', ...cols, 'Total bebidas', 'Gasto $'], ...report.rows.map(r => [r.barberName, r.clientes, ...cols.map(n => r.counts[n] || 0), r.total, r.gasto === null || r.gasto === undefined ? '' : Number(r.gasto).toFixed(2)]), ['TOTAL', report.totals.clientes, ...cols.map(n => report.totals.counts[n] || 0), report.totals.total, report.totals.gasto === null || report.totals.gasto === undefined ? '' : Number(report.totals.gasto).toFixed(2)]];

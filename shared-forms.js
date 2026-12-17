@@ -47,7 +47,11 @@
         };
     }
 
-    function estimateTotal(services) {
+    // Total estimado de los servicios. `extraAmount` (opcional) suma un
+    // cargo numérico ya calculado por quien llama — hoy, el precio de la
+    // bebida escogida, que el motor de reservas lee de drink_costs: la
+    // bebida SE COBRA y entra en el mismo total, sin línea aparte.
+    function estimateTotal(services, extraAmount) {
         let total = 0;
         let hasMinimum = false;
         let hasQuote = false;
@@ -57,6 +61,8 @@
             hasMinimum = hasMinimum || price.isMinimum;
             hasQuote = hasQuote || price.isQuote;
         });
+        const extra = Number(extraAmount) || 0;
+        if (extra > 0) total += extra;
         const amount = `$${total % 1 ? total.toFixed(2) : total}`;
         const en = lang() === 'en';
         let label = hasMinimum ? `${en ? 'From' : 'Desde'} ${amount}` : amount;
@@ -143,12 +149,14 @@
         return { render, getSelected, setChecked, selectByName, reset };
     }
 
-    // Datos de la cita a partir de los servicios escogidos.
-    function describeServices(selected) {
+    // Datos de la cita a partir de los servicios escogidos. `drinkExtra`
+    // (opcional) es el precio numérico de la bebida escogida: se suma al
+    // total guardado, igual que hace el motor de reservas.
+    function describeServices(selected, drinkExtra) {
         return {
             service: selected.map(service => service.name).join(' + '),
             services: selected.map(service => service.name),
-            price: estimateTotal(selected).label
+            price: estimateTotal(selected, drinkExtra).label
         };
     }
 

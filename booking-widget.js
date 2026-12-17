@@ -16,6 +16,8 @@
     const translations = {
         es: {
             stepService: 'Servicio', stepBarber: 'Barbero', stepDateTime: 'Fecha y hora', stepReview: 'Revisar',
+            stepDrink: 'Bebida', stepYourData: 'Tus datos', stepConfirm: 'Confirmación',
+            drinkNotAvailable: 'Para este servicio no se escoge bebida.',
             photoMustBeImage: 'El archivo debe ser una imagen.',
             photoTooBig: 'La foto es muy grande (máximo 15 MB).',
             photoReadError: 'No se pudo leer la foto. Prueba con otra imagen (JPG o PNG).',
@@ -55,8 +57,8 @@
             sumBarber: 'Barbero', sumDate: 'Fecha', sumTime: 'Hora', sumDuration: 'Duración',
             sumPrice: 'Precio', sumPayInPerson: 'pago presencial',
             sumDrink: 'Bebida',
-            drinkTitle: '¿Qué bebida quieres?',
-            drinkSub: 'Es cortesía de la casa. Tu barbero la tendrá lista cuando llegues.',
+            drinkTitle: 'Tu servicio incluye una bebida — escoge la tuya',
+            drinkSub: 'Nuestros precios se actualizaron: ahora tu servicio incluye una bebida de tu elección, y tu barbero la tendrá lista cuando llegues.',
             drinkNone: 'Sin bebida',
             drinkAlcoholTag: 'Solo 18+',
             minorDrinkNote: 'Eres menor de edad: las bebidas alcohólicas no están disponibles para ti. Puedes escoger cualquier otra bebida.',
@@ -121,6 +123,8 @@
         },
         en: {
             stepService: 'Service', stepBarber: 'Barber', stepDateTime: 'Date & time', stepReview: 'Review',
+            stepDrink: 'Drink', stepYourData: 'Your details', stepConfirm: 'Confirmation',
+            drinkNotAvailable: 'No drink is picked for this service.',
             photoMustBeImage: 'The file must be an image.',
             photoTooBig: 'The photo is too large (maximum 15 MB).',
             photoReadError: 'The photo could not be read. Try another image (JPG or PNG).',
@@ -160,8 +164,8 @@
             sumBarber: 'Barber', sumDate: 'Date', sumTime: 'Time', sumDuration: 'Duration',
             sumPrice: 'Price', sumPayInPerson: 'pay in person',
             sumDrink: 'Drink',
-            drinkTitle: 'Which drink would you like?',
-            drinkSub: 'It is on the house. Your barber will have it ready when you arrive.',
+            drinkTitle: 'Your service includes a drink — pick yours',
+            drinkSub: 'Our prices have been updated: your service now includes a drink of your choice, and your barber will have it ready when you arrive.',
             drinkNone: 'No drink',
             drinkAlcoholTag: '18+ only',
             minorDrinkNote: 'You are underage: alcoholic drinks are not available to you. You can pick any other drink.',
@@ -238,7 +242,7 @@
         'service-8': { duration: 'Treatment', description: 'Hair hydration treatment.' },
         'service-9': { duration: 'Treatment', description: 'Keratin to improve texture and control frizz.' },
         'service-10': { duration: 'Facial', description: 'Deep facial cleansing.' },
-        'service-11': { duration: 'Complete experience', description: 'Includes Signature Cut, beard design, hair wash, hot towels, scalp massage, express facial cleansing, a courtesy drink and premium finishing products.' }
+        'service-11': { duration: 'Complete experience', description: 'Includes Signature Cut, beard design, hair wash, hot towels, scalp massage, express facial cleansing, a drink of your choice and premium finishing products.' }
     };
 
     const CATEGORY_EN = { 'Cortes': 'Cuts', 'Barba': 'Beard', 'Combos': 'Combos', 'Diseños': 'Designs', 'Tratamientos': 'Treatments', 'Faciales': 'Facials', 'Color': 'Color', 'VIP': 'VIP', 'Otros': 'Other' };
@@ -410,8 +414,22 @@
             .bw { --bw-gold: #d4af37; --bw-soft: #f3d68a; --bw-line: rgba(255,255,255,.1); --bw-card: rgba(255,255,255,.03); --bw-muted: #a59f90; --bw-text: inherit;
                 display: grid; gap: 1.1rem; font-family: 'Inter', system-ui, sans-serif; text-align: left; color: var(--bw-text); min-width: 0; }
             body.light-mode .bw { --bw-line: rgba(0,0,0,.1); --bw-card: #fff; --bw-muted: #5c5c5c; --bw-soft: #7a5c12; }
-            .bw-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; }
-            .bw-step { display: grid; gap: .35rem; font-size: .72rem; color: var(--bw-muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+            .bw-steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: .4rem; }
+            .bw-step { display: grid; gap: .35rem; font-size: .68rem; color: var(--bw-muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+            /* Acordeón de secciones (Fase 2): una sola sección abierta a la
+               vez; las cerradas muestran su resumen en el encabezado y se
+               pueden reabrir para corregir. En el celular se ve corto. */
+            .bw-acc { border: 1px solid var(--bw-line); border-radius: 16px; background: var(--bw-card); overflow: hidden; min-width: 0; }
+            .bw-acc.open { border-color: rgba(212,175,55,.45); }
+            .bw-acc-head { width: 100%; display: flex; align-items: center; gap: .7rem; padding: .85rem 1rem; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+            .bw-acc-head:disabled { cursor: default; opacity: .5; }
+            .bw-acc-title { font-weight: 800; font-size: .95rem; white-space: nowrap; }
+            .bw-acc.done .bw-acc-title::after { content: ' ✓'; color: #3fb950; }
+            .bw-acc-sum { color: var(--bw-muted); font-size: .85rem; flex: 1; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .bw-acc-chev { color: var(--bw-gold); transition: transform .2s ease; flex: 0 0 auto; }
+            .bw-acc.open .bw-acc-chev { transform: rotate(180deg); }
+            .bw-acc-body { padding: 0 1rem 1.05rem; display: grid; gap: 1rem; min-width: 0; }
+            .bw-acc-body[hidden] { display: none; }
             .bw-step::before { content: ''; height: 4px; border-radius: 99px; background: var(--bw-line); }
             .bw-step.done::before, .bw-step.current::before { background: var(--bw-gold); }
             .bw-step.current { color: var(--bw-soft); }
@@ -573,6 +591,10 @@
             drinkIdPhoto: '',
             notes: '',
             referencePhoto: '',
+            agree: false,
+            vipTown: '',
+            vipGuests: 1,
+            vipAddress: '',
             result: null
         };
 
@@ -620,7 +642,7 @@
         }
 
         function stepsBar() {
-            const labels = [t('stepService'), t('stepBarber'), t('stepDateTime'), t('stepReview')];
+            const labels = [t('stepService'), t('stepBarber'), t('stepDateTime'), t('stepDrink'), t('stepYourData'), t('stepConfirm')];
             const current = view.step - 1;
             return `<div class="bw-steps" aria-hidden="true">${labels.map((label, i) => `<span class="bw-step ${i < current ? 'done' : ''} ${i === current ? 'current' : ''}">${label}</span>`).join('')}</div>`;
         }
@@ -645,7 +667,7 @@
         }
 
         // ---------------- Paso 1: servicios
-        function renderServices() {
+        function renderServices(el) {
             const db = Data().getState();
             const services = db.services.filter(s => s.active);
             const categories = [...new Set([...(db.settings.serviceCategories || []), ...services.map(s => s.category || 'Otros')])];
@@ -653,8 +675,7 @@
             const selected = selectedServices();
             const unknown = B().unknownCutService(db);
             const chosenBarber = view.barberId ? db.barbers.find(b => b.id === view.barberId) : null;
-            root.innerHTML = `
-                ${stepsBar()}
+            el.innerHTML = `
                 ${(() => { const remembered = B().myAccount ? B().myAccount() : null; const first = remembered && remembered.name ? remembered.name.trim().split(/\s+/)[0] : ''; return first ? `<div class="bw-quick"><button class="bw-btn primary" type="button" data-quick-book><i class="fas fa-bolt" aria-hidden="true"></i> ${escapeHtml(t('quickBookBtn').replace('{name}', first))}</button><span class="bw-sub">${t('quickBookText')}</span></div>` : ''; })()}
                 <h3 class="bw-title">${t('servicesTitle')}</h3>
                 <p class="bw-sub">${t('servicesSub')}</p>
@@ -688,7 +709,7 @@
             // barbero preferido, nombre, correo y cumpleaños de la cuenta
             // recordada y deja al cliente en el paso de fecha y hora (si el
             // barbero no ofrece ese servicio, cae al paso de barbero).
-            root.querySelector('[data-quick-book]')?.addEventListener('click', () => {
+            el.querySelector('[data-quick-book]')?.addEventListener('click', () => {
                 const account = B().myAccount ? B().myAccount() : null;
                 if (!account) return;
                 view.name = account.name || view.name;
@@ -705,16 +726,17 @@
                 view.time = null;
                 go(view.barberId ? 3 : view.services.length ? 2 : 1);
             });
-            root.querySelectorAll('[data-service]').forEach(input => input.addEventListener('change', () => {
+            el.querySelectorAll('[data-service]').forEach(input => input.addEventListener('change', () => {
                 const name = input.dataset.service;
                 view.services = input.checked ? [...view.services, name] : view.services.filter(s => s !== name);
                 view.date = null;
                 view.time = null;
-                renderServices();
+                renderServices(el);
+                updateChrome();
             }));
-            root.querySelector('[data-clear-barber]')?.addEventListener('click', () => { view.barberId = null; renderServices(); });
+            el.querySelector('[data-clear-barber]')?.addEventListener('click', () => { view.barberId = null; renderServices(el); updateChrome(); });
             // Con un barbero ya escogido que ofrece esos servicios, se pasa directo a la fecha y hora.
-            root.querySelector('[data-next]').addEventListener('click', () => {
+            el.querySelector('[data-next]').addEventListener('click', () => {
                 const offers = chosenBarber && B().barbersForServices(selectedServices()).some(b => b.id === chosenBarber.id);
                 if (chosenBarber && !offers) {
                     Data().toast(t('barberNotOffers').replace('{name}', chosenBarber.alias || chosenBarber.name), 'warning');
@@ -725,11 +747,10 @@
         }
 
         // ---------------- Paso 2: barbero
-        function renderBarbers() {
+        function renderBarbers(el) {
             const services = selectedServices();
             const barbers = B().barbersForServices(services);
-            root.innerHTML = `
-                ${stepsBar()}
+            el.innerHTML = `
                 <h3 class="bw-title">${t('barbersTitle')}</h3>
                 <p class="bw-sub">${escapeHtml(services.map(s => s.name).join(' + '))} · ${B().formatDuration(duration())}</p>
                 ${barbers.length ? `<div class="bw-barbers">${barbers.map(barber => {
@@ -749,17 +770,17 @@
                     <button class="bw-btn" type="button" data-back><i class="fas fa-arrow-left"></i> ${t('back')}</button>
                 </div>
             `;
-            root.querySelectorAll('[data-barber]').forEach(button => button.addEventListener('click', () => {
+            el.querySelectorAll('[data-barber]').forEach(button => button.addEventListener('click', () => {
                 view.barberId = button.dataset.barber;
                 view.date = null;
                 view.time = null;
                 go(3);
             }));
-            root.querySelector('[data-back]').addEventListener('click', () => go(1));
+            el.querySelector('[data-back]').addEventListener('click', () => go(1));
         }
 
         // ---------------- Paso 3: fecha y hora
-        function renderDateTime() {
+        function renderDateTime(el) {
             const db = Data().getState();
             const barber = db.barbers.find(b => b.id === view.barberId);
             const days = B().availableDates(view.barberId, duration(), db);
@@ -771,8 +792,7 @@
                 [t('afternoon'), slots.filter(t => B().toMin(t) >= 720 && B().toMin(t) < 1020)],
                 [t('evening'), slots.filter(t => B().toMin(t) >= 1020)]
             ].filter(g => g[1].length);
-            root.innerHTML = `
-                ${stepsBar()}
+            el.innerHTML = `
                 <h3 class="bw-title">${t('dateTimeTitle')}</h3>
                 <p class="bw-sub">${escapeHtml(barber ? barber.alias || barber.name : '')} · ${escapeHtml(selectedServices().map(s => s.name).join(' + '))} · ${B().formatDuration(duration())}</p>
                 <div class="bw-dates" role="listbox" aria-label="${t('datesAria')}">
@@ -804,26 +824,29 @@
                     <button class="bw-btn primary" type="button" data-next ${view.time ? '' : 'disabled'}>${t('reviewBtn')} <i class="fas fa-arrow-right"></i></button>
                 </div>
             `;
-            root.querySelectorAll('[data-date]').forEach(button => button.addEventListener('click', () => {
+            el.querySelectorAll('[data-date]').forEach(button => button.addEventListener('click', () => {
                 view.date = button.dataset.date;
                 view.time = null;
-                renderDateTime();
+                renderDateTime(el);
+                updateChrome();
             }));
-            root.querySelectorAll('[data-time]').forEach(button => button.addEventListener('click', () => {
+            el.querySelectorAll('[data-time]').forEach(button => button.addEventListener('click', () => {
                 view.time = button.dataset.time;
-                renderDateTime();
-                root.querySelector('[data-next]').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                renderDateTime(el);
+                updateChrome();
+                el.querySelector('[data-next]').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }));
-            root.querySelector('[data-back]').addEventListener('click', () => go(2));
-            root.querySelector('[data-next]').addEventListener('click', () => go(4));
-            root.querySelector('.bw-date.selected')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+            el.querySelector('[data-back]').addEventListener('click', () => go(2));
+            el.querySelector('[data-next]').addEventListener('click', () => go(4));
+            el.querySelector('.bw-date.selected')?.scrollIntoView({ block: 'nearest', inline: 'center' });
             // Si la ocupación cambió desde que se pintó esta lista, se
             // repinta sin los horarios ya ocupados.
             const paintedSignature = slotsSignature();
             refreshSlots(false).then(ok => {
                 if (!ok || view.step !== 3 || slotsSignature() === paintedSignature) return;
                 if (view.time && view.date && !B().getSlots(view.barberId, view.date, duration()).includes(view.time)) view.time = null;
-                renderDateTime();
+                renderDateTime(el);
+                updateChrome();
             });
         }
 
@@ -843,7 +866,7 @@
                     <div><dt>${t('sumDate')}</dt><dd style="text-transform:capitalize;">${B().formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</dd></div>
                     <div><dt>${t('sumTime')}</dt><dd>${B().formatTime(time)}</dd></div>
                     <div><dt>${t('sumDuration')}</dt><dd>${B().formatDuration(duration())}</dd></div>
-                    <div><dt>${t('sumPrice')}</dt><dd>${escapeHtml(B().priceLabel(services))} · ${t('sumPayInPerson')}</dd></div>
+                    <div><dt>${t('sumPrice')}</dt><dd id="bw-sum-price">${escapeHtml(appointment ? appointment.price : B().priceLabel(services, view.drink))} · ${t('sumPayInPerson')}</dd></div>
                     ${appointment
                         ? (appointment.drink ? `<div><dt>${t('sumDrink')}</dt><dd>${escapeHtml(B().drinkLabel(appointment.drink))}</dd></div>` : '')
                         : (B().drinkApplies(services) ? `<div><dt>${t('sumDrink')}</dt><dd id="bw-sum-drink">${view.drink ? escapeHtml(B().drinkLabel(view.drink)) : '—'}</dd></div>` : '')}
@@ -856,45 +879,28 @@
             `;
         }
 
-        function renderReview() {
+        // ---------------- Sección 4: bebida
+        function renderDrink(el) {
             const services = selectedServices();
-            const vip = services.some(isVip);
             // v55 (menores): si quien reserva es menor de edad, una bebida
             // alcohólica escogida antes de saberse su edad se descarta y su
             // foto de ID se borra: el alcohol no llega a la cita.
             const ageAtRender = bookerAge();
             const isMinorNow = !!(ageAtRender && !ageAtRender.adult);
             if (isMinorNow && B().isAlcoholDrink(view.drink)) { view.drink = ''; view.drinkIdPhoto = ''; }
-            root.innerHTML = `
-                ${stepsBar()}
-                <h3 class="bw-title">${t('reviewTitle')}</h3>
-                ${summaryRows()}
-                <label class="bw-field">${t('fullNameLabel')}<input id="bw-name" type="text" maxlength="80" autocomplete="name" required placeholder="${t('fullNamePlaceholder')}" value="${escapeHtml(view.name)}"></label>
-                <label class="bw-field">${t('emailLabel')}<input id="bw-email" type="email" maxlength="120" autocomplete="email" inputmode="email" required placeholder="tu@correo.com" value="${escapeHtml(view.email)}" list="bw-email-suggestions"><span class="bw-sub">${t('emailHint')}</span></label>
-                ${(() => { const remembered = (B().myAccount ? B().myAccount() : null); return remembered ? `<datalist id="bw-email-suggestions"><option value="${escapeHtml(remembered.email)}">${escapeHtml(remembered.name)}</option></datalist>` : '<datalist id="bw-email-suggestions"></datalist>'; })()}
-                <div class="bw-account" id="bw-account-suggest" hidden></div>
-                <div class="bw-pay"><i class="fas fa-store" aria-hidden="true"></i><span><strong>${t('payInPersonStrong')}</strong> ${t('payReviewText')}</span></div>
-                <div class="bw-rules">
-                    <strong class="bw-rules-title"><i class="fas fa-store" aria-hidden="true"></i> ${t('houseRulesTitle')}</strong>
-                    <ul>
-                        <li><strong>${t('houseRules1')}</strong></li>
-                        <li><strong>${t('houseRules2')}</strong></li>
-                        <li><strong>${t('houseRules3')}</strong></li>
-                        <li>${t('houseRules4')}</li>
-                    </ul>
-                    <a href="policies.html#r10" target="_blank" rel="noopener">${t('houseRulesLink')}</a>
-                </div>
-                ${vip ? `
-                    <div class="bw-empty" style="justify-items:stretch;">
-                        <strong>${t('vipTitle')}</strong>
-                        <div class="bw-grid">
-                            <label class="bw-field">${t('vipTownLabel')}<select id="bw-vip-town" required><option value="">${t('vipTownPlaceholder')}</option>${PR_TOWNS.map(town => `<option>${town}</option>`).join('')}</select></label>
-                            <label class="bw-field">${t('vipGuestsLabel')}<input id="bw-vip-guests" type="number" min="1" value="1"></label>
-                        </div>
-                        <label class="bw-field">${t('vipAddressLabel')}<textarea id="bw-vip-address" required placeholder="${t('vipAddressPlaceholder')}"></textarea></label>
-                    </div>` : ''}
-                <label class="bw-field">${t('noteLabel')}<textarea id="bw-notes" maxlength="300" placeholder="${t('notePlaceholder')}">${escapeHtml(view.notes)}</textarea></label>
-                ${B().drinkApplies(services) ? `
+            if (!B().drinkApplies(services)) {
+                el.innerHTML = `
+                    <p class="bw-sub">${t('drinkNotAvailable')}</p>
+                    <div class="bw-actions">
+                        <button class="bw-btn" type="button" data-back><i class="fas fa-arrow-left"></i> ${t('back')}</button>
+                        <button class="bw-btn primary" type="button" data-next>${t('continueBtn')} <i class="fas fa-arrow-right"></i></button>
+                    </div>
+                `;
+                el.querySelector('[data-back]').addEventListener('click', () => go(3));
+                el.querySelector('[data-next]').addEventListener('click', () => go(5));
+                return;
+            }
+            el.innerHTML = `
                 <div class="bw-drinks">
                     <strong style="font-size:.9rem;">${t('drinkTitle')}</strong>
                     <p class="bw-sub">${t('drinkSub')}</p>
@@ -912,8 +918,7 @@
                         </label>`; }).join('')}
                     </div>
                     ${isMinorNow ? `<p class="bw-minor-note" id="bw-minor-drink-note"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ${t('minorDrinkNote')}</p>` : ''}
-                </div>` : ''}
-                ${B().drinkApplies(services) ? `
+                </div>
                 <div class="bw-idcheck" id="bw-id-block" ${B().isAlcoholDrink(view.drink) ? '' : 'hidden'}>
                     <div class="bw-photo">
                         <strong style="font-size:.9rem;"><i class="fas fa-id-card" aria-hidden="true"></i> ${t('idTitle')}</strong>
@@ -921,121 +926,20 @@
                         <span class="bw-id-arrival" id="bw-id-arrival">${ageAtRender ? t('idArrivalNote') : t('idUnknownAgeNote')}</span>
                         <div class="bw-photo-drop" id="bw-id-drop"></div>
                     </div>
-                </div>` : ''}
-                <div class="bw-photo">
-                    <strong style="font-size:.9rem;">${t('photoTitle')}</strong>
-                    <span class="bw-sub">${t('photoHelp')}</span>
-                    <div class="bw-photo-drop">
-                        ${view.referencePhoto ? `<span class="bw-photo-preview"><img src="${view.referencePhoto}" alt="${t('photoTitle')}"><button type="button" data-photo-remove aria-label="${t('removePhoto')}"><i class="fas fa-times"></i></button></span>` : ''}
-                        <label class="bw-btn" style="position:relative;"><i class="fas fa-camera"></i> ${view.referencePhoto ? t('changePhoto') : t('uploadPhoto')}<input type="file" id="bw-photo" accept="image/*"></label>
-                    </div>
                 </div>
-                <div class="bw-optional">
-                    <strong style="font-size:.9rem;">${t('optionalTitle')}</strong>
-                    <span class="bw-sub">${t('optionalText')}</span>
-                    <div class="bw-photo-drop">
-                        ${view.profilePhoto ? `<span class="bw-photo-preview"><img src="${view.profilePhoto}" alt="${t('profilePhotoLabel')}"><button type="button" data-profile-remove aria-label="${t('removePhoto')}"><i class="fas fa-times"></i></button></span>` : ''}
-                        <label class="bw-btn" style="position:relative;"><i class="fas fa-camera"></i> ${view.profilePhoto ? t('changePhoto') : t('profilePhotoLabel')}<input type="file" id="bw-profile-photo" accept="image/*"></label>
-                    </div>
-                    <label class="bw-field">${t('birthDateLabel')}<input id="bw-birthdate" type="date" value="${escapeHtml(view.birthDate)}"></label>
-                </div>
-                <label class="bw-check"><input type="checkbox" id="bw-agree"><span>${t('agreeText')}</span></label>
-                <p class="bw-sub">${t('changeCancelNote')}</p>
-                <div class="bw-turnstile" id="bw-turnstile"></div>
                 <div class="bw-actions">
                     <button class="bw-btn" type="button" data-back><i class="fas fa-arrow-left"></i> ${t('back')}</button>
-                    <button class="bw-btn primary" type="button" data-confirm><i class="fas fa-check"></i> ${t('confirmBtn')}</button>
+                    <button class="bw-btn primary" type="button" data-next>${t('continueBtn')} <i class="fas fa-arrow-right"></i></button>
                 </div>
             `;
-            root.querySelector('[data-back]').addEventListener('click', () => go(3));
-            root.querySelector('#bw-name').addEventListener('input', event => { view.name = event.target.value; });
-            root.querySelector('#bw-email').addEventListener('input', event => { view.email = event.target.value; });
-            root.querySelector('#bw-notes').addEventListener('input', event => { view.notes = event.target.value; });
-            // Sugerencia de su cuenta automática: al escribir un correo que ya
-            // tiene cuenta (en este dispositivo o en el servidor), se le
-            // OFRECE usar sus datos con un toque. Nunca se pre-llena solo:
-            // la persona decide si toca «Usar mis datos».
-            const suggestBox = root.querySelector('#bw-account-suggest');
-            const showSuggestion = account => {
-                view.accountFound = account || null;
-                if (!suggestBox) return;
-                // Con la reserva rápida («Soy…») ya aplicada, la sugerencia
-                // sería lo mismo otra vez: no se muestra.
-                if (account && view.quickApplied && view.email && account.email === view.email.trim().toLowerCase()) { suggestBox.hidden = true; suggestBox.innerHTML = ''; return; }
-                if (!account || !account.name) { suggestBox.hidden = true; suggestBox.innerHTML = ''; return; }
-                suggestBox.innerHTML = `
-                    <strong>${escapeHtml(t('accountSuggest').replace('{name}', account.name))}</strong>
-                    <p>${escapeHtml(t('accountSuggestText'))}${account.lastService ? ` ${escapeHtml(t('accountSuggestLast').replace('{service}', account.lastService))}` : ''}</p>
-                    <div><button class="bw-btn primary" type="button" data-use-account><i class="fas fa-user-check"></i> ${t('accountUseBtn')}</button></div>
-                `;
-                suggestBox.hidden = false;
-                suggestBox.querySelector('[data-use-account]').addEventListener('click', () => {
-                    view.name = account.name;
-                    view.email = account.email;
-                    const nameInput = root.querySelector('#bw-name');
-                    const emailInput = root.querySelector('#bw-email');
-                    if (nameInput) nameInput.value = account.name;
-                    if (emailInput) emailInput.value = account.email;
-                    suggestBox.hidden = true;
-                    suggestBox.innerHTML = '';
-                });
-            };
-            let suggestTimer = null;
-            const checkSuggestion = () => {
-                const emailInput = root.querySelector('#bw-email');
-                const email = emailInput ? emailInput.value.trim() : '';
-                if (!B().isValidEmail(email)) { showSuggestion(null); return; }
-                const local = (typeof B().accountSuggestion === 'function') ? B().accountSuggestion(email) : null;
-                if (local) { showSuggestion(local); return; }
-                if (window.GabyCloud && typeof window.GabyCloud.findClientAccount === 'function') {
-                    window.GabyCloud.findClientAccount(email).then(found => {
-                        const current = root.querySelector('#bw-email');
-                        if (current && current.value.trim().toLowerCase() === email.toLowerCase()) showSuggestion(found);
-                    }).catch(() => { /* sin conexión: simplemente no se sugiere */ });
-                }
-            };
-            root.querySelector('#bw-email').addEventListener('input', () => {
-                window.clearTimeout(suggestTimer);
-                suggestTimer = window.setTimeout(checkSuggestion, 450);
-            });
-            root.querySelector('#bw-email').addEventListener('change', checkSuggestion);
-            if (view.email) checkSuggestion();
-            // Datos opcionales: foto de perfil y cumpleaños (nunca requeridos).
-            const profileInput = root.querySelector('#bw-profile-photo');
-            if (profileInput) profileInput.addEventListener('change', async event => {
-                const file = event.target.files && event.target.files[0];
-                if (!file) return;
-                try {
-                    view.profilePhoto = await compressPhoto(file);
-                    const agreed = root.querySelector('#bw-agree')?.checked;
-                    renderReview();
-                    if (agreed) root.querySelector('#bw-agree').checked = true;
-                } catch (error) {
-                    Data().toast(error.userMessage || t('photoReadError'), 'error');
-                }
-            });
-            root.querySelector('[data-profile-remove]')?.addEventListener('click', () => { view.profilePhoto = ''; renderReview(); });
-            const birthInput = root.querySelector('#bw-birthdate');
-            if (birthInput) birthInput.addEventListener('input', event => {
-                view.birthDate = event.target.value;
-                const age = bookerAge();
-                if (age && !age.adult && B().isAlcoholDrink(view.drink)) {
-                    view.drink = '';
-                    view.drinkIdPhoto = '';
-                    renderReview();
-                    Data().toast(t('toastMinorDrink'), 'warning');
-                    return;
-                }
-                const arrival = root.querySelector('#bw-id-arrival');
-                if (arrival) arrival.textContent = age ? t('idArrivalNote') : t('idUnknownAgeNote');
-            });
             // Verificación de edad (18+): la foto de la identificación solo se
             // pide con bebidas alcohólicas. Se pinta en su sitio (sin recargar
-            // el paso, para no perder lo ya escrito) y al cambiar a una bebida
-            // sin alcohol — o a ninguna — la foto pendiente se borra y el
-            // bloque se oculta.
+            // la sección, para no perder lo ya escrito) y al cambiar a una
+            // bebida sin alcohol — o a ninguna — la foto pendiente se borra y
+            // el bloque se oculta. La fila del resumen vive en la sección de
+            // confirmación: se actualiza por el root si ya está pintada.
             const paintIdDrop = () => {
-                const drop = root.querySelector('#bw-id-drop');
+                const drop = el.querySelector('#bw-id-drop');
                 if (drop) {
                     drop.innerHTML = `
                         ${view.drinkIdPhoto ? `<span class="bw-photo-preview"><img src="${view.drinkIdPhoto}" alt="${t('idTitle')}"><button type="button" data-id-remove aria-label="${t('removePhoto')}"><i class="fas fa-times"></i></button></span>` : ''}
@@ -1056,52 +960,265 @@
                 if (row) row.style.display = view.drinkIdPhoto ? '' : 'none';
             };
             paintIdDrop();
-            root.querySelectorAll('[data-drink]').forEach(input => input.addEventListener('change', () => {
+            el.querySelectorAll('[data-drink]').forEach(input => input.addEventListener('change', () => {
                 view.drink = input.dataset.drink || '';
                 const cell = root.querySelector('#bw-sum-drink');
                 if (cell) cell.textContent = view.drink ? B().drinkLabel(view.drink) : '—';
+                // El total del resumen se recalcula con la bebida escogida
+                // (un solo total: servicios + bebida, sin línea aparte).
+                const priceCell = root.querySelector('#bw-sum-price');
+                if (priceCell) priceCell.textContent = `${B().priceLabel(selectedServices(), view.drink)} · ${t('sumPayInPerson')}`;
                 const alcohol = B().isAlcoholDrink(view.drink);
                 if (!alcohol && view.drinkIdPhoto) { view.drinkIdPhoto = ''; paintIdDrop(); }
-                const block = root.querySelector('#bw-id-block');
+                const block = el.querySelector('#bw-id-block');
                 if (block) block.hidden = !alcohol;
+                updateChrome();
             }));
-            root.querySelector('#bw-photo').addEventListener('change', async event => {
+            el.querySelector('[data-back]').addEventListener('click', () => go(3));
+            el.querySelector('[data-next]').addEventListener('click', () => {
+                // Bebida alcohólica sin identificación (18+): no se avanza.
+                if (B().isAlcoholDrink(view.drink) && !view.drinkIdPhoto) {
+                    Data().toast(t('toastIdRequired'), 'warning');
+                    const block = el.querySelector('#bw-id-block');
+                    if (block) { block.hidden = false; block.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+                    return;
+                }
+                go(5);
+            });
+        }
+
+        // ---------------- Sección 5: tus datos
+        function renderData(el) {
+            const services = selectedServices();
+            const vip = services.some(isVip);
+            el.innerHTML = `
+                <label class="bw-field">${t('fullNameLabel')}<input id="bw-name" type="text" maxlength="80" autocomplete="name" required placeholder="${t('fullNamePlaceholder')}" value="${escapeHtml(view.name)}"></label>
+                <label class="bw-field">${t('emailLabel')}<input id="bw-email" type="email" maxlength="120" autocomplete="email" inputmode="email" required placeholder="tu@correo.com" value="${escapeHtml(view.email)}" list="bw-email-suggestions"><span class="bw-sub">${t('emailHint')}</span></label>
+                ${(() => { const remembered = (B().myAccount ? B().myAccount() : null); return remembered ? `<datalist id="bw-email-suggestions"><option value="${escapeHtml(remembered.email)}">${escapeHtml(remembered.name)}</option></datalist>` : '<datalist id="bw-email-suggestions"></datalist>'; })()}
+                <div class="bw-account" id="bw-account-suggest" hidden></div>
+                ${vip ? `
+                    <div class="bw-empty" style="justify-items:stretch;">
+                        <strong>${t('vipTitle')}</strong>
+                        <div class="bw-grid">
+                            <label class="bw-field">${t('vipTownLabel')}<select id="bw-vip-town" required><option value="">${t('vipTownPlaceholder')}</option>${PR_TOWNS.map(town => `<option ${view.vipTown === town ? 'selected' : ''}>${town}</option>`).join('')}</select></label>
+                            <label class="bw-field">${t('vipGuestsLabel')}<input id="bw-vip-guests" type="number" min="1" value="${escapeHtml(view.vipGuests || 1)}"></label>
+                        </div>
+                        <label class="bw-field">${t('vipAddressLabel')}<textarea id="bw-vip-address" required placeholder="${t('vipAddressPlaceholder')}">${escapeHtml(view.vipAddress)}</textarea></label>
+                    </div>` : ''}
+                <label class="bw-field">${t('noteLabel')}<textarea id="bw-notes" maxlength="300" placeholder="${t('notePlaceholder')}">${escapeHtml(view.notes)}</textarea></label>
+                <div class="bw-photo">
+                    <strong style="font-size:.9rem;">${t('photoTitle')}</strong>
+                    <span class="bw-sub">${t('photoHelp')}</span>
+                    <div class="bw-photo-drop">
+                        ${view.referencePhoto ? `<span class="bw-photo-preview"><img src="${view.referencePhoto}" alt="${t('photoTitle')}"><button type="button" data-photo-remove aria-label="${t('removePhoto')}"><i class="fas fa-times"></i></button></span>` : ''}
+                        <label class="bw-btn" style="position:relative;"><i class="fas fa-camera"></i> ${view.referencePhoto ? t('changePhoto') : t('uploadPhoto')}<input type="file" id="bw-photo" accept="image/*"></label>
+                    </div>
+                </div>
+                <div class="bw-optional">
+                    <strong style="font-size:.9rem;">${t('optionalTitle')}</strong>
+                    <span class="bw-sub">${t('optionalText')}</span>
+                    <div class="bw-photo-drop">
+                        ${view.profilePhoto ? `<span class="bw-photo-preview"><img src="${view.profilePhoto}" alt="${t('profilePhotoLabel')}"><button type="button" data-profile-remove aria-label="${t('removePhoto')}"><i class="fas fa-times"></i></button></span>` : ''}
+                        <label class="bw-btn" style="position:relative;"><i class="fas fa-camera"></i> ${view.profilePhoto ? t('changePhoto') : t('profilePhotoLabel')}<input type="file" id="bw-profile-photo" accept="image/*"></label>
+                    </div>
+                    <label class="bw-field">${t('birthDateLabel')}<input id="bw-birthdate" type="date" value="${escapeHtml(view.birthDate)}"></label>
+                </div>
+                <div class="bw-actions">
+                    <button class="bw-btn" type="button" data-back><i class="fas fa-arrow-left"></i> ${t('back')}</button>
+                    <button class="bw-btn primary" type="button" data-next>${t('continueBtn')} <i class="fas fa-arrow-right"></i></button>
+                </div>
+            `;
+            el.querySelector('[data-back]').addEventListener('click', () => go(B().drinkApplies(services) ? 4 : 3));
+            el.querySelector('#bw-name').addEventListener('input', event => { view.name = event.target.value; updateChrome(); });
+            el.querySelector('#bw-email').addEventListener('input', event => { view.email = event.target.value; });
+            el.querySelector('#bw-notes').addEventListener('input', event => { view.notes = event.target.value; });
+            // Detalles VIP: se guardan en el estado al escribir, para que
+            // confirmar los lea igual que el resto de los datos.
+            if (vip) {
+                el.querySelector('#bw-vip-town').addEventListener('change', event => { view.vipTown = event.target.value; });
+                el.querySelector('#bw-vip-guests').addEventListener('input', event => { view.vipGuests = event.target.value; });
+                el.querySelector('#bw-vip-address').addEventListener('input', event => { view.vipAddress = event.target.value; });
+            }
+            // Sugerencia de su cuenta automática: al escribir un correo que ya
+            // tiene cuenta (en este dispositivo o en el servidor), se le
+            // OFRECE usar sus datos con un toque. Nunca se pre-llena solo:
+            // la persona decide si toca «Usar mis datos».
+            const suggestBox = el.querySelector('#bw-account-suggest');
+            const showSuggestion = account => {
+                view.accountFound = account || null;
+                if (!suggestBox) return;
+                // Con la reserva rápida («Soy…») ya aplicada, la sugerencia
+                // sería lo mismo otra vez: no se muestra.
+                if (account && view.quickApplied && view.email && account.email === view.email.trim().toLowerCase()) { suggestBox.hidden = true; suggestBox.innerHTML = ''; return; }
+                if (!account || !account.name) { suggestBox.hidden = true; suggestBox.innerHTML = ''; return; }
+                suggestBox.innerHTML = `
+                    <strong>${escapeHtml(t('accountSuggest').replace('{name}', account.name))}</strong>
+                    <p>${escapeHtml(t('accountSuggestText'))}${account.lastService ? ` ${escapeHtml(t('accountSuggestLast').replace('{service}', account.lastService))}` : ''}</p>
+                    <div><button class="bw-btn primary" type="button" data-use-account><i class="fas fa-user-check"></i> ${t('accountUseBtn')}</button></div>
+                `;
+                suggestBox.hidden = false;
+                suggestBox.querySelector('[data-use-account]').addEventListener('click', () => {
+                    view.name = account.name;
+                    view.email = account.email;
+                    const nameInput = el.querySelector('#bw-name');
+                    const emailInput = el.querySelector('#bw-email');
+                    if (nameInput) nameInput.value = account.name;
+                    if (emailInput) emailInput.value = account.email;
+                    suggestBox.hidden = true;
+                    suggestBox.innerHTML = '';
+                    updateChrome();
+                });
+            };
+            let suggestTimer = null;
+            const checkSuggestion = () => {
+                const emailInput = el.querySelector('#bw-email');
+                const email = emailInput ? emailInput.value.trim() : '';
+                if (!B().isValidEmail(email)) { showSuggestion(null); return; }
+                const local = (typeof B().accountSuggestion === 'function') ? B().accountSuggestion(email) : null;
+                if (local) { showSuggestion(local); return; }
+                if (window.GabyCloud && typeof window.GabyCloud.findClientAccount === 'function') {
+                    window.GabyCloud.findClientAccount(email).then(found => {
+                        const current = el.querySelector('#bw-email');
+                        if (current && current.value.trim().toLowerCase() === email.toLowerCase()) showSuggestion(found);
+                    }).catch(() => { /* sin conexión: simplemente no se sugiere */ });
+                }
+            };
+            el.querySelector('#bw-email').addEventListener('input', () => {
+                window.clearTimeout(suggestTimer);
+                suggestTimer = window.setTimeout(checkSuggestion, 450);
+            });
+            el.querySelector('#bw-email').addEventListener('change', checkSuggestion);
+            if (view.email) checkSuggestion();
+            // Datos opcionales: foto de perfil y cumpleaños (nunca requeridos).
+            const profileInput = el.querySelector('#bw-profile-photo');
+            if (profileInput) profileInput.addEventListener('change', async event => {
                 const file = event.target.files && event.target.files[0];
                 if (!file) return;
                 try {
-                    view.referencePhoto = await compressPhoto(file);
-                    const agreed = root.querySelector('#bw-agree')?.checked;
-                    renderReview();
-                    if (agreed) root.querySelector('#bw-agree').checked = true;
+                    view.profilePhoto = await compressPhoto(file);
+                    renderData(el);
                 } catch (error) {
                     Data().toast(error.userMessage || t('photoReadError'), 'error');
                 }
             });
-            root.querySelector('[data-photo-remove]')?.addEventListener('click', () => { view.referencePhoto = ''; renderReview(); });
-            root.querySelector('[data-confirm]').addEventListener('click', confirm);
-            // Turnstile (anti-spam del aviso por correo): el widget va en este
-            // paso de confirmación; sin site key configurada no se pinta nada.
-            mountTurnstile(root.querySelector('#bw-turnstile'));
+            el.querySelector('[data-profile-remove]')?.addEventListener('click', () => { view.profilePhoto = ''; renderData(el); });
+            const birthInput = el.querySelector('#bw-birthdate');
+            if (birthInput) birthInput.addEventListener('input', event => {
+                view.birthDate = event.target.value;
+                const age = bookerAge();
+                if (age && !age.adult && B().isAlcoholDrink(view.drink)) {
+                    // Menor con bebida alcohólica ya escogida: se descarta la
+                    // bebida y se repinta su sección; el resumen de la
+                    // confirmación se ajusta en sitio si ya estaba pintado.
+                    view.drink = '';
+                    view.drinkIdPhoto = '';
+                    const drinkBody = root.querySelector('[data-acc-body="4"]');
+                    if (drinkBody && drinkBody.innerHTML) renderDrink(drinkBody);
+                    const cell = root.querySelector('#bw-sum-drink');
+                    if (cell) cell.textContent = '—';
+                    const priceCell = root.querySelector('#bw-sum-price');
+                    if (priceCell) priceCell.textContent = `${B().priceLabel(selectedServices(), view.drink)} · ${t('sumPayInPerson')}`;
+                    updateChrome();
+                    Data().toast(t('toastMinorDrink'), 'warning');
+                    return;
+                }
+                const arrival = root.querySelector('#bw-id-arrival');
+                if (arrival) arrival.textContent = age ? t('idArrivalNote') : t('idUnknownAgeNote');
+            });
+            el.querySelector('#bw-photo').addEventListener('change', async event => {
+                const file = event.target.files && event.target.files[0];
+                if (!file) return;
+                try {
+                    view.referencePhoto = await compressPhoto(file);
+                    renderData(el);
+                } catch (error) {
+                    Data().toast(error.userMessage || t('photoReadError'), 'error');
+                }
+            });
+            el.querySelector('[data-photo-remove]')?.addEventListener('click', () => { view.referencePhoto = ''; renderData(el); });
+            el.querySelector('[data-next]').addEventListener('click', () => {
+                // Las mismas validaciones de siempre (nombre, correo y datos
+                // VIP) ahora se hacen al avanzar; confirmar las repite.
+                const nameInput = el.querySelector('#bw-name');
+                if (nameInput.value.trim().replace(/\s+/g, ' ').length < 2) {
+                    Data().toast(t('toastName'), 'warning');
+                    nameInput.focus();
+                    return;
+                }
+                const emailInput = el.querySelector('#bw-email');
+                if (!B().isValidEmail(emailInput.value.trim())) {
+                    Data().toast(t('toastEmail'), 'warning');
+                    emailInput.focus();
+                    return;
+                }
+                if (vip && (!view.vipTown || !String(view.vipAddress || '').trim())) {
+                    Data().toast(t('toastVip'), 'warning');
+                    return;
+                }
+                go(6);
+            });
+        }
+
+        // ---------------- Sección 6: confirmación
+        function renderConfirm(el) {
+            // Seguridad v55: con la edad ya conocida, si quien reserva es
+            // menor, una bebida alcohólica escogida no llega a la cita.
+            const ageNow = bookerAge();
+            if (ageNow && !ageNow.adult && B().isAlcoholDrink(view.drink)) { view.drink = ''; view.drinkIdPhoto = ''; }
+            el.innerHTML = `
+                <h3 class="bw-title">${t('reviewTitle')}</h3>
+                ${summaryRows()}
+                <div class="bw-pay"><i class="fas fa-store" aria-hidden="true"></i><span><strong>${t('payInPersonStrong')}</strong> ${t('payReviewText')}</span></div>
+                <div class="bw-rules">
+                    <strong class="bw-rules-title"><i class="fas fa-store" aria-hidden="true"></i> ${t('houseRulesTitle')}</strong>
+                    <ul>
+                        <li><strong>${t('houseRules1')}</strong></li>
+                        <li><strong>${t('houseRules2')}</strong></li>
+                        <li><strong>${t('houseRules3')}</strong></li>
+                        <li>${t('houseRules4')}</li>
+                    </ul>
+                    <a href="policies.html#r10" target="_blank" rel="noopener">${t('houseRulesLink')}</a>
+                </div>
+                <label class="bw-check"><input type="checkbox" id="bw-agree" ${view.agree ? 'checked' : ''}><span>${t('agreeText')}</span></label>
+                <p class="bw-sub">${t('changeCancelNote')}</p>
+                <div class="bw-turnstile" id="bw-turnstile"></div>
+                <div class="bw-actions">
+                    <button class="bw-btn" type="button" data-back><i class="fas fa-arrow-left"></i> ${t('back')}</button>
+                    <button class="bw-btn primary" type="button" data-confirm><i class="fas fa-check"></i> ${t('confirmBtn')}</button>
+                </div>
+            `;
+            el.querySelector('[data-back]').addEventListener('click', () => go(5));
+            el.querySelector('#bw-agree').addEventListener('change', event => { view.agree = event.target.checked; });
+            el.querySelector('[data-confirm]').addEventListener('click', confirm);
+            // Turnstile (anti-spam del aviso por correo): el widget va en esta
+            // sección; sin site key configurada no se pinta nada.
+            mountTurnstile(el.querySelector('#bw-turnstile'));
         }
 
         async function confirm() {
+            // Los datos viven en `view` (cada campo se guarda al escribir);
+            // si el campo está pintado, manda lo que tenga en pantalla.
             const nameInput = root.querySelector('#bw-name');
-            view.name = nameInput.value.trim().replace(/\s+/g, ' ');
+            if (nameInput) view.name = nameInput.value;
+            view.name = String(view.name || '').trim().replace(/\s+/g, ' ');
             if (view.name.length < 2) {
                 Data().toast(t('toastName'), 'warning');
-                nameInput.focus();
+                go(5);
+                root.querySelector('#bw-name')?.focus();
                 return;
             }
             // PR #17 (E): el correo es obligatorio y con formato válido; sin él no
             // se puede confirmar (el motor y el servidor lo exigen también).
             const emailInput = root.querySelector('#bw-email');
-            view.email = emailInput ? emailInput.value.trim() : '';
+            if (emailInput) view.email = emailInput.value.trim();
             if (!B().isValidEmail(view.email)) {
                 Data().toast(t('toastEmail'), 'warning');
-                if (emailInput) emailInput.focus();
+                go(5);
+                root.querySelector('#bw-email')?.focus();
                 return;
             }
-            if (!root.querySelector('#bw-agree').checked) {
+            const agreeInput = root.querySelector('#bw-agree');
+            if (!(agreeInput ? agreeInput.checked : view.agree)) {
                 Data().toast(t('toastAgree'), 'warning');
                 return;
             }
@@ -1109,6 +1226,7 @@
             const vipAddress = root.querySelector('#bw-vip-address');
             if (vipTown && (!vipTown.value || !vipAddress.value.trim())) {
                 Data().toast(t('toastVip'), 'warning');
+                go(5);
                 return;
             }
             // Menor de edad con bebida alcohólica: no se confirma nunca.
@@ -1117,9 +1235,11 @@
                 return;
             }
             // Bebida alcohólica sin identificación (18+): no se confirma. El
-            // cliente sube la foto o cambia a una bebida sin alcohol.
+            // cliente sube la foto o cambia a una bebida sin alcohol: se le
+            // lleva a la sección de la bebida, donde está el bloque del ID.
             if (B().isAlcoholDrink(view.drink) && !view.drinkIdPhoto) {
                 Data().toast(t('toastIdRequired'), 'warning');
+                go(4);
                 const block = root.querySelector('#bw-id-block');
                 if (block) { block.hidden = false; block.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
                 return;
@@ -1138,12 +1258,12 @@
                     created = B().createAppointment(state, {
                         walkIn: { name: view.name, email: view.email }, barberId: view.barberId, services: B().findServices(view.services, state),
                         date: view.date, time: view.time, source: 'online',
-                        notes: root.querySelector('#bw-notes').value.trim(),
+                        notes: (root.querySelector('#bw-notes') ? root.querySelector('#bw-notes').value : (view.notes || '')).trim(),
                         drink: view.drink || '',
                         drinkIdPhoto: view.drinkIdPhoto || '',
                         accountBirthDate: bookerBirthDate() || '',
                         referencePhoto: view.referencePhoto || '',
-                        vipDetails: vipTown ? { town: vipTown.value, address: vipAddress.value.trim(), guests: root.querySelector('#bw-vip-guests').value } : null
+                        vipDetails: vipTown ? { town: vipTown.value, address: vipAddress.value.trim(), guests: (root.querySelector('#bw-vip-guests') || {}).value || view.vipGuests || 1 } : (selectedServices().some(isVip) ? { town: view.vipTown, address: String(view.vipAddress || '').trim(), guests: view.vipGuests || 1 } : null)
                     });
                 } catch (error) {
                     failure = error.userMessage || '';
@@ -1216,11 +1336,11 @@
                     await Data().commit(fixLocalNotice, { success: null, error: t('noticeUpdateError') });
                 }
             }
-            // Primero se muestra la confirmación (paso 5) y después se guarda la
-            // cita en este dispositivo: guardar dispara 'gabymyappointments' y
-            // booking.html no debe cambiar a la vista "Tu cita" mientras se ve
-            // la confirmación.
-            go(5);
+            // Primero se muestra la pantalla final de confirmación y después
+            // se guarda la cita en este dispositivo: guardar dispara
+            // 'gabymyappointments' y booking.html no debe cambiar a la vista
+            // "Tu cita" mientras se ve la confirmación.
+            renderDone();
             B().rememberMyAppointment(created);
             // Cuenta automática del cliente (2026-12-09): se recuerda en este
             // dispositivo para sugerirle sus datos la próxima vez, y se crea
@@ -1295,6 +1415,7 @@
         // ---------------- Paso 5: confirmacion
         function renderDone() {
             const appointment = view.result;
+            shellPainted = false; // esta pantalla reemplaza la cáscara del acordeón
             const confirmed = appointment.status === 'APROBADA';
             root.innerHTML = `
                 <div class="bw-done">
@@ -1362,17 +1483,139 @@
                 });
             }
             root.querySelector('[data-again]').addEventListener('click', () => {
-                Object.assign(view, { step: 1, services: [], barberId: null, date: null, time: null, result: null, notes: '', drink: '', drinkIdPhoto: '', referencePhoto: '', email: '', profilePhoto: '', birthDate: '', accountFound: null, quickApplied: false });
+                Object.assign(view, { step: 1, services: [], barberId: null, date: null, time: null, result: null, notes: '', drink: '', drinkIdPhoto: '', referencePhoto: '', email: '', profilePhoto: '', birthDate: '', accountFound: null, quickApplied: false, agree: false, vipTown: '', vipGuests: 1, vipAddress: '' });
+                shellPainted = false;
                 go(1);
             });
         }
 
+        // -----------------------------------------------------------------
+        // Acordeón de secciones (Fase 2, 2026-12-16): el formulario ya no
+        // enseña todo a la vez. Las seis secciones viven en una cáscara;
+        // solo la activa se ve abierta y cada encabezado cerrado muestra el
+        // resumen de lo ya escogido («Servicios · Classic Cut · $35»). El
+        // cliente puede reabrir cualquier sección alcanzada para corregir:
+        // todo el estado vive en `view`, así que re-pintar una sección no
+        // pierde nada. Los ids y handlers de siempre no cambian: es solo
+        // presentación.
+        // -----------------------------------------------------------------
+        const SECTION_TITLES = () => [t('stepService'), t('stepBarber'), t('stepDateTime'), t('stepDrink'), t('stepYourData'), t('stepConfirm')];
+        let shellPainted = false;
+
+        function datosCompletos() {
+            if (String(view.name || '').trim().replace(/\s+/g, ' ').length < 2) return false;
+            if (!B().isValidEmail(String(view.email || '').trim())) return false;
+            const services = selectedServices();
+            if (services.some(isVip) && (!view.vipTown || !String(view.vipAddress || '').trim())) return false;
+            if (B().isAlcoholDrink(view.drink) && !view.drinkIdPhoto) return false;
+            const age = bookerAge();
+            if (age && !age.adult && B().isAlcoholDrink(view.drink)) return false;
+            return true;
+        }
+
+        function reachable(n) {
+            if (n >= 2 && !view.services.length) return false;
+            if (n >= 3 && !view.barberId) return false;
+            if (n >= 4 && !view.time) return false;
+            if (n >= 6 && !datosCompletos()) return false;
+            return true;
+        }
+
+        function sectionSummary(n) {
+            const services = selectedServices();
+            if (n === 1) return services.length ? `${services.map(s => s.name).join(' + ')} · ${B().priceLabel(services)}` : '';
+            if (n === 2) {
+                const barber = Data().getState().barbers.find(b => b.id === view.barberId);
+                return barber ? (barber.alias || barber.name) : '';
+            }
+            if (n === 3) {
+                if (!view.date) return '';
+                const day = B().formatDate(view.date, { weekday: 'short', day: 'numeric', month: 'short' });
+                return view.time ? `${day} · ${B().formatTime(view.time)}` : day;
+            }
+            if (n === 4) {
+                if (!B().drinkApplies(services)) return '—';
+                if (view.drink) return B().drinkLabel(view.drink);
+                return view.step > 4 ? t('drinkNone') : '';
+            }
+            if (n === 5) return String(view.name || '').trim();
+            if (n === 6) return services.length ? B().priceLabel(services, view.drink) : '';
+            return '';
+        }
+
+        function sectionComplete(n) {
+            if (n === 1) return view.services.length > 0;
+            if (n === 2) return !!view.barberId;
+            if (n === 3) return !!view.time;
+            if (n === 4) return view.step > 4;
+            if (n === 5) return datosCompletos();
+            return false;
+        }
+
+        function paintShell() {
+            const titles = SECTION_TITLES();
+            root.innerHTML = `
+                <div data-steps-bar>${stepsBar()}</div>
+                ${titles.map((title, i) => { const n = i + 1; return `
+                <section class="bw-acc" data-acc="${n}">
+                    <button type="button" class="bw-acc-head" data-acc-head="${n}" aria-expanded="false">
+                        <span class="bw-acc-title">${escapeHtml(title)}</span>
+                        <span class="bw-acc-sum" data-acc-sum="${n}"></span>
+                        <i class="fas fa-chevron-down bw-acc-chev" aria-hidden="true"></i>
+                    </button>
+                    <div class="bw-acc-body" data-acc-body="${n}" hidden></div>
+                </section>`; }).join('')}
+            `;
+            root.querySelectorAll('[data-acc-head]').forEach(head => head.addEventListener('click', () => {
+                const n = Number(head.dataset.accHead);
+                if (n !== view.step && reachable(n)) go(n);
+            }));
+            shellPainted = true;
+        }
+
+        function updateChrome() {
+            if (!shellPainted) return;
+            const bar = root.querySelector('[data-steps-bar]');
+            if (bar) bar.innerHTML = stepsBar();
+            for (let n = 1; n <= 6; n++) {
+                const sum = root.querySelector(`[data-acc-sum="${n}"]`);
+                if (sum) sum.textContent = sectionSummary(n);
+                const head = root.querySelector(`[data-acc-head="${n}"]`);
+                if (head) head.disabled = n !== view.step && !reachable(n);
+                const sec = root.querySelector(`[data-acc="${n}"]`);
+                if (sec) sec.classList.toggle('done', sectionComplete(n));
+            }
+        }
+
+        function renderSectionBody(n) {
+            const body = root.querySelector(`[data-acc-body="${n}"]`);
+            if (!body) return;
+            ({ 1: renderServices, 2: renderBarbers, 3: renderDateTime, 4: renderDrink, 5: renderData, 6: renderConfirm })[n](body);
+        }
+
+        function showSection(n) {
+            for (let i = 1; i <= 6; i++) {
+                const body = root.querySelector(`[data-acc-body="${i}"]`);
+                const sec = root.querySelector(`[data-acc="${i}"]`);
+                if (!body || !sec) continue;
+                const open = i === n;
+                body.hidden = !open;
+                sec.classList.toggle('open', open);
+                sec.querySelector('[data-acc-head]').setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+            renderSectionBody(n);
+        }
+
         function go(step, initial) {
-            if (step === 2 && !view.services.length) step = 1;
+            if (view.result) return;
+            if (step >= 2 && !view.services.length) step = 1;
             if (step >= 3 && !view.barberId) step = view.services.length ? 2 : 1;
-            if (step === 4 && !view.time) step = 3;
+            if (step >= 4 && !view.time) step = 3;
+            if (step >= 6 && !datosCompletos()) step = 5;
             view.step = step;
-            ({ 1: renderServices, 2: renderBarbers, 3: renderDateTime, 4: renderReview, 5: renderDone })[step]();
+            if (!shellPainted) paintShell();
+            showSection(step);
+            updateChrome();
             if (!initial && opts.scrollOnStep !== false) {
                 const top = root.getBoundingClientRect().top;
                 if (top < 0 || top > window.innerHeight * 0.6) root.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1382,6 +1625,7 @@
         go(view.step, true);
         return {
             selectService(name) {
+                if (view.result) { view.result = null; shellPainted = false; }
                 if (!view.services.includes(name)) view.services.push(name);
                 view.time = null;
                 go(view.barberId ? 3 : 2);
@@ -1389,12 +1633,19 @@
             selectBarber(barberId) {
                 const db = Data().getState();
                 if (!db.barbers.some(b => b.id === barberId && b.active !== false)) return;
+                if (view.result) shellPainted = false;
                 Object.assign(view, { barberId, date: null, time: null, result: null });
                 const offers = view.services.length && B().barbersForServices(selectedServices()).some(b => b.id === barberId);
                 go(offers ? 3 : 1);
             },
-            refresh() { if (view.step !== 5) go(view.step); },
-            get step() { return view.step; }
+            refresh() {
+                if (view.result) return;
+                renderSectionBody(view.step);
+                updateChrome();
+            },
+            // Contrato externo (booking.html): 5 = pantalla de confirmación
+            // final visible; durante el flujo se devuelve 1–4 como antes.
+            get step() { return view.result ? 5 : Math.min(view.step, 4); }
         };
     }
 
