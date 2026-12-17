@@ -805,7 +805,7 @@
     // Cada panel es una página distinta y valida su propia sesión al entrar,
     // así que el login por barbero no cambia.
     const PANELS = [
-        { folder: 'gaby', label: 'Panel de Gaby', role: 'gabriel', note: 'Gabriel Andres Ortiz (Gaby) · Administrador general' },
+        { folder: 'gaby', label: 'Panel de Gaby', role: 'gabriel', note: 'Gabriel Andrés Ortiz (Gaby) · Administrador general' },
         { folder: 'darialex', label: 'Panel de Darialex', role: 'darialex', note: 'Darialex Rivera Aponte (Tazmania)' },
         { folder: 'wilo', label: 'Panel de Wilo', role: 'wilo', note: 'Wilo' }
     ];
@@ -1177,7 +1177,7 @@
                     <button class="btn btn-primary" type="button" id="toggle-new-review">+ Añadir reseña</button>
                 </div>
                 <div class="direct-links" style="margin-top: 6px;">
-                    ${renderDirectLinkCard({ title: 'Link directo para reseñas', description: 'Envialo a tus clientes después del servicio para que dejen su reseña.', path: '../../index.html#resenas', icon: 'fa-star', shareText: 'Cuentanos como te fue en Goat Style Salon y deja tu reseña' })}
+                    ${renderDirectLinkCard({ title: 'Link directo para reseñas', description: 'Envíalo a tus clientes después del servicio para que dejen su reseña.', path: '../../index.html#resenas', icon: 'fa-star', shareText: 'Cuéntanos cómo te fue en Goat Style Salon y deja tu reseña' })}
                 </div>
                 <div class="list-grid" style="margin-top: 14px;">
                     ${reviews.map(item => `

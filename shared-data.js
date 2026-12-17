@@ -76,7 +76,7 @@
         barbers: [
             {
                 id: 'gabriel',
-                name: 'Gabriel Andres Ortiz',
+                name: 'Gabriel Andrés Ortiz',
                 alias: 'Gaby',
                 email: 'gaby@goatstylesalon.com',
                 phone: '787-218-1068',
@@ -159,7 +159,7 @@
             },
             {
                 id: 'wilo',
-                name: 'Wilfredo Rivera Burgos',
+                name: 'Wilfredo Rivera Lugo',
                 alias: 'Wilo',
                 email: 'wilo@goatstylesalon.com',
                 phone: '939-324-2271',
@@ -206,7 +206,7 @@
         services: [
             { id: 'service-1', minutes: 40, category: 'Cortes', barbers: [], image: '', name: 'Classic Cut', price: '$35', duration: 'Incluye bebida y lavado', active: true, description: 'Todo corte incluye una bebida de preferencia y lavado de cabello.', requests: 31 },
             { id: 'service-2', minutes: 45, category: 'Cortes', barbers: [], image: '', name: 'Premium Fade', price: '$40', duration: 'Corte premium', active: true, description: 'Premium Fade con acabado limpio y profesional.', requests: 42 },
-            { id: 'service-3', minutes: 60, category: 'Combos', barbers: [], image: '', name: 'Signature Cut', price: '$45', duration: 'Traditional Hot Towel Shave', active: true, description: 'Signature Cut con Traditional Hot Towel Shave.', requests: 18 },
+            { id: 'service-3', minutes: 60, category: 'Combos', barbers: [], image: '', name: 'Signature Cut', price: '$45', duration: 'Afeitado tradicional con toalla caliente', active: true, description: 'Signature Cut con afeitado tradicional de toalla caliente.', requests: 18 },
             { id: 'service-4', minutes: 30, category: 'Cortes', barbers: [], image: '', name: 'Kids Premium', price: '$35', duration: 'Hasta 12 años', active: true, description: 'Kids Premium para niños de hasta 12 años.', requests: 14 },
             { id: 'service-5', minutes: 30, category: 'Cortes', barbers: [], image: '', name: 'Baby Cut', price: 'Consultar', duration: 'Consulta previa', active: true, description: 'Baby Cut sujeto a consulta previa.', requests: 5 },
             { id: 'service-6', minutes: 90, category: 'Color', barbers: [], image: '', name: 'Hair Light', price: '$65', duration: 'Color', active: true, description: 'Hair Light para un look más definido y moderno.', requests: 11 },

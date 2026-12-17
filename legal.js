@@ -17,9 +17,9 @@
         lastUpdated: '19 de diciembre de 2026',
         effectiveDate: '19 de diciembre de 2026',
 
-        legalName: 'Gabriel Andres Ortiz',
+        legalName: 'Gabriel Andrés Ortiz',
         tradeName: 'Goat Style Salon',
-        owner: 'Gabriel Andres Ortiz',
+        owner: 'Gabriel Andrés Ortiz',
         address: 'Barranquitas, Puerto Rico',
         municipality: 'Barranquitas',
         email: 'gaby@goatstylesalon.com',

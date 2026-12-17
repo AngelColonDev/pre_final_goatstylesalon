@@ -92,7 +92,7 @@
             <button class="menu-card active" type="button" data-panel="help-center">
                 <i class="fas fa-book-open"></i>
                 <strong data-i18n="helpCenter">Centro de ayuda</strong>
-                <small data-i18n="helpCenterDesc">Guias paso a paso para sacar, administrar o cancelar una cita.</small>
+                <small data-i18n="helpCenterDesc">Guías paso a paso para sacar, administrar o cancelar una cita.</small>
             </button>
             <button class="menu-card" type="button" data-panel="faq-panel">
                 <i class="fas fa-circle-question"></i>
@@ -115,12 +115,12 @@
             <div class="panel-header">
                 <div>
                     <h2 data-i18n="helpCenter">Centro de ayuda</h2>
-                    <p data-i18n="helpCenterText">Este espacio reune guias practicas para que cualquier cliente pueda completar sus acciones más comunes sin complicaciones.</p>
+                    <p data-i18n="helpCenterText">Este espacio reúne guías prácticas para que cualquier cliente pueda completar sus acciones más comunes sin complicaciones.</p>
                 </div>
                 <span class="pill"><i class="fas fa-bolt"></i><span data-i18n="quickAccess">Acceso rápido</span></span>
             </div>
             <div class="guide-actions">
-                <button class="btn" type="button" onclick="document.getElementById('guides').scrollIntoView({behavior:'smooth'})" data-i18n="seeGuides">Ver guias</button>
+                <button class="btn" type="button" onclick="document.getElementById('guides').scrollIntoView({behavior:'smooth'})" data-i18n="seeGuides">Ver guías</button>
                 <a class="btn secondary" href="booking.html" data-i18n="bookNow">Sacar una cita</a>
             </div>
             <div class="guide-grid" id="guides" style="margin-top:1.1rem;">
@@ -149,11 +149,11 @@
                     </ol>
                 </article>
                 <article class="guide-card">
-                    <h3 data-i18n="guideNewsTitle">Como ver avisos importantes</h3>
+                    <h3 data-i18n="guideNewsTitle">Cómo ver avisos importantes</h3>
                     <ol>
                         <li data-i18n="guideNews1">Toca la sección de noticias en la navegación inferior.</li>
                         <li data-i18n="guideNews2">Revisa cierres, horarios especiales y anuncios del equipo.</li>
-                        <li data-i18n="guideNews3">Consulta esa area antes de tu visita si hubo cambios recientes.</li>
+                        <li data-i18n="guideNews3">Consulta esa área antes de tu visita si hubo cambios recientes.</li>
                     </ol>
                 </article>
             </div>
@@ -177,7 +177,7 @@
                 </div>
                 <div class="faq-item" onclick="toggleFaq(this)">
                     <div class="faq-q"><span data-i18n="faqQ3">¿Dónde están ubicados?</span><span class="faq-icon">+</span></div>
-                    <div class="faq-a" data-i18n="faqA3">Nos encontramos en Barranquitas, Puerto Rico.</div>
+                    <div class="faq-a"><span data-i18n="faqA3">Estamos ubicados en PR-156, Barranquitas, Puerto Rico.</span> <a href="https://www.google.com/maps/dir/?api=1&destination=18.189427%2C-66.325464" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="color:#d4af37; font-weight:600; text-decoration:underline;" data-i18n="faqNav">Cómo llegar</a></div>
                 </div>
                 <div class="faq-item" onclick="toggleFaq(this)">
                     <div class="faq-q"><span data-i18n="faqQ4">¿Puedo cancelar mi cita?</span><span class="faq-icon">+</span></div>
@@ -201,7 +201,7 @@
                 </div>
                 <div class="faq-item" onclick="toggleFaq(this)">
                     <div class="faq-q"><span data-i18n="faqQ9">¿Puedo consultar precios antes de reservar?</span><span class="faq-icon">+</span></div>
-                    <div class="faq-a" data-i18n="faqA9">Sí, en la sección de servicios puedes ver el menu completo antes de sacar tu cita.</div>
+                    <div class="faq-a" data-i18n="faqA9">Sí, en la sección de servicios puedes ver el menú completo antes de sacar tu cita.</div>
                 </div>
             </div>
         </section>
@@ -252,14 +252,14 @@
             </div>
             <div class="form-card">
                 <h3 data-i18n="suggestionsFormTitle">Formulario de sugerencias</h3>
-                <p class="form-note" data-i18n="suggestionsFormNote">Comparte una mejora concreta y explica como ayudaria a los clientes o al equipo.</p>
+                <p class="form-note" data-i18n="suggestionsFormNote">Comparte una mejora concreta y explica cómo ayudaría a los clientes o al equipo.</p>
                 <form id="suggestionsForm">
                     <div class="form-grid">
                         <div class="field"><label for="suggestionName" data-i18n="nameLabel">Nombre</label><input id="suggestionName" name="name" type="text" placeholder="Tu nombre"></div>
                         <div class="field"><label for="suggestionEmail" data-i18n="emailLabel">Correo electrónico</label><input id="suggestionEmail" name="email" type="email" placeholder="tu@email.com"></div>
                         <div class="field"><label for="suggestionTopic" data-i18n="topicLabel">Tema</label><input id="suggestionTopic" name="topic" type="text" placeholder="Ej. mejoras para citas o perfil"></div>
                     </div>
-                    <div class="field" style="margin-top:1rem;"><label for="suggestionMessage" data-i18n="ideaLabel">Tu idea</label><textarea id="suggestionMessage" name="message" placeholder="Cuentanos tu sugerencia"></textarea></div>
+                    <div class="field" style="margin-top:1rem;"><label for="suggestionMessage" data-i18n="ideaLabel">Tu idea</label><textarea id="suggestionMessage" name="message" placeholder="Cuéntanos tu sugerencia"></textarea></div>
                     <div class="form-actions"><button class="btn" type="submit" data-i18n="sendSuggestion">Guardar sugerencia</button></div>
                     <div class="success" id="suggestionSuccess" data-i18n="suggestionSuccess">Tu sugerencia fue guardada. Puedes copiarla o enviarla luego al equipo técnico.</div>
                 </form>
@@ -284,15 +284,15 @@
             es: {
                 back:'← Volver', homeTab:'Inicio', servicesTab:'Servicios', bookingTab:'Cita', newsTab:'Noticias', configTab:'Config',
                 title:'Soporte', intro:'Encuentra ayuda rápida, respuestas frecuentes y formularios para comunicarte con el equipo técnico cuando lo necesites.',
-                helpCenter:'Centro de ayuda', helpCenterDesc:'Guias paso a paso para sacar, administrar o cancelar una cita.', helpCenterText:'Este espacio reune guias practicas para que cualquier cliente pueda completar sus acciones más comunes sin complicaciones.', quickAccess:'Acceso rápido', seeGuides:'Ver guias', bookNow:'Sacar una cita',
+                helpCenter:'Centro de ayuda', helpCenterDesc:'Guías paso a paso para sacar, administrar o cancelar una cita.', helpCenterText:'Este espacio reúne guías prácticas para que cualquier cliente pueda completar sus acciones más comunes sin complicaciones.', quickAccess:'Acceso rápido', seeGuides:'Ver guías', bookNow:'Sacar una cita',
                 guideBookTitle:'Cómo sacar una cita', guideBook1:'Entra a la sección de cita desde el menú principal.', guideBook2:'Selecciona el servicio, el barbero y la fecha que prefieras.', guideBook3:'Completa tus datos y confirma para guardar la reserva.',
                 guideCancelTitle:'Cómo cancelar una cita', guideCancel1:'Ten a mano tu nombre completo y el código de tu cita.', guideCancel2:'Llama o escribe por WhatsApp a la barbería o a tu barbero.', guideCancel3:'Pide la cancelación y revisa la Política de Reservaciones.',
                 guideMoveTitle:'Cómo reprogramar', guideMove1:'Comunícate con la barbería con el código de tu cita.', guideMove2:'Escoge con el personal una nueva fecha u horario disponible.', guideMove3:'Consulta el estado con tu código para verificar el cambio.',
-                guideNewsTitle:'Como ver avisos importantes', guideNews1:'Toca la sección de noticias en la navegación inferior.', guideNews2:'Revisa cierres, horarios especiales y anuncios del equipo.', guideNews3:'Consulta esa area antes de tu visita si hubo cambios recientes.',
+                guideNewsTitle:'Cómo ver avisos importantes', guideNews1:'Toca la sección de noticias en la navegación inferior.', guideNews2:'Revisa cierres, horarios especiales y anuncios del equipo.', guideNews3:'Consulta esa área antes de tu visita si hubo cambios recientes.',
                 faq:'Preguntas frecuentes', faqDesc:'Respuestas sobre citas, productos, ubicación, pagos y servicio.', faqIntro:'Incluye las respuestas visibles en la página principal y otras dudas comunes para ayudar al cliente más rápido.',
-                faqQ1:'¿Necesito cita previa?', faqA1:'Sí, trabajamos exclusivamente con citas para garantizar la experiencia VIP de cada cliente.', faqQ2:'¿Manejan productos premium?', faqA2:'Vendemos productos seleccionados de la más alta calidad para el cuidado de tu cabello y barba.', faqQ3:'¿Dónde están ubicados?', faqA3:'Nos encontramos en Barranquitas, Puerto Rico.', faqQ4:'¿Puedo cancelar mi cita?', faqA4:'Sí. Comunícate con la barbería por teléfono o WhatsApp y te ayudamos a cancelarla o cambiarla.', faqQ5:'¿Cuánto tiempo dura un servicio VIP?', faqA5:'Depende de la opción elegida, pero los servicios VIP pueden durar desde 30 minutos hasta 2 horas y 45 minutos.', faqQ6:'¿Puedo elegir mi barbero favorito?', faqA6:'Claro, escoges tu barbero al reservar tu cita.', faqQ7:'¿Publican avisos importantes?', faqA7:'Sí, contamos con una página de noticias para cierres, horarios especiales y anuncios del equipo.', faqQ8:'¿Qué hago si el horario que quiero no aparece?', faqA8:'Prueba con otro barbero o revisa una fecha distinta. La disponibilidad cambia según las citas ya reservadas.', faqQ9:'¿Puedo consultar precios antes de reservar?', faqA9:'Sí, en la sección de servicios puedes ver el menu completo antes de sacar tu cita.',
+                faqQ1:'¿Necesito cita previa?', faqA1:'Sí, trabajamos exclusivamente con citas para garantizar la experiencia VIP de cada cliente.', faqQ2:'¿Manejan productos premium?', faqA2:'Vendemos productos seleccionados de la más alta calidad para el cuidado de tu cabello y barba.', faqQ3:'¿Dónde están ubicados?', faqA3:'Estamos ubicados en PR-156, Barranquitas, Puerto Rico.', faqNav:'Cómo llegar', faqQ4:'¿Puedo cancelar mi cita?', faqA4:'Sí. Comunícate con la barbería por teléfono o WhatsApp y te ayudamos a cancelarla o cambiarla.', faqQ5:'¿Cuánto tiempo dura un servicio VIP?', faqA5:'Depende de la opción elegida, pero los servicios VIP pueden durar desde 30 minutos hasta 2 horas y 45 minutos.', faqQ6:'¿Puedo elegir mi barbero favorito?', faqA6:'Claro, escoges tu barbero al reservar tu cita.', faqQ7:'¿Publican avisos importantes?', faqA7:'Sí, contamos con una página de noticias para cierres, horarios especiales y anuncios del equipo.', faqQ8:'¿Qué hago si el horario que quiero no aparece?', faqA8:'Prueba con otro barbero o revisa una fecha distinta. La disponibilidad cambia según las citas ya reservadas.', faqQ9:'¿Puedo consultar precios antes de reservar?', faqA9:'Sí, en la sección de servicios puedes ver el menú completo antes de sacar tu cita.',
                 contact:'Contactar soporte', contactDesc:'Angel Tech Solutions, correo técnico, página web y canales oficiales.', contactIntro:'El soporte técnico es manejado por Angel Tech Solutions. Puedes escribir por correo o usar el formulario disponible en su página oficial.', contactCompany:'Empresa', contactCompanyText:'Angel Tech Solutions ofrece soporte técnico y seguimiento para la plataforma de la barbería.', contactWebsite:'Página web', contactEmail:'Correo de soporte', contactHow:'Cómo contactarlo', contactHowText:'Puedes contactar a Angel Tech Solutions desde el formulario de su página web o escribiendo directamente al correo de soporte técnico.', visitWebsite:'Ir a la página web', sendEmail:'Enviar correo',
-                suggestions:'Enviar sugerencias', suggestionsDesc:'Comparte ideas para mejorar la experiencia de la barbería y la app.', suggestionsIntro:'Si tienes ideas para mejorar reservas, perfiles, noticias o soporte, este espacio es para eso.', suggestionsFormTitle:'Formulario de sugerencias', suggestionsFormNote:'Comparte una mejora concreta y explica como ayudaria a los clientes o al equipo.', suggestionSuccess:'Tu sugerencia fue guardada. Puedes copiarla o enviarla luego al equipo técnico.', sendSuggestion:'Guardar sugerencia',
+                suggestions:'Enviar sugerencias', suggestionsDesc:'Comparte ideas para mejorar la experiencia de la barbería y la app.', suggestionsIntro:'Si tienes ideas para mejorar reservas, perfiles, noticias o soporte, este espacio es para eso.', suggestionsFormTitle:'Formulario de sugerencias', suggestionsFormNote:'Comparte una mejora concreta y explica cómo ayudaría a los clientes o al equipo.', suggestionSuccess:'Tu sugerencia fue guardada. Puedes copiarla o enviarla luego al equipo técnico.', sendSuggestion:'Guardar sugerencia',
                 nameLabel:'Nombre', emailLabel:'Correo electrónico', topicLabel:'Tema', ideaLabel:'Tu idea'
             },
             en: {
@@ -304,7 +304,7 @@
                 guideMoveTitle:'How to reschedule', guideMove1:'Contact the barbershop with your appointment code.', guideMove2:'Choose a new available date or time with the staff.', guideMove3:'Check the status with your code to confirm the change.',
                 guideNewsTitle:'How to view important notices', guideNews1:'Tap the news section in the bottom navigation.', guideNews2:'Review closures, special hours, and team announcements.', guideNews3:'Check that area before your visit if there were recent changes.',
                 faq:'Frequently asked questions', faqDesc:'Answers about appointments, products, location, payments, and service.', faqIntro:'It includes the answers visible on the main page plus more common questions to help clients faster.',
-                faqQ1:'Do I need an appointment?', faqA1:'Yes, we work exclusively by appointment to guarantee the VIP experience for every client.', faqQ2:'Do you carry premium products?', faqA2:'We sell carefully selected top-quality products for hair and beard care.', faqQ3:'Where are you located?', faqA3:'We are located in Barranquitas, Puerto Rico.', faqQ4:'Can I cancel my appointment?', faqA4:'Yes. Contact the barbershop by phone or WhatsApp and we will help you cancel or change it.', faqQ5:'How long does a VIP service last?', faqA5:'It depends on the option selected, but VIP services can last from 30 minutes to 2 hours and 45 minutes.', faqQ6:'Can I choose my favorite barber?', faqA6:'Of course, you choose your barber when you book.', faqQ7:'Do you post important notices?', faqA7:'Yes, we have a news page for closures, special hours, and team announcements.', faqQ8:'What if the time I want does not appear?', faqA8:'Try a different barber or another date. Availability changes depending on already booked appointments.', faqQ9:'Can I check prices before booking?', faqA9:'Yes, in the services section you can see the full menu before booking your appointment.',
+                faqQ1:'Do I need an appointment?', faqA1:'Yes, we work exclusively by appointment to guarantee the VIP experience for every client.', faqQ2:'Do you carry premium products?', faqA2:'We sell carefully selected top-quality products for hair and beard care.', faqQ3:'Where are you located?', faqA3:'We are located at PR-156, Barranquitas, Puerto Rico.', faqNav:'Get directions', faqQ4:'Can I cancel my appointment?', faqA4:'Yes. Contact the barbershop by phone or WhatsApp and we will help you cancel or change it.', faqQ5:'How long does a VIP service last?', faqA5:'It depends on the option selected, but VIP services can last from 30 minutes to 2 hours and 45 minutes.', faqQ6:'Can I choose my favorite barber?', faqA6:'Of course, you choose your barber when you book.', faqQ7:'Do you post important notices?', faqA7:'Yes, we have a news page for closures, special hours, and team announcements.', faqQ8:'What if the time I want does not appear?', faqA8:'Try a different barber or another date. Availability changes depending on already booked appointments.', faqQ9:'Can I check prices before booking?', faqA9:'Yes, in the services section you can see the full menu before booking your appointment.',
                 contact:'Contact support', contactDesc:'Angel Tech Solutions, technical email, website, and official channels.', contactIntro:'Technical support is handled by Angel Tech Solutions. You can write by email or use the form available on their official website.', contactCompany:'Company', contactCompanyText:'Angel Tech Solutions provides technical support and follow-up for the barbershop platform.', contactWebsite:'Website', contactEmail:'Support email', contactHow:'How to contact them', contactHowText:'You can contact Angel Tech Solutions through the form on their website or by writing directly to the technical support email.', visitWebsite:'Go to website', sendEmail:'Send email',
                 suggestions:'Send suggestions', suggestionsDesc:'Share ideas to improve the barbershop and app experience.', suggestionsIntro:'If you have ideas to improve booking, profiles, news, or support, this is the place.', suggestionsFormTitle:'Suggestion form', suggestionsFormNote:'Share one concrete improvement and explain how it would help clients or the team.', suggestionSuccess:'Your suggestion was saved. You can copy it or send it to the technical team later.', sendSuggestion:'Save suggestion',
                 nameLabel:'Name', emailLabel:'Email', topicLabel:'Topic', ideaLabel:'Your idea'

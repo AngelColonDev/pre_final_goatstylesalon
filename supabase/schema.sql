@@ -1171,7 +1171,7 @@ create policy account_locks_super_admin on public.account_locks
 -- Datos iniciales (on conflict do nothing: no pisa cambios hechos después)
 -- =============================================================================
 insert into public.barbers (id, name, alias, email, phone, specialty, bio, avatar_url, is_admin, active, years_experience, vip_clients, schedule, socials, certifications, gallery) values
-('gabriel', 'Gabriel Andres Ortiz', 'Gaby', 'gaby@goatstylesalon.com', '787-218-1068', '{"Fade Premium","Diseño","Celebridades"}', 'Administrador general y fundador de la barbería.',
+('gabriel', 'Gabriel Andrés Ortiz', 'Gaby', 'gaby@goatstylesalon.com', '787-218-1068', '{"Fade Premium","Diseño","Celebridades"}', 'Administrador general y fundador de la barbería.',
  'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783942400/320ed6b8-6ea7-4309-9f6a-e6ecf33bb939_sop8ao.jpg', true, true, 14, 500, 'Martes a jueves 8:00 AM – 6:00 PM · Viernes 8:00 AM – 8:00 PM · Sábado 7:00 AM – 5:00 PM',
  '{"instagram":"https://www.instagram.com/gabystylee_","facebook":"https://www.facebook.com/share/1F6o7gHn9A/"}',
  '[{"id":"cert-gabriel-1","name":"Barbero"},{"id":"cert-gabriel-2","name":"Estilista"},{"id":"cert-gabriel-3","name":"Colorimetría"}]', '[]'),
@@ -1179,7 +1179,7 @@ insert into public.barbers (id, name, alias, email, phone, specialty, bio, avata
  'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783942759/449dcd8d-1026-4eef-b360-20464ed96cd6_l5ccyi.jpg', false, true, 8, 450, 'Martes a jueves 8:00 AM – 6:00 PM · Viernes 8:00 AM – 8:00 PM · Sábado 7:00 AM – 5:00 PM',
  '{"instagram":"https://www.instagram.com/darialexthebarber"}',
  '[{"id":"cert-darialex-1","name":"Barbero"},{"id":"cert-darialex-2","name":"Cosmetólogo"}]', '[]'),
-('wilo', 'Wilfredo Rivera Burgos', 'Wilo', 'wilo@goatstylesalon.com', '939-324-2271', '{}', '',
+('wilo', 'Wilfredo Rivera Lugo', 'Wilo', 'wilo@goatstylesalon.com', '939-324-2271', '{}', '',
  'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1785203892/ddd23b62-7c16-46d3-bffd-fe2750215649_najb0v.jpg', false, true, 1, 280, 'Martes a jueves 8:00 AM – 6:00 PM · Viernes 8:00 AM – 8:00 PM · Sábado 7:00 AM – 5:00 PM',
  '{"instagram":"https://www.instagram.com/wilostudio6"}', '[]', '[]')
 on conflict (id) do nothing;
