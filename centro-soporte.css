@@ -424,6 +424,8 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-section-body details{border:1px solid var(--cs-border);border-radius:var(--cs-radius-sm);background:var(--cs-inset);padding:.55rem .8rem}
 .cs-section-body summary{cursor:pointer;font-weight:600;color:var(--cs-text);min-height:32px;display:flex;align-items:center;gap:.4rem}
 .cs-error-box{background:var(--cs-error-bg);border:1px solid rgba(229,72,77,.55);border-radius:var(--cs-radius);padding:1.05rem 1.15rem;color:var(--cs-error-text)}
+.cs-error-box.cs-nc-box{background:var(--cs-inset);border:1px dashed var(--cs-border-strong);color:var(--cs-faint)}
+.cs-error-box.cs-nc-box p{margin:0}
 .cs-error-box details{margin-top:.6rem;background:transparent;border-color:rgba(229,72,77,.35)}
 .cs-error-box summary{cursor:pointer;font-weight:600;color:var(--cs-error-text)}
 .cs-error-box pre{background:rgba(0,0,0,.3);border-color:rgba(229,72,77,.4);color:var(--cs-error-text)}

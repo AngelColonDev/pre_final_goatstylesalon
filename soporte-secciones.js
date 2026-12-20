@@ -191,7 +191,19 @@
     var p = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
     return '<div class="cs-progress' + (tono ? ' t-' + tono : '') + '"><div style="width:' + p + '%"></div></div>';
   }
+  /* v83: un error «pendiente» (la función/tabla aún no existe porque el
+     SQL no se ha aplicado) nunca se presenta como detalle técnico: es el
+     estado amable «No conectado». El resto sigue mostrando solo el mensaje,
+     nunca la traza. */
+  function esPendienteLocal(err) {
+    if (!err) return false;
+    var code = String(err.code || '');
+    if (code === 'PGRST202' || code === 'PGRST204' || code === 'PGRST205') return true;
+    return /could not find the function|does not exist|schema cache|PGRST20[245]/i.test(String(err.message || err || ''));
+  }
+  var MSG_PENDIENTE_LOCAL = 'No conectado — esta parte se activa cuando apliquemos el SQL pendiente.';
   function detalles(err) {
+    if (esPendienteLocal(err)) return '<p class="cs-nc-text">' + MSG_PENDIENTE_LOCAL + '</p>';
     return '<details class="cs-details"><summary>Ver detalles técnicos</summary><pre>' +
       escLocal(err && err.message ? err.message : String(err || '')) + '</pre></details>';
   }
@@ -1797,13 +1809,38 @@
       id: 'papelera', title: 'Papelera', icon: 'trash-2', color: '#d4af37',
       badge: async function (api) {
         try { var filas = await api.rpc('list_trash_v2'); return { count: filas.length, level: filas.length > 0 ? 'warn' : null }; }
-        catch (e) { return { count: 0, level: null }; }
+        catch (e) {
+          /* v83: si la v2 aún no existe (SQL pendiente), el contador cae a
+             la v1 de siempre (memos y registro de sincronización). */
+          if (esPendienteLocal(e)) {
+            try { var f1 = await api.rpc('list_trash'); return { count: (f1 || []).length, level: (f1 || []).length > 0 ? 'warn' : null }; }
+            catch (e1) { return { count: 0, level: null }; }
+          }
+          return { count: 0, level: null };
+        }
       },
       render: async function (el, api) {
         cargando(el);
         var E = function (s) { return api.esc ? api.esc(s) : escLocal(s); };
         try {
-          var filas = await api.rpc('list_trash_v2');
+          var filas = null, modoV1 = false, sinFuente = false;
+          try { filas = await api.rpc('list_trash_v2'); }
+          catch (eV2) {
+            if (!esPendienteLocal(eV2)) throw eV2;
+            /* v83: la Papelera universal (v2) todavía no existe en el
+               servidor porque la migración de la Fase 1 no se ha aplicado
+               (PostgREST: PGRST202). En vez del error crudo con traza que
+               veía Ángel, se cae a la v1 de siempre — memos y registro de
+               sincronización, en vivo desde el 16 dic — y la vista sigue
+               usable, con su aviso «No conectado» para el resto. Si la v1
+               tampoco respondiera, la lista muestra el mismo estado amable
+               y la pestaña Historial sigue funcionando. */
+            try { filas = await api.rpc('list_trash'); modoV1 = true; }
+            catch (eV1) {
+              if (!esPendienteLocal(eV1)) throw eV1;
+              filas = []; modoV1 = true; sinFuente = true;
+            }
+          }
           var grupos = {};
           (filas || []).forEach(function (f) { (grupos[f.tabla] = grupos[f.tabla] || []).push(f); });
           var orden = Object.keys(TABLAS_PAPELERA).filter(function (t) { return grupos[t]; })
@@ -1817,6 +1854,7 @@
             ], 'papelera') +
             '<div data-cs-pane="papelera">' +
             '<p class="cs-trash-note"><small>Nada de esto está borrado de verdad todavía. Restaurar lo devuelve a su sitio; eliminar para siempre es solo del super administrador.</small></p>' +
+            (modoV1 ? panel({ icon: 'database', title: 'Papelera completa', actions: chip('No conectado', 'nc'), body: '<p class="cs-nc-text">Por ahora aquí ves los memos y el registro de sincronización, que ya funcionan. Las citas, clientes, barberos, servicios y productos se suman a esta misma Papelera cuando apliquemos el SQL pendiente.</p>' }) : '') +
             (filas && filas.length ? orden.map(function (t) {
               return panel({ icon: 'trash-2', title: TABLAS_PAPELERA[t] || t, flush: true, body:
                 grupos[t].map(function (f) {
@@ -1828,7 +1866,7 @@
                       (f.tabla === 'barbers' ? btn('Restaurar con sus registros', 'data-trash-cascade="' + E(f.id) + '"', 'ghost', 'layers') : '') +
                       btn('Eliminar para siempre', 'data-trash-purge="' + E(f.tabla) + '|' + E(f.id) + '"', 'danger') });
                 }).join('') });
-            }).join('') : vacio('trash-2', 'La papelera está vacía.')) +
+            }).join('') : vacio('trash-2', sinFuente ? MSG_PENDIENTE_LOCAL : 'La papelera está vacía.')) +
             '<div id="cs-trash-modal"></div>' +
             '</div>' +
             '<div data-cs-pane="historial" hidden><div data-cs-historial></div></div>';
@@ -1843,7 +1881,10 @@
                 else await api.rpc('restore_record_v2', { p_table: d.tabla, p_id: String(d.id) });
                 await api.audit('trash.restore', { tabla: d.tabla, id: d.id });
                 api.toast('Registro restaurado ✅', 'success'); api.refreshBadges(); if (api.openSection) api.openSection('papelera');
-              } catch (e) { api.toast('No se pudo restaurar.', 'error'); b.insertAdjacentHTML('afterend', detalles(e)); }
+              } catch (e) {
+                if (esPendienteLocal(e)) api.toast(MSG_PENDIENTE_LOCAL, 'info');
+                else { api.toast('No se pudo restaurar.', 'error'); b.insertAdjacentHTML('afterend', detalles(e)); }
+              }
             });
           }); });
           /* FASE 2 (v79): restaurar en cascada. Al devolver a un barbero se
@@ -1866,7 +1907,10 @@
                 await api.audit('trash.restore_cascade', { barbero: bid, citas: relCitas.length, productos: relProds.length });
                 api.toast('Barbero restaurado con ' + relCitas.length + ' cita(s) y ' + relProds.length + ' producto(s). ✅', 'success');
                 api.refreshBadges(); if (api.openSection) api.openSection('papelera');
-              } catch (e) { api.toast('No se pudo restaurar en cascada.', 'error'); b.insertAdjacentHTML('afterend', detalles(e)); }
+              } catch (e) {
+                if (esPendienteLocal(e)) api.toast(MSG_PENDIENTE_LOCAL, 'info');
+                else { api.toast('No se pudo restaurar en cascada.', 'error'); b.insertAdjacentHTML('afterend', detalles(e)); }
+              }
             });
           }); });
           el.querySelectorAll('[data-trash-purge]').forEach(function (b) { b.addEventListener('click', function () {
@@ -1889,7 +1933,7 @@
                   else await api.rpc('purge_record_v2', { p_table: d.tabla, p_id: String(d.id), p_confirm: 'ELIMINAR' });
                   await api.audit('trash.purge', { tabla: d.tabla, id: d.id });
                   api.toast('Registro eliminado para siempre.', 'info'); modal.innerHTML = ''; api.refreshBadges(); if (api.openSection) api.openSection('papelera');
-                } catch (e) { api.toast('No se pudo eliminar para siempre.', 'error'); }
+                } catch (e) { api.toast(esPendienteLocal(e) ? MSG_PENDIENTE_LOCAL : 'No se pudo eliminar para siempre.', esPendienteLocal(e) ? 'info' : 'error'); }
               });
             });
             try { input.focus(); } catch (e) {}
@@ -1908,7 +1952,7 @@
               hostHist.innerHTML = errBox(api, new Error('El módulo de historial no cargó.'), 'No se pudo cargar el historial.');
             }
           });
-        } catch (e) { el.innerHTML = errBox(api, e, 'No se pudo cargar la papelera. Si la migración de la Fase 1 (papelera v2) aún no se aplicó en Supabase, este error es esperado.'); }
+        } catch (e) { el.innerHTML = errBox(api, e, 'No se pudo cargar la papelera.'); }
       }
     });
   }

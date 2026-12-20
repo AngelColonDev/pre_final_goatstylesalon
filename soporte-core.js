@@ -134,11 +134,37 @@
         }
         return null;
     }
+    /* v83: clasificación de errores del servidor. Un error «pendiente»
+       significa que la pieza de base de datos TODAVÍA NO EXISTE (la función,
+       tabla o columna llega con un SQL aún no aplicado: PostgREST responde
+       PGRST202/204/205 o 404 con «does not exist» / «schema cache»). Ese
+       caso NO es un fallo: la vista lo muestra como «No conectado», jamás
+       como error crudo ni con traza. Cualquier otro error es un fallo real
+       y se presenta con un aviso corto y humano, tampoco crudo. */
+    var MSG_PENDIENTE = 'No conectado — esta parte se activa cuando apliquemos el SQL pendiente.';
+    var MSG_FALLO = 'No se pudo cargar; intenta de nuevo.';
+    function errorPendiente(err) {
+        if (!err) return false;
+        var code = String(err.code || '');
+        if (code === 'PGRST202' || code === 'PGRST204' || code === 'PGRST205') return true;
+        var msg = String(err.message || err || '');
+        return /could not find the function|does not exist|schema cache|PGRST20[245]/i.test(msg);
+    }
+    function enriquecerError(resError, fallback) {
+        var e = new Error((resError && resError.message) || fallback);
+        if (resError) {
+            e.code = resError.code || '';
+            e.status = resError.status || 0;
+            e.details = resError.details || '';
+            e.hint = resError.hint || '';
+        }
+        return e;
+    }
     async function rpc(name, params) {
         var c = await client();
         if (!c || typeof c.rpc !== 'function') throw new Error('Sin conexión con el servidor.');
         var res = await c.rpc(name, params || {});
-        if (res && res.error) throw new Error(res.error.message || ('Error en ' + name));
+        if (res && res.error) throw enriquecerError(res.error, 'Error en ' + name);
         return res ? res.data : null;
     }
     function applyFilters(q, opts) {
@@ -156,14 +182,14 @@
         if (!c) throw new Error('Sin conexión con el servidor.');
         var q = applyFilters(c.from(table).select((opts && opts.columns) || '*'), opts);
         var res = await q;
-        if (res && res.error) throw new Error(res.error.message || ('Error leyendo ' + table));
+        if (res && res.error) throw enriquecerError(res.error, 'Error leyendo ' + table);
         return (res && res.data) || [];
     }
     async function insert(table, row) {
         var c = await client();
         if (!c) throw new Error('Sin conexión con el servidor.');
         var res = await c.from(table).insert(row).select();
-        if (res && res.error) throw new Error(res.error.message || ('Error guardando en ' + table));
+        if (res && res.error) throw enriquecerError(res.error, 'Error guardando en ' + table);
         return res ? res.data : null;
     }
     async function update(table, patch, eq) {
@@ -172,7 +198,7 @@
         var q = c.from(table).update(patch);
         (eq || []).forEach(function (p) { q = q.eq(p[0], p[1]); });
         var res = await q;
-        if (res && res.error) throw new Error(res.error.message || ('Error actualizando ' + table));
+        if (res && res.error) throw enriquecerError(res.error, 'Error actualizando ' + table);
         return res ? res.data : null;
     }
     /* Papelera (Fase 1): estas 8 tablas NO se borran de verdad desde el
@@ -309,12 +335,16 @@
     }
 
     function errorHtml(err, msgSencillo) {
-        var tech = err ? (err.stack || err.message || String(err)) : 'Sin detalles.';
+        /* v83: NUNCA se pinta la traza (err.stack) ni el mensaje técnico del
+           servidor en una vista. Si la pieza de datos aún no existe (SQL
+           pendiente), la caja es el estado amable «No conectado» del sistema;
+           si es un fallo real, solo va el aviso corto y humano. */
+        if (errorPendiente(err)) {
+            return h('div', { 'class': 'cs-error-box cs-nc-box' },
+                h('p', {}, MSG_PENDIENTE));
+        }
         return h('div', { 'class': 'cs-error-box' },
-            h('p', {}, msgSencillo || 'Algo salió mal. Inténtalo de nuevo.'),
-            h('details', {},
-                h('summary', {}, 'Ver detalles'),
-                h('pre', {}, String(tech))));
+            h('p', {}, msgSencillo || 'Algo salió mal. Inténtalo de nuevo.'));
     }
 
     /* ------------------------- auditoría ------------------------- */
@@ -990,6 +1020,9 @@
         refreshBadges: refreshBadges,
         refreshStatusBar: refreshStatusBar,
         errorHtml: errorHtml,
+        esPendiente: errorPendiente,
+        msgPendiente: MSG_PENDIENTE,
+        msgFallo: MSG_FALLO,
         version: VERSION
     };
 

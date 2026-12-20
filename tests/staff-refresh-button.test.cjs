@@ -78,7 +78,7 @@ test('panel: estilos del botón móvil y de deshabilitado, y sw.js en v81', () =
     assert.match(css, /\.mobile-bar-refresh\s*\{/, 'Existe el estilo del botón compacto de la barra móvil');
     assert.match(css, /212, 175, 55/, 'El marco es dorado (#d4af37), como el resto del panel');
     assert.match(css, /\.panel-refresh-btn:disabled/, 'El botón se ve atenuado mientras actualiza');
-    assert.match(read('sw.js'), /const CACHE = 'goat-style-v82'/, 'Service worker en v82');
+    assert.match(read('sw.js'), /const CACHE = 'goat-style-v83'/, 'Service worker en v83');
 });
 
 // ---------------------------------------------------------------------------

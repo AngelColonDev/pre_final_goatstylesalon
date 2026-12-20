@@ -228,7 +228,19 @@
     return '<div class="cs-metric' + (o.cls ? ' ' + o.cls : '') + '"><span class="cs-metric-label">' + escLocal(etiqueta) + '</span>' +
       '<span class="cs-metric-value">' + valor + '</span></div>';
   }
+  /* v83: un error «pendiente» (la función/tabla aún no existe porque el
+     SQL no se ha aplicado) nunca se presenta como detalle técnico: es el
+     estado amable «No conectado». El resto sigue mostrando solo el mensaje,
+     nunca la traza. */
+  function esPendienteLocal(err) {
+    if (!err) return false;
+    var code = String(err.code || '');
+    if (code === 'PGRST202' || code === 'PGRST204' || code === 'PGRST205') return true;
+    return /could not find the function|does not exist|schema cache|PGRST20[245]/i.test(String(err.message || err || ''));
+  }
+  var MSG_PENDIENTE_LOCAL = 'No conectado — esta parte se activa cuando apliquemos el SQL pendiente.';
   function detalles(err) {
+    if (esPendienteLocal(err)) return '<p class="cs-nc-text">' + MSG_PENDIENTE_LOCAL + '</p>';
     return '<details class="cs-details"><summary>Ver detalles técnicos</summary><pre>' +
       escLocal(err && err.message ? err.message : String(err || '')) + '</pre></details>';
   }
@@ -682,7 +694,7 @@
               if (!f) return;
               conCarga(b, async function () {
                 try { await deshacerHistorial(api, f, function () { pintarHistorial(el, api); }); }
-                catch (e) { api.toast('No se pudo deshacer: ' + (e.message || e) + ' Si el SQL de la Fase 1 aún no se aplica, las vías de papelera todavía no existen en el servidor.', 'error', 9000); }
+                catch (e) { api.toast(esPendienteLocal(e) ? MSG_PENDIENTE_LOCAL : 'No se pudo deshacer. Intenta de nuevo.', esPendienteLocal(e) ? 'info' : 'error', 9000); }
               });
             });
           });
@@ -1269,7 +1281,7 @@
             }
             api.toast('Fichas fusionadas en ' + (keep.name || 'la ficha conservada') + '.', 'ok');
             pintarClientes(el, api);
-          }).catch(function (e) { api.toast('La fusión se detuvo: ' + (e.message || e) + ' Revisa el historial antes de reintentar.', 'error', 10000); });
+          }).catch(function (e) { api.toast(esPendienteLocal(e) ? MSG_PENDIENTE_LOCAL : 'La fusión se detuvo. Revisa el historial antes de reintentar.', esPendienteLocal(e) ? 'info' : 'error', 10000); });
         });
       });
   }
@@ -1424,7 +1436,7 @@
               await api.audit('barberos.restaurar', b.getAttribute('data-ba-restore'));
               api.toast('Barbero restaurado.', 'ok');
               pintarBarberos(el, api);
-            }).catch(function (e) { api.toast('No se pudo restaurar: ' + (e.message || e), 'error', 8000); });
+            }).catch(function (e) { api.toast(esPendienteLocal(e) ? MSG_PENDIENTE_LOCAL : 'No se pudo restaurar. Intenta de nuevo.', esPendienteLocal(e) ? 'info' : 'error', 8000); });
           });
         });
       } catch (e) {
@@ -1648,7 +1660,7 @@
             }
             api.toast('Duplicados fusionados.', 'ok');
             api.openSection('inventario');
-          }).catch(function (e) { api.toast('La fusión se detuvo: ' + (e.message || e), 'error', 9000); });
+          }).catch(function (e) { api.toast(esPendienteLocal(e) ? MSG_PENDIENTE_LOCAL : 'La fusión se detuvo. Intenta de nuevo.', esPendienteLocal(e) ? 'info' : 'error', 9000); });
         });
       });
       /* Papelera de productos + descuentos */
@@ -1688,7 +1700,7 @@
             await api.audit('inventario.recuperar', b.getAttribute('data-inv-restore'));
             api.toast('Producto recuperado.', 'ok');
             api.openSection('inventario');
-          }).catch(function (e) { api.toast('No se pudo recuperar: ' + (e.message || e), 'error', 8000); });
+          }).catch(function (e) { api.toast(esPendienteLocal(e) ? MSG_PENDIENTE_LOCAL : 'No se pudo recuperar. Intenta de nuevo.', esPendienteLocal(e) ? 'info' : 'error', 8000); });
         });
       });
       extra.querySelectorAll('[data-inv-desc]').forEach(function (b) {
