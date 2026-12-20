@@ -449,7 +449,7 @@ test('políticas (DOM): con el idioma en inglés, privacidad.html sale en inglé
     const { document } = dom.window;
     try {
         await sleep(1500);
-        assert.equal(document.title, 'Privacy Policy | Goat Style Salon');
+        assert.equal(document.title, 'Privacy Policy | Goat Style Salón');
         assert.match(document.querySelector('h1').textContent, /Privacy Policy/);
         const body = document.body.textContent;
         assert.match(body, /What information we collect/);

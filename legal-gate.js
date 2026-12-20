@@ -1,4 +1,4 @@
-// Puerta legal de GOAT Style Salon (PR #22).
+// Puerta legal de GOAT Style Salón (PR #22).
 // Si el interruptor require_reaccept de legal_settings está activo y la
 // versión aceptada en este dispositivo es menor que la versión vigente de
 // los documentos legales, muestra un modal bloqueante que solo se cierra

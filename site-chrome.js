@@ -37,7 +37,7 @@
         },
         en: {
             home: 'Home', services: 'Services', book: 'Book', barbers: 'Barbers', news: 'News', contact: 'Contact',
-            settings: 'Settings', bookNow: 'Book now', back: 'Back to', goHome: 'Goat Style Salon, go to home page',
+            settings: 'Settings', bookNow: 'Book now', back: 'Back to', goHome: 'Goat Style Salón, go to home page',
             tabHome: 'Home', tabServices: 'Services', tabBooking: 'Booking', tabMyBooking: 'My booking', tabNews: 'News', tabSettings: 'Settings', tabBarbers: 'Barbers',
             footerAbout: 'Cuts, color, treatments and a VIP experience designed to make every visit feel special.',
             footerNews: 'Barbershop news', footerSupport: 'Contact and support', legal: 'Legal', cookiePrefs: 'Cookie preferences',
@@ -216,7 +216,7 @@
         const header = document.createElement('header');
         header.className = 'site-header';
         header.innerHTML = `
-            <a class="site-header-logo" href="index.html">GOAT STYLE SALON</a>
+            <a class="site-header-logo" href="index.html">GOAT STYLE SALÓN</a>
             <nav aria-label="${t('mainMenu')}">
                 <ul class="site-header-links">
                     ${navLinks.map(link => `<li><a href="${link.href}" class="${link.match.includes(page) ? 'active' : ''}" ${link.match.includes(page) ? 'aria-current="page"' : ''}>${link.label}</a></li>`).join('')}
@@ -241,7 +241,7 @@
             ${parent ? `<a class="site-mobilebar-btn" href="${parent.href}" aria-label="${t('back')} ${parent.label}"><i class="fas fa-chevron-left"></i></a>` : ''}
             <a class="site-mobilebar-brand" href="index.html" aria-label="${t('goHome')}">
                 <img src="${LOGO}" alt="">
-                <span>GOAT STYLE SALON</span>
+                <span>GOAT STYLE SALÓN</span>
             </a>
             <a class="site-mobilebar-btn site-header-bell" href="notificaciones.html" aria-label="${t('notifications')}"><i class="fas fa-bell"></i><span class="site-bell-badge" data-bell-badge hidden></span></a>
             <a class="site-mobilebar-btn" href="index.html" aria-label="${t('home')}"><i class="fas fa-house"></i></a>
@@ -292,7 +292,7 @@
         modal.setAttribute('aria-labelledby', 'site-lang-title');
         modal.innerHTML = `
             <div class="site-lang-card">
-                <img class="site-lang-logo" src="${LOGO}" alt="Goat Style Salon">
+                <img class="site-lang-logo" src="${LOGO}" alt="Goat Style Salón">
                 <h2 id="site-lang-title">Escoge tu idioma · Choose your language</h2>
                 <p>Puedes cambiarlo después en Configuración.<br>You can change it later in Settings.</p>
                 <div class="site-lang-options">
@@ -335,7 +335,7 @@
 
     function renderFooters() {
         const year = String(new Date().getFullYear());
-        const name = (window.GabyLegal && window.GabyLegal.value('tradeName')) || 'Goat Style Salon';
+        const name = (window.GabyLegal && window.GabyLegal.value('tradeName')) || 'Goat Style Salón';
         document.querySelectorAll('[data-site-footer]').forEach(footer => {
             footer.className = 'site-footer';
             footer.innerHTML = `

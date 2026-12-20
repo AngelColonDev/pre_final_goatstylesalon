@@ -24,8 +24,10 @@
 //     para adultos, sello MENOR DE EDAD en perfil y panel con ⓘ al
 //     Protocolo de menores, y la migración 20261210060000 que lleva la
 //     edad a la ficha que lee el panel.
-//  8. Botón «Soy {nombre}» de reserva rápida: rellena servicio de siempre,
-//     barbero, nombre y correo y deja al cliente en fecha y hora.
+//  8. (v76, 2026-12-20) El botón de reserva rápida con el nombre de la
+//     cuenta y la caja de sugerencia con llenado en un toque se ELIMINARON
+//     por orden de Ángel: cada cual llena su información. Las pruebas de
+//     esta sección afirman su ausencia y el flujo manual completo.
 //  9. Políticas: avisos de menores con las reglas de alcohol e ID, fila de
 //     bebidas en la Política de Reservaciones y textos sin el resumen.
 // 10. sw.js en v55 con las fotos de la guía y el protocolo en caché.
@@ -98,7 +100,7 @@ test('reserva: el «Resumen antes de confirmar» desapareció y la aceptación s
     const widget = read('booking-widget.js');
     assert.equal(/bookingSummaryHtml|booking-summary/.test(widget), false, 'El widget ya no pinta el bloque');
     assert.match(widget, /id="bw-agree"/, 'La casilla de aceptación de términos sigue en el paso de revisión');
-    assert.match(widget, /agreeText: 'He revisado la fecha, hora, servicio, precio y política de cancelación/, 'El texto de aceptación sigue igual');
+    assert.match(widget, /agreeText: 'He revisado la fecha, hora, servicio y precio de esta reservación, y acepto los/, 'El texto de aceptación es el de la v73 (fix B: términos, políticas y normas del local con enlace)');
     // Los textos que lo mencionaban se ajustaron (policies ES/EN).
     assert.equal(/aparece resumida en el formulario|appears in summary form in the booking form/.test(read('policies.html') + read('legal-i18n.js')), false, 'Ningún texto promete ya el resumen en el formulario');
     assert.match(read('policies.html'), /Es tu responsabilidad leer estas políticas antes de confirmar tu cita/);
@@ -246,16 +248,16 @@ test('protocolo de menores: la página existe con las reglas del dueño, en ES y
 });
 
 // ---------------------------------------------------------------------------
-// 8) Reserva rápida «Soy {nombre}» (estructural; el flujo va en DOM)
+// 8) v76: fuera el atajo de identidad «Soy {nombre}» y la caja «Usar mis
+// datos» (Ángel, 2026-12-20). Cada cual llena su información.
 // ---------------------------------------------------------------------------
-test('reserva rápida: el botón «Soy {nombre}» existe en el paso 1 del widget', () => {
+test('v76: la reserva no tiene botón «Soy…» ni sugerencia de cuenta con llenado', () => {
     const widget = read('booking-widget.js');
-    assert.match(widget, /data-quick-book/, 'El botón de reserva rápida existe');
-    assert.match(widget, /quickBookBtn: 'Soy \{name\}'/, 'Texto ES «Soy {name}»');
-    assert.match(widget, /quickBookBtn: "I'm \{name\}"/, 'Texto EN');
-    assert.match(widget, /view\.quickApplied = true/, 'Aplicar la reserva rápida se marca para no repetir la sugerencia');
-    assert.match(widget, /account\.lastService/, 'Usa el servicio de siempre de la cuenta');
-    assert.match(widget, /account\.preferredBarber/, 'Usa el barbero preferido de la cuenta');
+    assert.ok(!widget.includes('data-quick-book'), 'No queda el botón de reserva rápida');
+    assert.ok(!widget.includes('quickBook'), 'No quedan textos de reserva rápida');
+    assert.ok(!widget.includes('data-use-account'), 'No queda el botón «Usar mis datos»');
+    assert.ok(!widget.includes('accountSuggest'), 'No quedan textos de la sugerencia de cuenta');
+    assert.ok(!widget.includes('bw-account-suggest'), 'No queda la caja de sugerencia');
 });
 
 // ---------------------------------------------------------------------------
@@ -270,7 +272,7 @@ test('políticas: menores, alcohol e ID quedan escritos en avisos y reservacione
     assert.match(i18n, /avS5E: "Minors cannot order alcoholic drinks/, 'Avisos EN: alcohol y menores');
     assert.match(i18n, /avS5F: "If an adult orders an alcoholic drink, they must present their ID on arrival/, 'Avisos EN: ID al llegar');
     assert.match(read('policies.html'), /data-i18n="polSumDrink"/, 'Reservaciones: fila de bebidas (ES)');
-    assert.match(i18n, /polSumDrink: "The courtesy drink is optional/, 'Reservaciones: fila de bebidas (EN)');
+    assert.match(i18n, /polSumDrink: "The drink is optional: if you pick one, its price is added to your appointment total/, 'Reservaciones: fila de bebidas (EN)');
 });
 
 // ---------------------------------------------------------------------------
@@ -422,6 +424,13 @@ function seedAccount(window, { birthDate = '', name = 'Angel Colon', email = 'an
     };
 }
 
+// jsdom no implementa window.matchMedia (los navegadores reales sí) y el
+// carrusel de barberos del widget lo consulta al cargar: sin este relleno,
+// SOLO en las pruebas del widget, el script se detiene antes de montar.
+function polyfillMatchMedia(window) {
+    window.matchMedia = query => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+}
+
 // --- 1) DOM: «Ocultar mis citas» oculta y vuelve a mostrar -------------------
 test('perfil (DOM): «Ver todas mis citas» muestra y «Ocultar mis citas» oculta de verdad', { skip: domSkip, timeout: 60000 }, async () => {
     const dom = await loadPage('profile.html', w => seedAccount(w, {}));
@@ -564,42 +573,67 @@ test('instalar (DOM): la guía muestra los 5 pasos, avanza sola, pausa al tocar 
 });
 
 // --- 8+7) DOM: reserva rápida y bebidas según la edad -------------------------
-async function driveWidgetToReview(dom, firstName = 'Angel') {
+// v76: el camino a revisión es el flujo normal, a mano — servicio,
+// barbero, fecha y hora — y en «Tus datos» la persona escribe su nombre y
+// su correo (llegan vacíos aunque haya cuenta recordada en el dispositivo).
+async function driveWidgetToReview(dom) {
     const { document } = dom.window;
-    const quick = await until(() => document.querySelector('#booking-widget [data-quick-book]'));
-    assert.ok(quick, 'El botón «Soy …» aparece con cuenta recordada');
-    assert.match(quick.textContent, new RegExp(`Soy ${firstName}`), `El botón dice «Soy ${firstName}» (primer nombre de la cuenta)`);
-    click(dom.window, quick);
-    // Con barbero preferido compatible cae directo en fecha y hora; si no,
-    // pasa por el paso de barbero.
-    const timeBtn = await until(() => document.querySelector('#booking-widget [data-time]:not([disabled])'), 60);
-    if (!timeBtn) {
-        const barberBtn = await until(() => document.querySelector('#booking-widget [data-barber]'), 24);
-        assert.ok(barberBtn, 'Si pide barbero, se puede escoger');
-        click(dom.window, barberBtn);
-    }
+    const account = JSON.parse(dom.window.localStorage.getItem('gs_my_account') || '{}');
+    const service = await until(() => document.querySelector('#booking-widget [data-service="Classic Cut"]'));
+    assert.ok(service, 'Está el servicio Classic Cut');
+    assert.equal(document.querySelector('#booking-widget [data-quick-book]'), null, 'No aparece el botón «Soy …» aunque haya cuenta recordada');
+    service.checked = true;
+    service.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+    click(dom.window, document.querySelector('#booking-widget [data-next]'));
+    const barberBtn = await until(() => document.querySelector('#booking-widget [data-barber]'));
+    assert.ok(barberBtn, 'Se puede escoger barbero');
+    click(dom.window, barberBtn);
     const time = await until(() => document.querySelector('#booking-widget [data-time]:not([disabled])'), 60);
     assert.ok(time, 'Hay horas disponibles para escoger');
     click(dom.window, time);
-    const next = await until(() => { const b = document.querySelector('#booking-widget [data-next]'); return b && !b.disabled ? b : null; });
+    const next = await until(() => document.querySelector('#booking-widget [data-next]'));
+    assert.ok(next, 'El paso de fecha y hora tiene su botón «Continuar»');
     click(dom.window, next);
     const nameInput = await until(() => document.getElementById('bw-name'));
-    assert.ok(nameInput, 'Se llega al paso de revisión');
+    assert.ok(nameInput, 'Se llega al bloque de tus datos');
+    assert.equal(nameInput.value, '', 'El nombre llega vacío: nadie lo llena por la persona');
+    assert.equal(document.getElementById('bw-email').value, '', 'El correo llega vacío: nadie lo llena por la persona');
+    const typeIn = (el, v) => { el.value = v; el.dispatchEvent(new dom.window.Event('input', { bubbles: true })); };
+    if (account.name) typeIn(nameInput, account.name);
+    if (account.email) typeIn(document.getElementById('bw-email'), account.email);
     return document;
 }
 
-test('reserva (DOM): «Soy Angel» rellena sus datos y lo deja en fecha y hora; sin resumen previo a confirmar', { skip: domSkip, timeout: 90000 }, async () => {
-    const dom = await loadPage('booking.html', w => seedAccount(w, { birthDate: yearsAgo(30) }));
+// La persona escribe su cumpleaños en el bloque opcional (así la edad se
+// verifica en este dispositivo sin ningún atajo de identidad).
+async function fillBirthDate(dom) {
+    const { document } = dom.window;
+    const account = JSON.parse(dom.window.localStorage.getItem('gs_my_account') || '{}');
+    if (!account.birthDate) return;
+    click(dom.window, document.querySelector('#booking-widget [data-more-toggle]'));
+    const birth = document.getElementById('bw-birthdate');
+    assert.ok(birth, 'El campo de cumpleaños existe en el bloque opcional');
+    birth.value = account.birthDate;
+    birth.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+}
+
+test('reserva (DOM): sin atajos de identidad — la persona escribe sus datos; sin resumen previo a confirmar', { skip: domSkip, timeout: 90000 }, async () => {
+    const dom = await loadPage('booking.html', w => { polyfillMatchMedia(w); seedAccount(w, { birthDate: yearsAgo(30) }); });
     const { document } = dom.window;
     try {
         await driveWidgetToReview(dom);
-        assert.equal(document.getElementById('bw-name').value, 'Angel Colon', 'El nombre se rellenó solo');
-        assert.equal(document.getElementById('bw-email').value, 'angel@ejemplo.com', 'El correo se rellenó solo');
-        assert.match(document.querySelector('#booking-widget').textContent, /Classic Cut/, 'El servicio de siempre quedó escogido');
+        assert.equal(document.getElementById('bw-name').value, 'Angel Colon', 'El nombre es el que la persona escribió');
+        assert.equal(document.getElementById('bw-email').value, 'angel@ejemplo.com', 'El correo es el que la persona escribió');
+        assert.match(document.querySelector('#booking-widget').textContent, /Classic Cut/, 'El servicio escogido a mano quedó en el resumen');
+        await fillBirthDate(dom);
         assert.equal(document.querySelector('#booking-widget .booking-summary'), null, 'No hay bloque «Resumen antes de confirmar»');
-        assert.ok(document.getElementById('bw-agree'), 'La aceptación de términos sigue presente');
-        // Adulto: el alcohol está disponible y al escogerlo sale el aviso de ID.
-        const beer = document.querySelector('[data-drink="Cerveza"]');
+        // La aceptación vive en el paso de revisión (v73: el asistente
+        // original restaurado), junto a los datos y la bebida.
+        const agreeBox = await until(() => document.getElementById('bw-agree'));
+        assert.ok(agreeBox, 'La aceptación de términos sigue presente');
+        // Adulto: en el paso de revisión la bebida está disponible; al
+        // escoger alcohol sale el aviso de ID.
+        const beer = await until(() => document.querySelector('[data-drink="Cerveza"]'));
         assert.ok(beer && !beer.disabled, 'Un adulto SÍ puede escoger la cerveza');
         beer.checked = true;
         beer.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
@@ -610,11 +644,19 @@ test('reserva (DOM): «Soy Angel» rellena sus datos y lo deja en fecha y hora; 
 });
 
 test('reserva (DOM): un menor tiene el alcohol bloqueado con su aviso, y puede reservar sin alcohol', { skip: domSkip, timeout: 90000 }, async () => {
-    const dom = await loadPage('booking.html', w => seedAccount(w, { birthDate: yearsAgo(15), name: 'Nino Prueba', email: 'nino@ejemplo.com' }));
+    const dom = await loadPage('booking.html', w => { polyfillMatchMedia(w); seedAccount(w, { birthDate: yearsAgo(15), name: 'Nino Prueba', email: 'nino@ejemplo.com' }); });
     const { document } = dom.window;
     try {
-        await driveWidgetToReview(dom, 'Nino');
-        const beer = document.querySelector('[data-drink="Cerveza"]');
+        await driveWidgetToReview(dom);
+        // La bebida vive en el paso de revisión (v73). El menor marca la
+        // cerveza y luego escribe su cumpleaños: al saber su edad, el
+        // sistema le quita el alcohol y repinta con el bloqueo y el aviso.
+        const beerFirst = await until(() => document.querySelector('[data-drink="Cerveza"]'));
+        assert.ok(beerFirst && !beerFirst.disabled, 'Sin fecha escrita aún no se asume la edad');
+        beerFirst.checked = true;
+        beerFirst.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+        await fillBirthDate(dom);
+        const beer = await until(() => document.querySelector('[data-drink="Cerveza"]'));
         const whisky = document.querySelector('[data-drink="Whisky"]');
         assert.ok(beer && beer.disabled, 'La cerveza queda bloqueada para el menor');
         assert.ok(whisky && whisky.disabled, 'El whisky queda bloqueado para el menor');

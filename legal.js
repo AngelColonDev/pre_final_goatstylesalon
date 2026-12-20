@@ -18,7 +18,7 @@
         effectiveDate: '19 de diciembre de 2026',
 
         legalName: 'Gabriel Andrés Ortiz',
-        tradeName: 'Goat Style Salon',
+        tradeName: 'Goat Style Salón',
         owner: 'Gabriel Andrés Ortiz',
         address: 'Barranquitas, Puerto Rico',
         municipality: 'Barranquitas',

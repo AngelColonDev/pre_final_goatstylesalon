@@ -1,4 +1,4 @@
-/* soporte-secciones.js — Centro de Soporte Técnico · GOAT Style Salon
+/* soporte-secciones.js — Centro de Soporte Técnico · GOAT Style Salón
    Las 13 secciones del panel Super Admin. Se carga DESPUÉS de soporte-core.js
    y se registra en window.GOATSupport. Sin core (p. ej. jsdom) solo expone
    window.GOATSupportSections._test con los helpers puros. */

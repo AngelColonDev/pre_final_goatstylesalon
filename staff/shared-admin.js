@@ -703,7 +703,7 @@
                 <aside class="sidebar">
                     <div class="brand-block">
                         <img class="brand-logo" src="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png" alt="Logo GOAT Style Salón">
-                        <h1>${config.role === 'darialex' ? 'Darialex Style' : 'Goat Style Salon'}</h1>
+                        <h1>${config.role === 'darialex' ? 'Darialex Style' : 'Goat Style Salón'}</h1>
                         <p>${config.title}</p>
                     </div>
                     <nav class="side-nav" aria-label="Menú del panel">

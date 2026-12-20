@@ -743,7 +743,12 @@
     }
 
     // ---------------------------------------------------------------------
-    // CALENDARIO (dia / semana / mes)
+    // CALENDARIO tipo Booksy (v76, 2026-12-20, a petición de los barberos):
+    // franja de días de la semana arriba (LUN a DOM, hoy marcado y día
+    // seleccionado resaltado) y las citas del día seleccionado como bloques
+    // en una columna vertical de horas que se recorre HACIA ABAJO. Los
+    // colores son los de siempre (las clases ap-s-* por estado no cambian);
+    // solo cambia la forma. Tocar un bloque abre el detalle de la cita.
     // ---------------------------------------------------------------------
     function renderCalendar(ctx) {
         const db = ctx.getDb();
@@ -751,64 +756,95 @@
         const barberFilter = isBarberRole(ctx) ? ctx.config.role : ui.calBarber;
         const list = scopedAppointments(ctx).filter(a => barberFilter === 'all' || a.barber === barberFilter);
         const base = B().parseKey(ui.calDate);
-        let title = '';
-        let body = '';
-        const eventBtn = a => `<button type="button" class="ap-event ap-s-${a.status}" data-open="${a.code}"><strong>${timeOf(a)} · ${esc(a.client)}</strong><span>${esc(a.service)} · ${B().appointmentDuration(a, db)} min</span><span>${esc(ctx.barberName(a.barber))}</span><em class="ap-event-status">${esc(B().statusLabel(a.status))}</em>${transferEventLabel(ctx, a)}</button>`;
-        const blocksHtml = key => db.timeBlocks.filter(bl => (barberFilter === 'all' || bl.barberId === barberFilter || bl.barberId === 'all') && key >= bl.startDate && key <= (bl.endDate || bl.startDate))
-            .map(bl => `<div class="ap-event ap-block-event"><strong>${bl.allDay ? 'Todo el día' : `${B().formatTime(bl.startTime)}–${B().formatTime(bl.endTime)}`}</strong><span>${esc(bl.reason || 'Bloqueado')} · ${esc(ctx.barberName(bl.barberId))}</span></div>`).join('');
-        const dayList = key => list.filter(a => dayOf(a) === key).sort((a, b) => String(a.dateTime).localeCompare(String(b.dateTime)));
-
-        if (ui.calView === 'day') {
-            title = B().formatDate(ui.calDate, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-            const items = dayList(ui.calDate);
-            body = `${blocksHtml(ui.calDate)}${items.length ? `<div class="ap-day-list">${items.map(a => `<div class="ap-day-row"><time>${timeOf(a)}</time>${eventBtn(a)}</div>`).join('')}</div>` : '<div class="empty">Sin citas este día.</div>'}`;
-        } else if (ui.calView === 'week') {
-            const start = B().addDays(base, -base.getDay());
-            const days = Array.from({ length: 7 }, (_, i) => B().dateKey(B().addDays(start, i)));
-            title = `Semana del ${B().formatDate(days[0], { day: 'numeric', month: 'short' })} al ${B().formatDate(days[6], { day: 'numeric', month: 'short', year: 'numeric' })}`;
-            body = `<div class="ap-week">${days.map(key => `<div class="ap-day-col ${key === today() ? 'today' : ''}"><h4>${B().formatDate(key, { weekday: 'short', day: 'numeric' })}</h4>${blocksHtml(key)}${dayList(key).map(eventBtn).join('') || '<div class="item-meta">—</div>'}</div>`).join('')}</div>`;
-        } else {
-            const first = new Date(base.getFullYear(), base.getMonth(), 1);
-            const start = B().addDays(first, -first.getDay());
-            title = base.toLocaleDateString('es-PR', { month: 'long', year: 'numeric' });
-            const cells = Array.from({ length: 42 }, (_, i) => B().addDays(start, i));
-            body = `<div class="ap-month">${['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'].map(d => `<div class="ap-dow">${d}</div>`).join('')}${cells.map(date => {
-                const key = B().dateKey(date);
-                const items = dayList(key);
-                return `<button type="button" class="ap-month-cell ${date.getMonth() !== base.getMonth() ? 'other' : ''} ${key === today() ? 'today' : ''}" data-day="${key}"><b>${date.getDate()}</b>${items.slice(0, 3).map(a => `<span class="ap-dot ap-status ap-s-${a.status}" style="display:block;">${timeOf(a)} ${esc(a.client.split(' ')[0])}</span>`).join('')}${items.length > 3 ? `<span class="ap-dot">+${items.length - 3} más</span>` : ''}</button>`;
-            }).join('')}</div>`;
-        }
+        const monday = B().addDays(base, -((base.getDay() + 6) % 7));
+        const weekKeys = Array.from({ length: 7 }, (_, i) => B().dateKey(B().addDays(monday, i)));
+        const DOW = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'];
+        const items = list.filter(a => dayOf(a) === ui.calDate).sort((a, b) => String(a.dateTime).localeCompare(String(b.dateTime)));
+        const blocks = (db.timeBlocks || []).filter(bl => (barberFilter === 'all' || bl.barberId === barberFilter || bl.barberId === 'all') && ui.calDate >= bl.startDate && ui.calDate <= (bl.endDate || bl.startDate));
+        const minsOf = a => { const t = String(a.dateTime).slice(11, 16).split(':'); return Number(t[0]) * 60 + Number(t[1] || 0); };
+        const endOf = a => minsOf(a) + (B().appointmentDuration(a, db) || 0);
+        const hmToMin = hm => { const t = String(hm || '').split(':'); return t.length === 2 ? Number(t[0]) * 60 + Number(t[1] || 0) : null; };
+        let startMin = 8 * 60, endMin = 21 * 60;
+        items.forEach(a => { startMin = Math.min(startMin, Math.floor(minsOf(a) / 60) * 60); endMin = Math.max(endMin, Math.ceil(endOf(a) / 60) * 60); });
+        blocks.forEach(bl => {
+            const s = hmToMin(bl.startTime), e = hmToMin(bl.endTime);
+            if (s !== null) startMin = Math.min(startMin, Math.floor(s / 60) * 60);
+            if (e !== null) endMin = Math.max(endMin, Math.ceil(e / 60) * 60);
+        });
+        const HOUR = 64; // px por hora en la columna vertical
+        const totalH = (endMin - startMin) / 60 * HOUR;
+        const topOf = m => Math.round((m - startMin) / 60 * HOUR);
+        // Carriles para citas que se cruzan (p. ej. dos barberos a la misma
+        // hora con el filtro en «todos»): se reparten el ancho de la columna.
+        const placed = [];
+        const lanes = items.map(a => {
+            const s = minsOf(a), e = Math.max(endOf(a), s + 15);
+            let lane = 0;
+            while (placed.some(p => p.lane === lane && s < p.end && e > p.start)) lane++;
+            placed.push({ lane, start: s, end: e });
+            return lane;
+        });
+        const laneTotals = items.map((a, i) => {
+            const s = minsOf(a), e = Math.max(endOf(a), s + 15);
+            let total = 1;
+            placed.forEach(p => { if (s < p.end && e > p.start) total = Math.max(total, p.lane + 1); });
+            return total;
+        });
+        const fmtMin = m => B().formatTime(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+        const eventHtml = (a, i) => {
+            const s = minsOf(a), e = Math.max(endOf(a), s + 15);
+            const lane = lanes[i], total = laneTotals[i];
+            const pos = total > 1 ? `left:calc(${lane * 100 / total}% + 2px);width:calc(${100 / total}% - 4px);` : 'left:2px;right:2px;';
+            return `<button type="button" class="ap-event ap-tl-event ap-s-${a.status}" data-open="${a.code}" style="top:${topOf(s)}px;height:${Math.max(topOf(e) - topOf(s), 30)}px;${pos}"><strong>${fmtMin(s)} – ${fmtMin(e)} · ${esc(a.client)}</strong><span>${esc(a.service)} · ${esc(ctx.barberName(a.barber))}</span><em class="ap-event-status">${esc(B().statusLabel(a.status))}</em>${transferEventLabel(ctx, a)}</button>`;
+        };
+        const blockHtml = bl => {
+            if (bl.allDay) return `<div class="ap-event ap-block-event"><strong>Todo el día</strong><span>${esc(bl.reason || 'Bloqueado')} · ${esc(ctx.barberName(bl.barberId))}</span></div>`;
+            const s = hmToMin(bl.startTime), e = hmToMin(bl.endTime);
+            if (s === null || e === null) return '';
+            return `<div class="ap-event ap-block-event ap-tl-event" style="top:${topOf(s)}px;height:${Math.max(topOf(e) - topOf(s), 24)}px;left:2px;right:2px;"><strong>${B().formatTime(bl.startTime)}–${B().formatTime(bl.endTime)}</strong><span>${esc(bl.reason || 'Bloqueado')} · ${esc(ctx.barberName(bl.barberId))}</span></div>`;
+        };
+        const hoursHtml = Array.from({ length: (endMin - startMin) / 60 + 1 }, (_, i) => startMin + i * 60)
+            .map(m => `<div class="ap-tl-hour" style="top:${topOf(m)}px"><span>${fmtMin(m)}</span></div>`).join('');
+        const allDayBlocks = blocks.filter(bl => bl.allDay).map(blockHtml).join('');
+        const timedBlocks = blocks.filter(bl => !bl.allDay).map(blockHtml).join('');
+        const weekTitle = `Semana del ${B().formatDate(weekKeys[0], { day: 'numeric', month: 'short' })} al ${B().formatDate(weekKeys[6], { day: 'numeric', month: 'short', year: 'numeric' })}`;
+        const dayTitle = B().formatDate(ui.calDate, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
         content().innerHTML = `
             <section class="card">
                 <div class="ap-cal-head">
-                    <div class="ap-chips">${[['day', 'Día'], ['week', 'Semana'], ['month', 'Mes']].map(([id, label]) => `<button class="ap-chip ${ui.calView === id ? 'active' : ''}" data-view="${id}">${label}</button>`).join('')}</div>
-                    <h3>${esc(title)}</h3>
                     <div class="ap-chips">
-                        <button class="ap-chip" data-nav="-1" aria-label="Anterior"><i class="fas fa-chevron-left"></i></button>
+                        <button class="ap-chip" data-nav="-7" aria-label="Semana anterior"><i class="fas fa-chevron-left"></i></button>
                         <button class="ap-chip" data-nav="0">Hoy</button>
-                        <button class="ap-chip" data-nav="1" aria-label="Siguiente"><i class="fas fa-chevron-right"></i></button>
+                        <button class="ap-chip" data-nav="7" aria-label="Semana siguiente"><i class="fas fa-chevron-right"></i></button>
                     </div>
+                    <h3 style="text-transform:capitalize;">${esc(dayTitle)}</h3>
+                    <span class="item-meta">${esc(weekTitle)}</span>
+                </div>
+                <div class="ap-weekstrip" role="tablist" aria-label="Días de la semana">
+                    ${weekKeys.map((key, i) => `<button type="button" class="ap-wday ${key === ui.calDate ? 'selected' : ''} ${key === today() ? 'today' : ''}" data-wday="${key}" role="tab" aria-selected="${key === ui.calDate}"><span>${DOW[i]}</span><b>${Number(key.slice(8, 10))}</b></button>`).join('')}
                 </div>
                 <div class="ap-toolbar">
                     ${!isBarberRole(ctx) ? `<select class="form-input" id="ap-cal-barber">${barberOptions(ctx, ui.calBarber, true)}</select>` : ''}
                     <button class="btn btn-primary" type="button" data-new>+ Nueva cita</button>
                 </div>
-                ${body}
+                ${allDayBlocks ? `<div class="ap-allday">${allDayBlocks}</div>` : ''}
+                <div class="ap-tl" style="height:${totalH + 2}px">
+                    ${hoursHtml}
+                    ${timedBlocks}
+                    ${items.map(eventHtml).join('')}
+                </div>
+                ${items.length ? '' : '<div class="empty">Sin citas este día.</div>'}
                 <div class="ap-legend">${['APROBADA', 'PENDIENTE', 'COMPLETADA', 'CANCELADA', 'NO_SHOW'].map(statusBadge).join('')}</div>
             </section>
         `;
         bindCommon(ctx);
-        content().querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { ui.calView = b.dataset.view; renderCalendar(ctx); }));
+        content().querySelectorAll('[data-wday]').forEach(b => b.addEventListener('click', () => { ui.calDate = b.dataset.wday; renderCalendar(ctx); }));
         content().querySelectorAll('[data-nav]').forEach(b => b.addEventListener('click', () => {
             const step = Number(b.dataset.nav);
-            if (!step) ui.calDate = today();
-            else if (ui.calView === 'day') ui.calDate = B().dateKey(B().addDays(base, step));
-            else if (ui.calView === 'week') ui.calDate = B().dateKey(B().addDays(base, step * 7));
-            else ui.calDate = B().dateKey(new Date(base.getFullYear(), base.getMonth() + step, 1));
+            ui.calDate = !step ? today() : B().dateKey(B().addDays(base, step));
             renderCalendar(ctx);
         }));
-        content().querySelectorAll('[data-day]').forEach(b => b.addEventListener('click', () => { ui.calDate = b.dataset.day; ui.calView = 'day'; renderCalendar(ctx); }));
         content().querySelector('#ap-cal-barber')?.addEventListener('change', e => { ui.calBarber = e.target.value; renderCalendar(ctx); });
     }
 

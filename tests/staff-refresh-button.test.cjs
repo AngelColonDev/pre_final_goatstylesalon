@@ -73,12 +73,12 @@ test('panel: el auto-refresco silencioso de 10 segundos sigue intacto', () => {
     assert.match(js, /Auto-actualización SILENCIOSA cada 10 segundos/, 'Y su comentario de la ronda del 2026-12-09');
 });
 
-test('panel: estilos del botón móvil y de deshabilitado, y sw.js en v56', () => {
+test('panel: estilos del botón móvil y de deshabilitado, y sw.js en v76', () => {
     const css = read('staff/shared-admin.css');
     assert.match(css, /\.mobile-bar-refresh\s*\{/, 'Existe el estilo del botón compacto de la barra móvil');
     assert.match(css, /212, 175, 55/, 'El marco es dorado (#d4af37), como el resto del panel');
     assert.match(css, /\.panel-refresh-btn:disabled/, 'El botón se ve atenuado mientras actualiza');
-    assert.match(read('sw.js'), /const CACHE = 'goat-style-v56'/, 'Service worker en v56');
+    assert.match(read('sw.js'), /const CACHE = 'goat-style-v76'/, 'Service worker en v76');
 });
 
 // ---------------------------------------------------------------------------

@@ -59,8 +59,6 @@
             idText: 'Bebida alcohólica: debes ser mayor de edad (18+). Sube una foto de tu identificación.',
             idArrivalNote: 'Importante: al llegar a la barbería deberás presentar tu identificación para verificar tu edad. Sin identificación no se sirve la bebida alcohólica.',
             idUnknownAgeNote: 'No tenemos tu fecha de nacimiento: tu edad se verificará con tu identificación al llegar a la barbería. Trae tu ID: sin identificación no se sirve la bebida alcohólica.',
-            quickBookBtn: 'Soy {name}',
-            quickBookText: 'Reserva rápido: se llenan tu servicio de siempre, tu barbero, tu nombre y tu correo. Solo escoges la fecha y la hora.',
             idUpload: 'Subir identificación', idChange: 'Cambiar identificación',
             sumId: 'Identificación', sumIdAttached: 'Adjunta',
             toastIdRequired: 'Elegiste una bebida alcohólica: sube una foto de tu identificación (18+) para confirmar, o escoge otra bebida.',
@@ -68,10 +66,6 @@
             reviewTitle: 'Revisa tu cita',
             fullNameLabel: 'Nombre completo *', fullNamePlaceholder: 'Tu nombre y apellido',
             emailLabel: 'Correo electrónico *', emailHint: 'Te enviaremos la confirmación de tu cita a este correo.',
-            accountSuggest: '¿Eres {name}?',
-            accountSuggestText: 'Ya tienes tu cuenta con nosotros. Toca «Usar mis datos» y se llenan tu nombre y tu correo: solo te falta confirmar la cita.',
-            accountSuggestLast: 'La última vez pediste: {service}.',
-            accountUseBtn: 'Usar mis datos',
             moreTitle: 'Detalles adicionales (opcional)',
             moreHint: 'Nota para tu barbero, foto de referencia, foto de perfil y cumpleaños — solo si quieres.',
             profilePhotoLabel: 'Foto de perfil (opcional)',
@@ -158,8 +152,6 @@
             idText: 'Alcoholic drink: you must be of legal drinking age (18+). Upload a photo of your ID.',
             idArrivalNote: 'Important: when you arrive at the barbershop you must present your ID to verify your age. Without an ID, the alcoholic drink will not be served.',
             idUnknownAgeNote: 'We do not have your date of birth: your age will be verified with your ID when you arrive at the barbershop. Bring your ID: without it, the alcoholic drink will not be served.',
-            quickBookBtn: "I'm {name}",
-            quickBookText: 'Book fast: your usual service, your barber, your name and your email are filled in. You only pick the date and time.',
             idUpload: 'Upload ID', idChange: 'Change ID',
             sumId: 'ID', sumIdAttached: 'Attached',
             toastIdRequired: 'You picked an alcoholic drink: upload a photo of your ID (18+) to confirm, or choose another drink.',
@@ -167,10 +159,6 @@
             reviewTitle: 'Review your appointment',
             fullNameLabel: 'Full name *', fullNamePlaceholder: 'Your first and last name',
             emailLabel: 'Email *', emailHint: 'We will send your appointment confirmation to this email.',
-            accountSuggest: 'Is this you, {name}?',
-            accountSuggestText: 'You already have an account with us. Tap "Use my details" and your name and email are filled in: you only need to confirm the appointment.',
-            accountSuggestLast: 'Last time you booked: {service}.',
-            accountUseBtn: 'Use my details',
             moreTitle: 'Additional details (optional)',
             moreHint: 'Note for your barber, reference photo, profile photo and birthday — only if you like.',
             profilePhotoLabel: 'Profile photo (optional)',
@@ -254,7 +242,7 @@
     }
     // FormSpark: un formulario por barbero (ya existen y están verificados). El
     // aviso por correo llega al barbero de la cita y a angelcolonnegron@gmail.com,
-    // con el asunto "Nueva cita — GOAT Style Salon". Si un barbero no tiene
+    // con el asunto "Nueva cita — GOAT Style Salón". Si un barbero no tiene
     // formulario aquí, simplemente no se envía el correo.
     // Destinatarios de los avisos por correo de la reserva (Formspark).
     // Cada formulario le llega a SU barbero. Orden del dueño (2026-12-10): el
@@ -441,7 +429,6 @@
             .bw-time:hover { border-color: var(--bw-gold); }
             .bw-time.selected { background: linear-gradient(135deg, #f6dfa0 0%, #d4af37 62%, #87640f 100%); color: #111; border-color: transparent; }
             .bw-empty { border: 1px dashed rgba(212,175,55,.5); border-radius: 16px; padding: 1.2rem; display: grid; gap: .7rem; justify-items: start; background: rgba(212,175,55,.05); }
-            .bw-quick { display: grid; gap: .45rem; justify-items: start; border: 1px solid var(--bw-gold, #d4af37); background: rgba(212,175,55,.08); border-radius: 16px; padding: .9rem 1rem; margin-bottom: 1rem; }
             .bw-minor-note { border: 1px solid rgba(229,72,77,.55); background: rgba(229,72,77,.08); color: inherit; border-radius: 12px; padding: .7rem .85rem; font-size: .88rem; line-height: 1.5; }
             .bw-drink-blocked { opacity: .45; }
             .bw-id-arrival { display: block; margin-top: .5rem; font-weight: 700; }
@@ -508,10 +495,6 @@
             .bw-photo-preview { position: relative; width: 120px; height: 120px; border-radius: 14px; overflow: hidden; border: 1px solid var(--bw-line); }
             .bw-photo-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
             .bw-photo-preview button { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(0,0,0,.7); color: #fff; cursor: pointer; }
-            .bw-account { border: 1px solid rgba(212,175,55,.45); background: rgba(212,175,55,.08); border-radius: 14px; padding: .85rem 1rem; display: grid; gap: .5rem; }
-            .bw-account[hidden] { display: none; }
-            .bw-account strong { font-size: .92rem; }
-            .bw-account p { margin: 0; font-size: .84rem; line-height: 1.45; }
             @media (max-width: 560px) { .bw-summary div { grid-template-columns: 1fr; gap: .15rem; } .bw-actions .bw-btn { flex: 1 1 auto; } }
         `;
         document.head.appendChild(style);
@@ -558,8 +541,6 @@
             email: '',
             profilePhoto: '',
             birthDate: '',
-            accountFound: null,
-            quickApplied: false,
             drink: '',
             drinkIdPhoto: '',
             notes: '',
@@ -617,16 +598,15 @@
             return `<div class="bw-steps" aria-hidden="true">${labels.map((label, i) => `<span class="bw-step ${i < current ? 'done' : ''} ${i === current ? 'current' : ''}">${label}</span>`).join('')}</div>`;
         }
 
-        // Edad de quien reserva (v55): la fecha puede venir del campo de
-        // cumpleaños de este mismo paso, de la cuenta encontrada por correo
-        // o de la cuenta recordada en este dispositivo. Sin fecha no se
+        // Edad de quien reserva: la fecha viene del campo de cumpleaños de
+        // este mismo paso o, si la persona escribió el correo de su cuenta
+        // recordada en este dispositivo, de esa cuenta (solo para verificar
+        // la edad; nunca se llena ningún dato por ella). Sin fecha no se
         // asume nada: la edad se verifica con ID al llegar (ver idUnknownAgeNote).
         function bookerBirthDate() {
             if (view.birthDate) return view.birthDate;
-            if (view.accountFound && view.accountFound.birthDate) return view.accountFound.birthDate;
             const remembered = B().myAccount ? B().myAccount() : null;
             if (remembered && remembered.birthDate) {
-                if (view.quickApplied) return remembered.birthDate;
                 if (view.email && remembered.email === view.email.trim().toLowerCase()) return remembered.birthDate;
             }
             return '';
@@ -647,7 +627,6 @@
             const chosenBarber = view.barberId ? db.barbers.find(b => b.id === view.barberId) : null;
             root.innerHTML = `
                 ${stepsBar()}
-                ${(() => { const remembered = B().myAccount ? B().myAccount() : null; const first = remembered && remembered.name ? remembered.name.trim().split(/\s+/)[0] : ''; return first ? `<div class="bw-quick"><button class="bw-btn primary" type="button" data-quick-book><i class="fas fa-bolt" aria-hidden="true"></i> ${escapeHtml(t('quickBookBtn').replace('{name}', first))}</button><span class="bw-sub">${t('quickBookText')}</span></div>` : ''; })()}
                 <h3 class="bw-title">${t('servicesTitle')}</h3>
                 <p class="bw-sub">${t('servicesSub')}</p>
                 ${chosenBarber ? `<div class="bw-chosen"><span><i class="fas fa-user-check" aria-hidden="true"></i> ${t('barberChosenLabel')}: <strong>${escapeHtml(chosenBarber.alias || chosenBarber.name)}</strong></span><button type="button" data-clear-barber>${t('changeBarber')}</button></div>` : ''}
@@ -676,27 +655,6 @@
                     <button class="bw-btn primary" type="button" data-next ${selected.length ? '' : 'disabled'}>${t('continueBtn')} <i class="fas fa-arrow-right"></i></button>
                 </div>
             `;
-            // Reserva rápida «Soy {nombre}»: rellena servicio de siempre,
-            // barbero preferido, nombre, correo y cumpleaños de la cuenta
-            // recordada y deja al cliente en el paso de fecha y hora (si el
-            // barbero no ofrece ese servicio, cae al paso de barbero).
-            root.querySelector('[data-quick-book]')?.addEventListener('click', () => {
-                const account = B().myAccount ? B().myAccount() : null;
-                if (!account) return;
-                view.name = account.name || view.name;
-                view.email = account.email || view.email;
-                if (account.birthDate) view.birthDate = account.birthDate;
-                const usual = account.lastService ? B().findServices([account.lastService], db) : [];
-                if (usual.length) view.services = [usual[0].name];
-                if (account.preferredBarber && db.barbers.some(b => b.id === account.preferredBarber && b.active !== false)) {
-                    const offers = !view.services.length || B().barbersForServices(selectedServices()).some(b => b.id === account.preferredBarber);
-                    if (offers) view.barberId = account.preferredBarber;
-                }
-                view.quickApplied = true;
-                view.date = null;
-                view.time = null;
-                go(view.barberId ? 3 : view.services.length ? 2 : 1);
-            });
             root.querySelectorAll('[data-service]').forEach(input => input.addEventListener('change', () => {
                 const name = input.dataset.service;
                 view.services = input.checked ? [...view.services, name] : view.services.filter(s => s !== name);
@@ -868,7 +826,6 @@
                 <label class="bw-field">${t('fullNameLabel')}<input id="bw-name" type="text" maxlength="80" autocomplete="name" required placeholder="${t('fullNamePlaceholder')}" value="${escapeHtml(view.name)}"></label>
                 <label class="bw-field">${t('emailLabel')}<input id="bw-email" type="email" maxlength="120" autocomplete="email" inputmode="email" required placeholder="tu@correo.com" value="${escapeHtml(view.email)}" list="bw-email-suggestions"><span class="bw-sub">${t('emailHint')}</span></label>
                 ${(() => { const remembered = (B().myAccount ? B().myAccount() : null); return remembered ? `<datalist id="bw-email-suggestions"><option value="${escapeHtml(remembered.email)}">${escapeHtml(remembered.name)}</option></datalist>` : '<datalist id="bw-email-suggestions"></datalist>'; })()}
-                <div class="bw-account" id="bw-account-suggest" hidden></div>
                 <div class="bw-pay"><i class="fas fa-store" aria-hidden="true"></i><span><strong>${t('payInPersonStrong')}</strong> ${t('payReviewText')}</span></div>
                 ${vip ? `
                     <div class="bw-empty" style="justify-items:stretch;">
@@ -954,55 +911,11 @@
             root.querySelector('#bw-name').addEventListener('input', event => { view.name = event.target.value; });
             root.querySelector('#bw-email').addEventListener('input', event => { view.email = event.target.value; });
             root.querySelector('#bw-notes').addEventListener('input', event => { view.notes = event.target.value; });
-            // Sugerencia de su cuenta automática: al escribir un correo que ya
-            // tiene cuenta (en este dispositivo o en el servidor), se le
-            // OFRECE usar sus datos con un toque. Nunca se pre-llena solo:
-            // la persona decide si toca «Usar mis datos».
-            const suggestBox = root.querySelector('#bw-account-suggest');
-            const showSuggestion = account => {
-                view.accountFound = account || null;
-                if (!suggestBox) return;
-                // Con la reserva rápida («Soy…») ya aplicada, la sugerencia
-                // sería lo mismo otra vez: no se muestra.
-                if (account && view.quickApplied && view.email && account.email === view.email.trim().toLowerCase()) { suggestBox.hidden = true; suggestBox.innerHTML = ''; return; }
-                if (!account || !account.name) { suggestBox.hidden = true; suggestBox.innerHTML = ''; return; }
-                suggestBox.innerHTML = `
-                    <strong>${escapeHtml(t('accountSuggest').replace('{name}', account.name))}</strong>
-                    <p>${escapeHtml(t('accountSuggestText'))}${account.lastService ? ` ${escapeHtml(t('accountSuggestLast').replace('{service}', account.lastService))}` : ''}</p>
-                    <div><button class="bw-btn primary" type="button" data-use-account><i class="fas fa-user-check"></i> ${t('accountUseBtn')}</button></div>
-                `;
-                suggestBox.hidden = false;
-                suggestBox.querySelector('[data-use-account]').addEventListener('click', () => {
-                    view.name = account.name;
-                    view.email = account.email;
-                    const nameInput = root.querySelector('#bw-name');
-                    const emailInput = root.querySelector('#bw-email');
-                    if (nameInput) nameInput.value = account.name;
-                    if (emailInput) emailInput.value = account.email;
-                    suggestBox.hidden = true;
-                    suggestBox.innerHTML = '';
-                });
-            };
-            let suggestTimer = null;
-            const checkSuggestion = () => {
-                const emailInput = root.querySelector('#bw-email');
-                const email = emailInput ? emailInput.value.trim() : '';
-                if (!B().isValidEmail(email)) { showSuggestion(null); return; }
-                const local = (typeof B().accountSuggestion === 'function') ? B().accountSuggestion(email) : null;
-                if (local) { showSuggestion(local); return; }
-                if (window.GabyCloud && typeof window.GabyCloud.findClientAccount === 'function') {
-                    window.GabyCloud.findClientAccount(email).then(found => {
-                        const current = root.querySelector('#bw-email');
-                        if (current && current.value.trim().toLowerCase() === email.toLowerCase()) showSuggestion(found);
-                    }).catch(() => { /* sin conexión: simplemente no se sugiere */ });
-                }
-            };
-            root.querySelector('#bw-email').addEventListener('input', () => {
-                window.clearTimeout(suggestTimer);
-                suggestTimer = window.setTimeout(checkSuggestion, 450);
-            });
-            root.querySelector('#bw-email').addEventListener('change', checkSuggestion);
-            if (view.email) checkSuggestion();
+            // v76 (Ángel, 2026-12-20): fuera TODO atajo de identidad en la
+            // reserva — ni botón de reserva rápida con el nombre de la
+            // cuenta ni caja de sugerencia con llenado en un toque. Cada
+            // persona escribe su nombre y su correo; ningún dato se llena
+            // solo ni se ofrece llenarlo.
             // Datos opcionales: foto de perfil y cumpleaños (nunca requeridos).
             const profileInput = root.querySelector('#bw-profile-photo');
             if (profileInput) profileInput.addEventListener('change', async event => {
@@ -1372,7 +1285,7 @@
                 });
             }
             root.querySelector('[data-again]').addEventListener('click', () => {
-                Object.assign(view, { step: 1, services: [], barberId: null, date: null, time: null, result: null, notes: '', drink: '', drinkIdPhoto: '', referencePhoto: '', email: '', profilePhoto: '', birthDate: '', accountFound: null, quickApplied: false, moreOpen: false });
+                Object.assign(view, { step: 1, services: [], barberId: null, date: null, time: null, result: null, notes: '', drink: '', drinkIdPhoto: '', referencePhoto: '', email: '', profilePhoto: '', birthDate: '', moreOpen: false });
                 go(1);
             });
         }

@@ -1,5 +1,5 @@
 /* ============================================================================
-   Centro de Soporte Técnico — GOAT Style Salon (núcleo).
+   Centro de Soporte Técnico — GOAT Style Salón (núcleo).
    Es el Super Admin mejorado (reemplaza como entrada principal a
    super-admin.html del PR #18). Login SOLO con contraseña (patrón PR #21):
    check_login_allowed -> signInWithPassword -> profiles role='super_admin'

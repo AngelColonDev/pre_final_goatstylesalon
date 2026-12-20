@@ -524,7 +524,7 @@
         if (!start) return '';
         const end = new Date(start.getTime() + appointmentDuration(appointment, state) * 60000);
         const fmt = d => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
-        const q = `action=TEMPLATE&text=${encodeURIComponent(`Cita GOAT Style Salon — ${appointment.client} (${appointment.service})`)}&dates=${fmt(start)}/${fmt(end)}&details=${encodeURIComponent(`${appointment.service} con ${appointment.barberName || barberLabel(state, appointment.barber)} · Código ${appointment.code} · Pago presencial en la barbería.`)}&location=${encodeURIComponent('GOAT Style Salon, Barranquitas, Puerto Rico')}`;
+        const q = `action=TEMPLATE&text=${encodeURIComponent(`Cita GOAT Style Salón — ${appointment.client} (${appointment.service})`)}&dates=${fmt(start)}/${fmt(end)}&details=${encodeURIComponent(`${appointment.service} con ${appointment.barberName || barberLabel(state, appointment.barber)} · Código ${appointment.code} · Pago presencial en la barbería.`)}&location=${encodeURIComponent('GOAT Style Salón, Barranquitas, Puerto Rico')}`;
         return `https://calendar.google.com/calendar/render?${q}`;
     }
 
@@ -1000,7 +1000,7 @@
                     notify(state, {
                         audience: 'client', clientId: appointment.clientId, code, type: 'fidelidad',
                         title: clientText(state, '¡Ya eres cliente frecuente!', 'You are now a frequent client!'),
-                        body: clientText(state, `Completaste ${goal} visitas en GOAT Style Salón. ¡Gracias por tu confianza!`, `You completed ${goal} visits at GOAT Style Salon. Thank you for your trust!`)
+                        body: clientText(state, `Completaste ${goal} visitas en GOAT Style Salón. ¡Gracias por tu confianza!`, `You completed ${goal} visits at GOAT Style Salón. Thank you for your trust!`)
                     });
                 }
             }

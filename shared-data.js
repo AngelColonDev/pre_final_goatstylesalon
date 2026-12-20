@@ -23,7 +23,7 @@
             theme: 'dark',
             // Datos del negocio (Configuracion general del panel).
             business: {
-                name: 'Goat Style Salon',
+                name: 'Goat Style Salón',
                 logo: 'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png',
                 phone: '787-218-1068',
                 email: '',
@@ -476,8 +476,8 @@
         merged.discounts = state?.discounts || [];
         merged.loyaltyAccounts = state?.loyaltyAccounts || [];
         merged.clientChangeLog = state?.clientChangeLog || [];
-        // El nombre del negocio es Goat Style Salon (antes se guardaba "Gaby Style Barber Studio").
-        if (/gaby style/i.test(merged.settings.business.name || '')) merged.settings.business.name = 'Goat Style Salon';
+        // El nombre del negocio es Goat Style Salón (antes se guardaba "Gaby Style Barber Studio").
+        if (/gaby style/i.test(merged.settings.business.name || '')) merged.settings.business.name = 'Goat Style Salón';
         return removeClientAccountData(merged);
     }
 
@@ -626,7 +626,7 @@
     // Ubicación de la barbería: cuando tengas la dirección exacta, escribela en `address`
     // (y si quieres, las coordenadas). Los botones "Cómo llegar" de todo el sitio usan esto.
     const SHOP_LOCATION = {
-        name: 'Goat Style Salon',
+        name: 'Goat Style Salón',
         address: 'PR-156, Barranquitas, Puerto Rico',
         fallbackQuery: 'Barranquitas, Puerto Rico',
         lat: 18.189427,

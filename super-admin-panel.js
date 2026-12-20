@@ -1,5 +1,5 @@
 /* ============================================================================
-   Super Admin (PANEL) — GOAT Style Salon (PR #18, ítem G).
+   Super Admin (PANEL) — GOAT Style Salón (PR #18, ítem G).
    FUSIÓN PR #18: este archivo se llama super-admin-panel.js en el repo
    porque el nombre super-admin.js es el módulo de integración de la app
    (ítem H: mantenimiento, permisos y tickets en las páginas). El panel es
