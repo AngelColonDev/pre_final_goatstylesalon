@@ -135,7 +135,7 @@ test('Fases 2-10 · estructura: secciones, scripts, SW y piezas clave', () => {
     const html = read('centro-soporte.html');
     assert.ok(html.includes('soporte-fases.js'), 'El Centro carga soporte-fases.js');
     assert.ok(html.includes('error-collector.js'), 'El Centro carga el recolector de errores');
-    assert.ok(read('sw.js').includes("const CACHE = 'goat-style-v80'"), 'El SW es v80');
+    assert.ok(read('sw.js').includes("const CACHE = 'goat-style-v81'"), 'El SW es v81');
     const core = read('soporte-core.js');
     assert.ok(core.includes('tabsHTML') && core.includes('wireTabs'), 'El núcleo trae el componente de pestañas de la v80');
     const secciones = read('soporte-secciones.js');

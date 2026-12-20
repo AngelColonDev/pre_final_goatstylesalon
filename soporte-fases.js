@@ -752,7 +752,7 @@
           '<div class="cs-filters">' +
           campo('Barbero con la emergencia', '<select class="cs-select" id="cs-ci-origen">' + optsOrigen + '</select>') +
           campo('Qué hacer con sus citas futuras', '<select class="cs-select" id="cs-ci-destino">' + optsDestino + '</select>') + '</div>' +
-          '<label class="cs-check"><input type="checkbox" id="cs-ci-avisar" checked> Avisar a los clientes afectados por la vía de notificaciones existente</label>' +
+          '<label class="cs-check"><input type="checkbox" id="cs-ci-avisar" checked><span>Avisar a los clientes afectados por la vía de notificaciones existente</span></label>' +
           '<div class="cs-actions">' + btn('Ejecutar emergencia', 'id="cs-ci-ejecutar"', 'danger', 'siren') + '</div>' +
           '<p class="cs-muted">Pide confirmación con el resumen exacto (cuántas citas y a quién) antes de tocar nada, y cada cambio queda en el historial.</p>' }) +
         panel({ icon: 'clock', title: 'Horarios de los barberos', sub: 'Lo que cada ficha tiene escrito hoy', flush: true, body: horariosHtml || vacio('clock', 'Sin barberos.') }) +
@@ -863,8 +863,16 @@
           grupos.map(function (g, gi) {
             var radios = g.map(function (c, ci) {
               var nCitas = citas.filter(function (a) { return String(a.client_id) === String(c.id); }).length;
-              return '<label class="cs-check"><input type="radio" name="cs-fuse-' + gi + '" value="' + escLocal(c.id) + '"' + (ci === 0 ? ' checked' : '') + '> ' +
-                '<strong>' + escLocal(c.name || 'Sin nombre') + '</strong> · ' + escLocal(c.phone || '—') + (c.email ? ' · ' + escLocal(c.email) : '') + ' · ' + nCitas + ' cita(s) — conservar esta</label>';
+              /* v81: la opción va en UNA columna (nombre en su línea y los
+                 datos debajo en <small>), dentro del <span> que el diseño
+                 de .cs-check espera. Antes el nombre, los separadores y el
+                 correo eran nodos de texto sueltos: en el flex de la
+                 etiqueta cada uno era un ítem aparte, el nombre se
+                 estrangulaba palabra por palabra y el correo (una sola
+                 palabra larga) se salía por la derecha en el móvil. */
+              return '<label class="cs-check"><input type="radio" name="cs-fuse-' + gi + '" value="' + escLocal(c.id) + '"' + (ci === 0 ? ' checked' : '') + '>' +
+                '<span><strong>' + escLocal(c.name || 'Sin nombre') + '</strong>' +
+                '<small>' + escLocal(c.phone || '—') + (c.email ? ' · ' + escLocal(c.email) : '') + ' · ' + nCitas + ' cita(s) — conservar esta</small></span></label>';
             }).join('');
             return '<div class="cs-fuse-group">' + radios +
               '<div class="cs-actions">' + btn('Fusionar este grupo', 'data-cl-fuse="' + gi + '"', 'danger', 'merge') + '</div>' +
@@ -882,10 +890,15 @@
         }).slice(0, 60);
         lista.innerHTML = arr.length ? arr.map(function (c) {
           var ea = estadoAvisos(c);
+          /* v81: la fila de cliente va apilada (cs-fila-persona): nombre
+             en su línea a ancho completo, contacto debajo (el correo se
+             parte, nunca desborda) y la píldora de avisos en SU línea —
+             antes iba pegada al final del contacto con un «·» colgando. */
           return filaUI({
-            lead: 'user-round',
+            lead: 'user-round', cls: 'cs-fila-persona',
             title: '<strong>' + escLocal(c.name || 'Sin nombre') + '</strong>',
-            meta: escLocal(c.phone || 'Sin teléfono') + (c.email ? ' · ' + escLocal(c.email) : '') + ' · ' + chip(ea.texto, ea.tono),
+            meta: escLocal(c.phone || 'Sin teléfono') + (c.email ? ' · ' + escLocal(c.email) : ''),
+            body: chip(ea.texto, ea.tono),
             actions:
               btn('Editar', 'data-cl-edit="' + escLocal(c.id) + '"', '', 'pencil') +
               btn('Aviso de prueba', 'data-cl-test="' + escLocal(c.id) + '"', '', 'bell-ring') +
@@ -1039,7 +1052,7 @@
           var lock = pf ? bloqueoDe(pf.email) : null;
           var fut = futuras(b.id).length;
           return filaUI({
-            lead: 'scissors', leadTone: b.active === false ? 'error' : 'ok',
+            lead: 'scissors', cls: 'cs-fila-persona', leadTone: b.active === false ? 'error' : 'ok',
             title: '<strong>' + escLocal(b.name || b.id) + '</strong> ' + (b.active === false ? chip('Desactivado', 'error') : chip('Activo', 'ok')),
             meta: (pf ? escLocal(pf.email) + ' · rol ' + escLocal(pf.role || '') + ' · estado ' + escLocal(pf.estado || '') : 'Sin cuenta de acceso vinculada') +
               ' · ' + fut + ' cita(s) futuras' + (lock ? ' · ' + chip('Cuenta bloqueada', 'error') : ''),
@@ -1115,7 +1128,7 @@
           slot.innerHTML = '<div class="cs-edit-box"><p class="cs-subh">Transferir las ' + fut.length + ' cita(s) futuras de ' + escLocal(origen.name || '') + '</p>' +
             (fut.length ? '<div class="cs-filters">' + campo('Nuevo barbero', '<select class="cs-select" data-bam-dest>' +
               destinos.map(function (x) { return '<option value="' + escLocal(x.id) + '">' + escLocal(x.name) + '</option>'; }).join('') + '</select>') + '</div>' +
-              '<label class="cs-check"><input type="checkbox" data-bam-avisar checked> Avisar a los clientes por la vía existente</label>' +
+              '<label class="cs-check"><input type="checkbox" data-bam-avisar checked><span>Avisar a los clientes por la vía existente</span></label>' +
               '<div class="cs-actions">' + btn('Transferir ' + fut.length + ' cita(s)', 'data-bam-go="1"', 'primary', 'arrow-right-left') + '</div>'
               : '<p class="cs-muted">Este barbero no tiene citas futuras activas para transferir.</p>') + '</div>';
           var go = slot.querySelector('[data-bam-go]');
@@ -1266,7 +1279,11 @@
           dupGrupos.map(function (g, gi) {
             return '<div class="cs-fuse-group"><p><strong>' + escLocal(g[0].name || '') + '</strong> aparece ' + g.length + ' veces.</p>' +
               g.map(function (p, ci) {
-                return '<label class="cs-check"><input type="radio" name="cs-pfuse-' + gi + '" value="' + escLocal(p.id) + '"' + (ci === 0 ? ' checked' : '') + '> Conservar: stock ' + escLocal(p.stock) + ' · ' + escLocal(p.price || '—') + ' · ' + escLocal(nombreBarbero(barberos, p.barber_id)) + '</label>';
+                /* v81: misma estructura en una columna que el fusionar de
+                   clientes (span + strong + small); antes el texto iba
+                   suelto tras el radio y se desbordaba en el móvil. */
+                return '<label class="cs-check"><input type="radio" name="cs-pfuse-' + gi + '" value="' + escLocal(p.id) + '"' + (ci === 0 ? ' checked' : '') + '>' +
+                  '<span><strong>Conservar:</strong><small>stock ' + escLocal(p.stock) + ' · ' + escLocal(p.price || '—') + ' · ' + escLocal(nombreBarbero(barberos, p.barber_id)) + '</small></span></label>';
               }).join('') +
               '<div class="cs-actions">' + btn('Fusionar: sumar el stock a la conservada', 'data-inv-fuse="' + gi + '"', 'danger', 'merge') + '</div>' +
               '<p class="cs-muted">Las demás fichas van a la papelera con motivo; el stock se suma a la conservada y todo queda en el historial.</p></div>';

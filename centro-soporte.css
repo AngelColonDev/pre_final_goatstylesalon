@@ -522,7 +522,7 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 /* ---------- Filas de lista ---------- */
 .cs-list{display:flex;flex-direction:column}
 .cs-item{
-  display:flex;flex-wrap:wrap;align-items:flex-start;gap:.65rem .85rem;
+  display:flex;flex-wrap:wrap;align-items:flex-start;gap:.65rem .85rem;min-width:0;
   padding:.9rem 1.1rem;border-bottom:1px solid var(--cs-border);
   transition:background .15s ease,opacity .15s ease;
 }
@@ -547,13 +547,28 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
   font-weight:600;color:var(--cs-text);font-size:.97rem;line-height:1.35;
   display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;overflow-wrap:anywhere;
 }
+/* v81: los hijos del título (nombre, código, correo del actor…) pueden
+   encogerse y partirse: un token largo sin espacios nunca empuja la
+   fila fuera de la pantalla. */
+.cs-item-title>*{min-width:0}
+.cs-item-title strong,.cs-item-title span{overflow-wrap:anywhere}
 .cs-item-meta{color:var(--cs-muted);font-size:.85rem;margin-top:.15rem;line-height:1.45;overflow-wrap:anywhere}
 .cs-item-body{color:var(--cs-text-2);font-size:.93rem;margin-top:.35rem;overflow-wrap:anywhere}
-.cs-item-actions{display:flex;gap:.45rem;flex-wrap:wrap;align-items:flex-start}
+.cs-item-actions{display:flex;gap:.45rem;flex-wrap:wrap;align-items:flex-start;min-width:0;max-width:100%}
 .cs-item-extra{flex:1 1 100%;min-width:0}
 .cs-item-extra:empty{display:none}
 .cs-item.is-off{opacity:.55}
 .cs-item.is-off:hover{opacity:.9}
+/* v81 · Fila de persona (Clientes y Barberos de «Personas»): estructura
+   en UNA columna legible — nombre en su línea a ancho completo (nunca
+   partido palabra por palabra), contacto debajo con el correo capaz de
+   partirse (la regla de .cs-item-meta ya trae overflow-wrap:anywhere),
+   la píldora de estado en su propia línea (vive en .cs-item-body) y, en
+   pantallas estrechas, los botones en su fila completa debajo. */
+.cs-fila-persona .cs-item-body{margin-top:.45rem}
+@media (max-width:700px){
+  .cs-fila-persona .cs-item-actions{flex:1 1 100%}
+}
 @media (pointer:fine){
   .cs-item-actions .cs-btn{min-height:36px;padding:.4rem .8rem;font-size:.87rem}
 }
@@ -620,14 +635,19 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-form-actions{display:flex;gap:.6rem;justify-content:flex-end;flex-wrap:wrap;grid-column:1/-1}
 .cs-form > .cs-check{grid-column:1/-1}
 .cs-check{
-  display:flex;gap:.7rem;align-items:flex-start;cursor:pointer;
+  display:flex;gap:.7rem;align-items:flex-start;cursor:pointer;min-width:0;max-width:100%;
   background:var(--cs-surface);border:1px solid var(--cs-border);border-radius:var(--cs-radius-sm);
   padding:.8rem .95rem;font-weight:500;color:var(--cs-text-2);line-height:1.4;
   transition:border-color .15s ease,background .15s ease,color .15s ease;
 }
-.cs-check input{margin-top:.1rem}
-.cs-check span{display:flex;flex-direction:column;gap:.15rem}
-.cs-check small{color:var(--cs-muted);font-weight:400;font-size:.84rem}
+.cs-check input{margin-top:.1rem;flex:none}
+/* v81: el <span> es la columna de texto de la etiqueta (contrato del
+   componente: input + span, con <strong> en su línea y <small> debajo).
+   Sin min-width:0 ni corte de palabras, un correo largo —una sola
+   palabra— desbordaba la tarjeta por la derecha en el móvil. */
+.cs-check span{display:flex;flex-direction:column;gap:.15rem;flex:1 1 auto;min-width:0}
+.cs-check strong{overflow-wrap:anywhere}
+.cs-check small{color:var(--cs-muted);font-weight:400;font-size:.84rem;overflow-wrap:anywhere}
 .cs-check:has(input:checked){background:var(--cs-gold-soft);border-color:var(--cs-gold-line);color:var(--cs-gold-text)}
 .cs-check:has(input:checked) small{color:var(--cs-gold-text);opacity:.85}
 
@@ -945,9 +965,9 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 
 /* Memos como registro del cliente (2026-12-16): resultados del buscador de
    clientes del formulario y aviso de «registro interno» de la sección. */
-.cs-cliente-op{display:flex;width:100%;align-items:center;gap:.5rem;text-align:left;background:var(--cs-surface-2,#1c1c22);border:1px solid var(--cs-border);border-radius:.6rem;padding:.5rem .7rem;margin-top:.4rem;color:inherit;cursor:pointer;font:inherit}
+.cs-cliente-op{display:flex;width:100%;align-items:center;gap:.5rem;flex-wrap:wrap;min-width:0;text-align:left;background:var(--cs-surface-2,#1c1c22);border:1px solid var(--cs-border);border-radius:.6rem;padding:.5rem .7rem;margin-top:.4rem;color:inherit;cursor:pointer;font:inherit}
 .cs-cliente-op:hover{border-color:var(--cs-gold)}
-.cs-cliente-op small{opacity:.75}
+.cs-cliente-op small{opacity:.75;min-width:0;overflow-wrap:anywhere}
 .cs-memo-note{font-size:.88rem;opacity:.85;margin:0 0 .8rem}
 
 /* ===== Fases 2–10 (v79), unificadas al sistema en la v80 =====
@@ -959,7 +979,7 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-chip.t-nc{background:var(--cs-inset);color:var(--cs-faint);border-color:var(--cs-border-strong)}
 .cs-nc-text{color:var(--cs-faint)}
 .cs-subh{font-weight:700;font-size:1.03rem;line-height:1.3;margin:1.25rem 0 .5rem;color:var(--cs-text)}
-.cs-rowline{padding:.3rem 0;border-bottom:1px dashed var(--cs-border);font-size:.9rem}
+.cs-rowline{padding:.3rem 0;border-bottom:1px dashed var(--cs-border);font-size:.9rem;overflow-wrap:anywhere}
 .cs-rowline:last-child{border-bottom:none}
 .cs-ok-line{color:var(--cs-ok-text);margin:.6rem 0}
 .cs-input,.cs-select{
@@ -989,7 +1009,8 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-edit-box .cs-filters{margin-bottom:.8rem}
 .cs-edit-box{background:var(--cs-surface-2);border:1px solid var(--cs-gold-line);border-radius:var(--cs-radius);padding:1rem;margin-top:.6rem;width:100%}
 .cs-edit-slot{width:100%}
-.cs-fuse-group{border:1px solid var(--cs-border);border-radius:var(--cs-radius);padding:.9rem;margin-bottom:.8rem;background:var(--cs-surface-2)}
+.cs-fuse-group{border:1px solid var(--cs-border);border-radius:var(--cs-radius);padding:.9rem;margin-bottom:.8rem;background:var(--cs-surface-2);min-width:0}
+.cs-fuse-group .cs-check + .cs-check{margin-top:.5rem}
 .cs-flag-msg{display:flex;gap:.5rem;align-items:center;width:100%;margin-top:.5rem;flex-wrap:wrap}
 .cs-flag-msg .cs-input{flex:1;min-width:220px}
 .cs-quote{border-left:3px solid var(--cs-gold);padding:.4rem .8rem;background:var(--cs-surface-2);font-style:italic}
