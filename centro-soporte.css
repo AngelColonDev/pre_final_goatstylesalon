@@ -74,6 +74,9 @@ body{
 [hidden]{display:none !important}
 button,input,select,textarea{font:inherit;color:inherit}
 img{max-width:100%;height:auto}
+/* v84 (consulta a Claude, punto 11): ningún medio incrustado supera su contenedor. */
+video,canvas,iframe{max-width:100%;height:auto}
+svg{max-width:100%}
 ::selection{background:var(--cs-gold);color:#141414}
 :focus-visible{outline:2px solid var(--cs-gold);outline-offset:2px;border-radius:6px}
 .cs-muted{color:var(--cs-muted)}
@@ -142,8 +145,8 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-field{display:block;text-align:left;margin-bottom:1.05rem}
 .cs-field>span{display:block;margin-bottom:.4rem;font-weight:600;font-size:.9rem;color:var(--cs-text-2)}
 .cs-field input{
-  width:100%;min-height:44px;padding:.6rem .9rem;border-radius:var(--cs-radius-sm);
-  border:1px solid var(--cs-border-strong);background:var(--cs-inset);color:var(--cs-text);font-size:.97rem;
+  width:100%;max-width:100%;min-width:0;min-height:44px;padding:.6rem .9rem;border-radius:var(--cs-radius-sm);
+  border:1px solid var(--cs-border-strong);background:var(--cs-inset);color:var(--cs-text);font-size:16px;
   transition:border-color .15s ease,box-shadow .15s ease;
 }
 .cs-field input::placeholder{color:var(--cs-faint)}
@@ -168,6 +171,22 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
   border-top:1px solid var(--cs-border);margin:1.35rem 0 0;padding-top:1rem;
   color:var(--cs-faint);font-size:.8rem;letter-spacing:.02em;
 }
+
+/* ---------- v84: guardia global contra el desborde horizontal ----------
+   Reporte de Ángel (20 dic 2026, captura de su iPhone): en «Centro de
+   Citas → Editar cita» el campo «Fecha y hora» se salía de su tarjeta y
+   corría TODA la página (franja negra a la izquierda, barra superior
+   cortada a la derecha). Ninguna vista del Centro puede producir scroll
+   horizontal: overflow-x:clip recorta en el borde SIN crear un
+   contenedor de scroll, así que no rompe el position:sticky de la barra
+   superior (.cs-topbar) ni el panel lateral (.cs-sidebar es
+   position:fixed y .cs-app no lleva transform). En navegadores sin
+   soporte de «clip» la declaración se ignora y todo sigue como antes;
+   la contención real la dan las reglas de campos de esta misma ronda. */
+html,body{overflow-x:clip}
+.cs-app{overflow-x:clip}
+.cs-main{min-width:0}
+.cs-section-body{min-width:0}
 
 /* ---------- Estructura: barra lateral + contenido ---------- */
 .cs-app{min-height:100vh;display:grid;grid-template-columns:var(--cs-sidebar-w) minmax(0,1fr)}
@@ -242,7 +261,7 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-search-wrap{position:relative;display:block}
 .cs-search-wrap input{
   width:100%;min-width:0;height:40px;padding:.5rem 2.9rem .5rem 2.5rem;border-radius:var(--cs-radius-sm);
-  border:1px solid var(--cs-border-strong);background:var(--cs-inset);color:var(--cs-text);font-size:.95rem;
+  border:1px solid var(--cs-border-strong);background:var(--cs-inset);color:var(--cs-text);font-size:16px;
 }
 .cs-search-wrap input::placeholder{color:var(--cs-faint)}
 .cs-search-wrap input:focus{outline:none;border-color:var(--cs-gold);box-shadow:0 0 0 3px var(--cs-gold-soft)}
@@ -320,7 +339,7 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
   mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m15 9-6 6'/%3E%3Cpath d='m9 9 6 6'/%3E%3C/svg%3E");
 }
 /* Tarjetas de números */
-.cs-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:.9rem;margin-bottom:1.6rem}
+.cs-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.9rem;margin-bottom:1.6rem}
 .cs-stat{
   display:flex;align-items:center;gap:.85rem;
   background:var(--cs-surface);border:1px solid var(--cs-border);border-radius:var(--cs-radius);
@@ -344,7 +363,7 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-grid-head{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;margin-bottom:.8rem}
 .cs-grid-head h2{margin:0;font-size:1.05rem;font-weight:650;color:var(--cs-text)}
 .cs-grid-head .cs-muted{font-size:.88rem}
-.cs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.9rem}
+.cs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:.9rem}
 .cs-card{
   position:relative;display:flex;flex-direction:row;align-items:center;gap:.85rem;
   background:var(--cs-surface);border:1px solid var(--cs-border);border-radius:var(--cs-radius);
@@ -413,7 +432,7 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-section-body hr{border:0;border-top:1px solid var(--cs-border);margin:1.25rem 0}
 .cs-section-body pre{
   background:var(--cs-inset);border:1px solid var(--cs-border);border-radius:var(--cs-radius-sm);
-  padding:.9rem 1rem;font-family:var(--cs-mono);font-size:.86rem;line-height:1.5;overflow:auto;white-space:pre-wrap;word-break:break-word;color:var(--cs-text-2);
+  padding:.9rem 1rem;font-family:var(--cs-mono);font-size:.86rem;line-height:1.5;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--cs-text-2);
 }
 .cs-section-body code{
   background:var(--cs-surface-3);border:1px solid var(--cs-border);border-radius:6px;
@@ -445,16 +464,17 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-section-body select,
 .cs-section-body textarea{
   background:var(--cs-inset);border:1px solid var(--cs-border-strong);border-radius:var(--cs-radius-sm);
-  color:var(--cs-text);padding:.55rem .85rem;min-height:40px;font-size:.97rem;line-height:1.4;
+  color:var(--cs-text);padding:.55rem .85rem;min-height:40px;font-size:16px;line-height:1.4;
   width:100%;max-width:100%;min-width:0;transition:border-color .15s ease,box-shadow .15s ease;
 }
 .cs-section-body input:not([type]){
   background:var(--cs-inset);border:1px solid var(--cs-border-strong);border-radius:var(--cs-radius-sm);
-  color:var(--cs-text);padding:.55rem .85rem;min-height:40px;font-size:.97rem;width:100%;min-width:0;
+  color:var(--cs-text);padding:.55rem .85rem;min-height:40px;font-size:16px;width:100%;max-width:100%;min-width:0;
 }
 .cs-section-body textarea{min-height:96px;line-height:1.55;resize:vertical}
 .cs-section-body textarea.cs-tall{min-height:340px}
 .cs-section-body select{
+  display:block;white-space:nowrap;text-overflow:ellipsis;
   appearance:none;-webkit-appearance:none;padding-right:2.4rem;cursor:pointer;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2394949d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right .9rem center;background-size:12px 8px;
@@ -470,11 +490,40 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-section-body input[type="datetime-local"]::-webkit-calendar-picker-indicator,
 .cs-section-body input[type="month"]::-webkit-calendar-picker-indicator,
 .cs-section-body input[type="time"]::-webkit-calendar-picker-indicator{filter:invert(.8) sepia(1) saturate(3) hue-rotate(5deg);cursor:pointer;opacity:.85}
+/* v84 — contención de los controles nativos de fecha/hora (la causa de
+   la captura de Ángel; bloque según la lista de verificación de la
+   consulta a Claude): en iOS Safari el input de fecha/hora mide según
+   el texto ya formateado («Dec 17, 2026 at 4:00 PM») e impone ese
+   ancho intrínseco mínimo: NO se deja encoger ni con width:100% y
+   min-width:0, desborda su tarjeta y empuja el ancho de toda la
+   página. Sin la apariencia nativa el control obedece a la tarjeta
+   (el valor se recorta dentro, jamás se sale) y sigue abriendo el
+   selector al tocarlo; el min-height evita que el campo VACÍO se
+   aplaste sin el andamiaje nativo, y el indicador conserva el estilo
+   de la regla anterior. El padre del campo (.cs-f) ya lleva
+   min-width:0, como pide la misma lista. */
+.cs-section-body input[type="date"],.cs-section-body input[type="time"],
+.cs-section-body input[type="datetime-local"],.cs-section-body input[type="month"],
+.cs-section-body input[type="week"],
+.cs-field input[type="date"],.cs-field input[type="time"],
+.cs-field input[type="datetime-local"],.cs-field input[type="month"]{
+  -webkit-appearance:none;appearance:none;display:block;
+  width:100%;max-width:100%;min-width:0;
+  min-height:2.75rem;line-height:1.25;font-size:16px;text-align:left;
+}
+.cs-section-body input[type="date"]::-webkit-date-and-time-value,
+.cs-section-body input[type="time"]::-webkit-date-and-time-value,
+.cs-section-body input[type="datetime-local"]::-webkit-date-and-time-value,
+.cs-section-body input[type="month"]::-webkit-date-and-time-value{min-width:0;margin:0;text-align:left}
+.cs-section-body input[type="date"]::-webkit-datetime-edit,
+.cs-section-body input[type="time"]::-webkit-datetime-edit,
+.cs-section-body input[type="datetime-local"]::-webkit-datetime-edit,
+.cs-section-body input[type="month"]::-webkit-datetime-edit{padding:0}
 .cs-section-body input[type="checkbox"],.cs-section-body input[type="radio"]{
   width:20px;height:20px;accent-color:var(--cs-gold);flex:none;margin:0;cursor:pointer;
 }
 .cs-section-body input[type="file"]{
-  width:100%;max-width:100%;color:var(--cs-muted);font-size:.92rem;
+  width:100%;max-width:100%;min-width:0;color:var(--cs-muted);font-size:16px;
   background:var(--cs-inset);border:1px dashed var(--cs-border-strong);border-radius:var(--cs-radius-sm);padding:.5rem;
 }
 .cs-section-body input[type="file"]::file-selector-button{
@@ -518,7 +567,7 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-panel-body > .cs-details{margin-top:1rem}
 
 /* ---------- Métricas ---------- */
-.cs-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.9rem}
+.cs-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:.9rem}
 .cs-metric{
   background:var(--cs-surface-2);border:1px solid var(--cs-border);border-radius:12px;
   padding:.95rem 1.05rem;display:flex;flex-direction:column;gap:.25rem;min-width:0;
@@ -548,8 +597,8 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-hero.warn{border-color:rgba(224,164,34,.5);background:var(--cs-warn-bg)}
 .cs-hero.warn .cs-hero-icon{background:rgba(224,164,34,.18);color:var(--cs-warn)}
 .cs-hero-text{display:flex;flex-direction:column;min-width:0}
-.cs-hero-text strong{font-size:1.25rem;color:var(--cs-text);line-height:1.3}
-.cs-hero-text span{color:var(--cs-muted);font-size:.9rem}
+.cs-hero-text strong{font-size:1.25rem;color:var(--cs-text);line-height:1.3;overflow-wrap:anywhere}
+.cs-hero-text span{color:var(--cs-muted);font-size:.9rem;overflow-wrap:anywhere}
 
 /* ---------- Filas de lista ---------- */
 .cs-list{display:flex;flex-direction:column}
@@ -688,8 +737,16 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 }
 
 /* ---------- Formularios en cuadrícula ---------- */
-.cs-form{display:grid;grid-template-columns:1fr 1fr;gap:.9rem 1rem}
-.cs-form-4{display:grid;grid-template-columns:repeat(4,1fr);gap:.9rem 1rem}
+.cs-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.9rem 1rem}
+.cs-form-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.9rem 1rem}
+/* v84: ningún hijo de una rejilla de formulario puede imponer su
+   tamaño mínimo de contenido a la pista (un control ancho no vuelve
+   a correr la página entera, como pasó con el «Fecha y hora»). */
+.cs-form>*,.cs-form-4>*,.cs-filters>*{min-width:0}
+/* v84 (consulta a Claude, punto 1): la misma garantía para los hijos
+   de las demás rejillas del Centro — un hijo de grid no se encoge más
+   que su contenido mínimo salvo que se le permita expresamente. */
+.cs-stats>*,.cs-kv>*,.cs-split>*,.cs-metrics>*,.cs-perm-grid>*,.cs-mant-grid>*,.cs-cols>*{min-width:0}
 .cs-f{display:flex;flex-direction:column;gap:.4rem;min-width:0}
 .cs-f.full{grid-column:1/-1}
 .cs-form-4 .cs-f.full{grid-column:span 2}
@@ -749,11 +806,11 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
   padding:.95rem 1.05rem;
 }
 .cs-item-extra .cs-subpanel{margin-top:.2rem}
-.cs-kv{display:grid;grid-template-columns:repeat(2,1fr);gap:.7rem 1.2rem}
+.cs-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem 1.2rem}
 .cs-kv-cell{display:flex;flex-direction:column;gap:.1rem;min-width:0}
 .cs-kv-cell span{font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--cs-faint)}
 .cs-kv-cell strong{color:var(--cs-text-2);font-weight:500;font-size:.9rem;overflow-wrap:anywhere}
-.cs-perm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.6rem;margin-top:.8rem}
+.cs-perm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:.6rem;margin-top:.8rem}
 .cs-perm{
   display:flex;align-items:center;justify-content:space-between;gap:.8rem;
   background:var(--cs-surface-2);border:1px solid var(--cs-border);border-radius:var(--cs-radius-sm);
@@ -820,15 +877,15 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-q-progress small{color:var(--cs-muted)}
 
 /* ---------- Dos columnas ---------- */
-.cs-split{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem;align-items:start}
+.cs-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.1rem;align-items:start}
 /* v80: columnas principal + lateral de las Fases 2–10 (Historial,
    Centro de Citas). En la v79 la clase se usaba sin regla y las dos
    columnas se apilaban sin layout. */
 .cs-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:1.1rem;align-items:start}
-@media (max-width:1100px){.cs-cols{grid-template-columns:1fr}}
+@media (max-width:1100px){.cs-cols{grid-template-columns:minmax(0,1fr)}}
 
 /* ---------- Mantenimiento ---------- */
-.cs-mant-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1rem}
+.cs-mant-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:1rem}
 .cs-mant-card{
   background:var(--cs-surface-2);border:1px solid var(--cs-border);border-radius:12px;
   padding:1.05rem 1.1rem;display:flex;flex-direction:column;gap:.9rem;
@@ -847,7 +904,7 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
   display:block;margin:.7rem 0 1.1rem;padding:.9rem 1rem;max-height:360px;overflow:auto;
   background:var(--cs-inset);border:1px solid var(--cs-border);border-left:3px solid var(--cs-gold);
   border-radius:var(--cs-radius-sm);box-shadow:inset 0 1px 4px rgba(0,0,0,.45);
-  color:var(--cs-text-2);font-size:.9rem;line-height:1.55;white-space:pre-wrap;word-break:break-word;
+  color:var(--cs-text-2);font-size:.9rem;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;
 }
 #cs-h-export-out{font-family:var(--cs-mono);font-size:.82rem;tab-size:2}
 #cs-h-version-out{font-variant-numeric:tabular-nums}
@@ -977,8 +1034,8 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 /* ---------- Responsivo ---------- */
 @media (max-width:1100px){
   .cs-clock{display:none}
-  .cs-split{grid-template-columns:1fr}
-  .cs-form-4{grid-template-columns:repeat(2,1fr)}
+  .cs-split{grid-template-columns:minmax(0,1fr)}
+  .cs-form-4{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:1023px){
   .cs-app{grid-template-columns:minmax(0,1fr)}
@@ -986,7 +1043,7 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
   .cs-sidebar{transform:translateX(-102%);transition:transform .25s var(--cs-ease);box-shadow:none}
   .cs-app.nav-open .cs-sidebar{transform:none;box-shadow:var(--cs-shadow)}
   .cs-menu-btn{display:inline-flex}
-  .cs-stats{grid-template-columns:repeat(2,1fr)}
+  .cs-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:767px){
   .cs-crumbs{display:none}
@@ -994,15 +1051,15 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
   .cs-topbar-search{max-width:none;flex:1 1 auto}
   .cs-conn{padding:.42rem .55rem}
   .cs-conn #cs-conn-text{display:none}
-  .cs-grid{grid-template-columns:1fr}
+  .cs-grid{grid-template-columns:minmax(0,1fr)}
   .cs-main{padding:1.1rem .9rem 2rem}
-  .cs-form,.cs-form-4{grid-template-columns:1fr}
+  .cs-form,.cs-form-4{grid-template-columns:minmax(0,1fr)}
   .cs-form-4 .cs-f.full{grid-column:1/-1}
   .cs-item-actions{flex:1 1 100%}
   .cs-panel-body.flush{overflow-x:auto}
   .cs-table{min-width:540px}
-  .cs-kv{grid-template-columns:1fr}
-  .cs-metrics{grid-template-columns:repeat(2,1fr)}
+  .cs-kv{grid-template-columns:minmax(0,1fr)}
+  .cs-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
   .cs-dialog-actions .cs-btn{flex:1 1 auto}
   .cs-speed-num{font-size:2.7rem}
 }
@@ -1048,10 +1105,11 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-input,.cs-select{
   width:100%;max-width:100%;min-width:0;min-height:40px;padding:.55rem .85rem;
   background:var(--cs-inset);border:1px solid var(--cs-border-strong);border-radius:var(--cs-radius-sm);
-  color:var(--cs-text);font-size:.97rem;line-height:1.4;font-family:inherit;
+  color:var(--cs-text);font-size:16px;line-height:1.4;font-family:inherit;
   transition:border-color .15s ease,box-shadow .15s ease;
 }
 .cs-select{
+  display:block;white-space:nowrap;text-overflow:ellipsis;
   appearance:none;-webkit-appearance:none;padding-right:2.2rem;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394949d' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right .8rem center;
@@ -1059,7 +1117,7 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-input:focus,.cs-select:focus{outline:none;border-color:var(--cs-gold);box-shadow:0 0 0 3px var(--cs-gold-soft)}
 .cs-input::placeholder{color:var(--cs-faint)}
 .cs-input:disabled,.cs-select:disabled{opacity:.55;cursor:not-allowed}
-.cs-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.8rem 1rem;align-items:end;margin-bottom:1.05rem}
+.cs-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:.8rem 1rem;align-items:end;margin-bottom:1.05rem}
 /* v80: fila de botones de los pintores de fases (en la v79 .cs-actions
    tampoco tenía regla: los botones quedaban pegados al texto). */
 .cs-actions{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:.9rem}
@@ -1082,8 +1140,8 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-flag-msg{display:flex;gap:.5rem;align-items:center;width:100%;margin-top:.5rem;flex-wrap:wrap}
 .cs-flag-msg .cs-input{flex:1;min-width:220px}
 .cs-quote{border-left:3px solid var(--cs-gold);padding:.4rem .8rem;background:var(--cs-surface-2);font-style:italic}
-.cs-pre{background:var(--cs-inset);border:1px solid var(--cs-border);border-radius:var(--cs-radius-sm);padding:.6rem;overflow:auto;font-size:.8rem;white-space:pre-wrap;word-break:break-word}
-.cs-test-dato{font-variant-numeric:tabular-nums;color:var(--cs-faint);font-size:.88rem}
+.cs-pre{background:var(--cs-inset);border:1px solid var(--cs-border);border-radius:var(--cs-radius-sm);padding:.6rem;overflow:auto;font-size:.8rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.cs-test-dato{font-variant-numeric:tabular-nums;color:var(--cs-faint);font-size:.88rem;min-width:0;overflow-wrap:anywhere}
 /* Sesión de Soporte (Fase 10): capa de solo lectura con banner dorado */
 .cs-sesion-overlay{position:fixed;inset:0;z-index:90;background:var(--cs-bg);overflow:auto;padding:4.6rem 1.1rem 2rem}
 .cs-sesion-banner{position:fixed;top:0;left:0;right:0;z-index:91;display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;
