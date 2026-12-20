@@ -33,7 +33,14 @@
    - pintarClientes / pintarBarberos → pestañas de la sección Personas.
    - La Sesión de Soporte se lanza desde la lista de barberos
      («Ver su panel»). Citas e Inventario siguen como secciones propias.
-   Ninguna funcionalidad de la v79 se pierde; solo cambia dónde vive. */
+   Ninguna funcionalidad de la v79 se pierde; solo cambia dónde vive.
+
+   RONDA v82 (2026-12-20, pedido de Ángel): el Historial de Papelera es
+   ahora el HISTORIAL ÚNICO — agrega audit_log, staff_sessions,
+   login_attempts, account_locks y notifications_log en una sola línea
+   de tiempo con etiquetas de colores por tipo de acción, leyenda en la
+   vista y filtros por etiqueta y por persona. El «Deshacer» se
+   mantiene para los eventos de auditoría que ya lo soportaban. */
 (function () {
   'use strict';
 
@@ -362,20 +369,199 @@
     if (a === 'crear') return 'mover a la papelera';
     return null;
   }
-  function filaHistorial(api, f) {
-    var tipo = f.target_type || '';
-    var accion = String(f.action || '');
-    var tono = accion === 'borrar' ? 'error' : (accion === 'restaurar' ? 'ok' : (accion === 'crear' ? 'gold' : 'info'));
-    var puede = accionDeshacible(f);
-    var antes = f.before_data ? '<details class="cs-details"><summary>Antes</summary><pre>' + escLocal(JSON.stringify(f.before_data, null, 1).slice(0, 1500)) + '</pre></details>' : '';
-    var despues = f.after_data ? '<details class="cs-details"><summary>Después</summary><pre>' + escLocal(JSON.stringify(f.after_data, null, 1).slice(0, 1500)) + '</pre></details>' : '';
+  /* ============ v82 · HISTORIAL ÚNICO con etiquetas de colores ============
+     Pedido textual de Ángel (20 dic 2026): UN solo historial donde quede
+     TODO movimiento — si alguien cambió algo, si alguien borró algo, si
+     alguien inició sesión, si alguien ocultó algo, si a alguien se le
+     bloqueó la cuenta — con etiquetas de diferentes colores según lo
+     hecho. Fuentes REALES que se agregan en una sola línea de tiempo:
+       · audit_log          — acciones del Centro con antes/después. Por
+                              aquí pasan también maintenance.set (áreas,
+                              botones de emergencia) y los interruptores.
+       · staff_sessions     — inicios de sesión del personal.
+       · login_attempts     — intentos fallidos (fila agregada por correo:
+                              el evento es su ÚLTIMO intento).
+       · account_locks      — bloqueos de cuenta.
+       · notifications_log  — registro de entrega de avisos (enviado,
+                              fallido, programado, cancelado).
+     Deduplicación honesta: la acción 'notification.send' de audit_log NO
+     se pinta desde la auditoría, porque su registro de entrega es la
+     fila de notifications_log (sería el mismo aviso dos veces).
+     Lo que registrarán los triggers automáticos de la Fase 1 (cambios
+     desde los paneles de barberos) llegará por audit_log con los verbos
+     crear/editar/borrar/restaurar: clasificarAudit ya los cubre, así
+     que la vista los recibe sin cambios cuando el SQL se aplique. */
+  var HIST_LEYENDA = [
+    ['crear', 'Creado', 'ok', 'Algo nuevo aparece en el sistema.'],
+    ['editar', 'Editado', 'info', 'Alguien cambió datos de un registro.'],
+    ['borrar', 'Borrado', 'error', 'Un registro se movió a la Papelera.'],
+    ['purga', 'Borrado definitivo', 'block', 'Un registro se eliminó para siempre desde la Papelera.'],
+    ['restaurar', 'Restaurado', 'teal', 'Un registro volvió de la Papelera.'],
+    ['deshacer', 'Deshacer', 'teal', 'Se revirtió un movimiento anterior.'],
+    ['oculto', 'Ocultado', 'violet', 'Algo se desactivó u ocultó (producto, barbero, descuento…).'],
+    ['sesion', 'Sesión', 'soft', 'Inicio o cierre de sesión del personal.'],
+    ['intento', 'Intento fallido', 'orange', 'Un intento de acceso no pasó.'],
+    ['bloqueo', 'Bloqueo', 'block', 'Una cuenta quedó bloqueada por intentos fallidos.'],
+    ['desbloqueo', 'Desbloqueo', 'teal', 'Una cuenta volvió a poder entrar.'],
+    ['mantenimiento', 'Mantenimiento', 'gold', 'Un área de mantenimiento se activó o desactivó.'],
+    ['emergencia', 'Emergencia', 'gold', 'Botón de emergencia del sitio (mantenimiento, falta de pago, no disponible).'],
+    ['interruptor', 'Interruptor', 'gold', 'Una función del sitio se encendió o apagó.'],
+    ['soporte', 'Sesión de soporte', 'pink', 'Sesión de soporte sobre el panel de un barbero.'],
+    ['aviso', 'Aviso', 'sky', 'Aviso del registro de envíos; su etiqueta fina dice el estado (enviado, fallido, programado, cancelado).'],
+    ['seguridad', 'Seguridad', 'violet', 'Acción de seguridad (p. ej. restablecer una contraseña).'],
+    ['movimiento', 'Movimiento', 'soft', 'Otro movimiento registrado.']
+  ];
+  function histTipo(tipo) {
+    for (var i = 0; i < HIST_LEYENDA.length; i++) {
+      if (HIST_LEYENDA[i][0] === tipo) return { etiqueta: HIST_LEYENDA[i][1], tono: HIST_LEYENDA[i][2] };
+    }
+    return { etiqueta: 'Movimiento', tono: 'soft' };
+  }
+  function fechaCortaPR(ts) {
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return String(ts || '');
+    try {
+      return d.toLocaleString('es-PR', { timeZone: 'America/Puerto_Rico', day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' });
+    } catch (e) { return d.toLocaleString(); }
+  }
+  function despuesOculta(d) {
+    return !!(d && typeof d === 'object' && !Array.isArray(d) &&
+      (d.active === false || d.activo === false || d.visible === false));
+  }
+  function detalleAudit(f) {
+    var d = f.after_data && typeof f.after_data === 'object' && !Array.isArray(f.after_data) ? f.after_data : null;
+    var partes = [];
+    if (d) {
+      if (d.motivo) partes.push('Motivo: ' + d.motivo);
+      if (d.details) partes.push(String(d.details));
+    }
+    return partes.join(' · ');
+  }
+  /* Clasifica una fila de audit_log en un tipo de la leyenda.
+     Devuelve null SOLO para 'notification.send' (deduplicación: su
+     registro real es notifications_log). */
+  function clasificarAudit(f) {
+    var a = String((f && f.action) || '');
+    if (a === 'notification.send') return null;
+    if (a === 'maintenance.set') {
+      var area = String((f && f.target_id) || '');
+      var d = f.after_data && typeof f.after_data === 'object' ? f.after_data : {};
+      var activo = d.activa === true || d.active === true || d.enabled === true;
+      var esEmerg = area.indexOf('emergencia') === 0;
+      return { tipo: esEmerg ? 'emergencia' : 'mantenimiento', icono: esEmerg ? 'siren' : 'wrench',
+        titulo: (esEmerg ? 'Emergencia' : 'Mantenimiento') + ': área «' + (area || '—') + '» ' + (activo ? 'activada' : 'desactivada') };
+    }
+    if (a.indexOf('funciones.') === 0) {
+      return { tipo: 'interruptor', icono: 'toggle-left',
+        titulo: a === 'funciones.mensaje' ? 'Mensaje de una función actualizado' : ('Función ' + (a === 'funciones.encender' ? 'encendida' : 'apagada')) };
+    }
+    if (a === 'login') return { tipo: 'sesion', icono: 'log-in', titulo: 'Inicio de sesión en el Centro de Soporte' };
+    if (a === 'logout') return { tipo: 'sesion', icono: 'log-out', titulo: 'Cierre de sesión del Centro de Soporte' };
+    if (a === 'security.close_sessions') return { tipo: 'sesion', icono: 'log-out', titulo: 'Cierre de sesiones forzado' };
+    if (a.indexOf('soporte.sesion') === 0 || a === 'support.view') {
+      return { tipo: 'soporte', icono: 'life-buoy', titulo: a === 'soporte.sesion_fin' ? 'Fin de la sesión de soporte' : 'Sesión de soporte sobre un panel' };
+    }
+    if (a === 'security.unlock' || a === 'barberos.desbloquear_cuenta') return { tipo: 'desbloqueo', icono: 'lock-open', titulo: 'Cuenta desbloqueada' };
+    if (a === 'security.password_reset') return { tipo: 'seguridad', icono: 'key-round', titulo: 'Restablecimiento de contraseña solicitado' };
+    if (a.indexOf('avisos.') === 0 || a === 'clientes.aviso_prueba') return { tipo: 'aviso', icono: 'bell', titulo: 'Acción sobre un aviso' };
+    if (a === 'trash.purge') return { tipo: 'purga', icono: 'trash-2', titulo: 'Borrado definitivo desde la Papelera' };
+    if (a === 'borrar' || a === 'trash.soft_delete') return { tipo: 'borrar', icono: 'trash-2', titulo: 'Movido a la Papelera' };
+    if (a === 'user.cancel') return { tipo: 'borrar', icono: 'user-x', titulo: 'Cuenta de cliente cancelada' };
+    if (a.indexOf('historial.deshacer') === 0) return { tipo: 'deshacer', icono: 'undo-2', titulo: 'Se deshizo un movimiento' };
+    if (a === 'restaurar' || a === 'trash.restore' || a === 'trash.restore_cascade' ||
+        a === 'barberos.restaurar' || a === 'inventario.recuperar') {
+      return { tipo: 'restaurar', icono: 'rotate-ccw', titulo: 'Registro restaurado' };
+    }
+    if (a === 'crear' || a === 'memo.save') return { tipo: 'crear', icono: 'plus', titulo: 'Registro creado' };
+    var esEdicion = a === 'editar' || a.indexOf('.editar') !== -1 || a === 'memo.update' ||
+      a === 'legal.publish' || a === 'legal.require_reaccept' || a === 'user.status' ||
+      a.indexOf('.desactivar') !== -1 || a.indexOf('.reactivar') !== -1 || a.indexOf('.descuento_') !== -1;
+    if (esEdicion && (despuesOculta(f.after_data) || a.indexOf('.desactivar') !== -1 || a.indexOf('descuento_desactivar') !== -1)) {
+      return { tipo: 'oculto', icono: 'eye-off', titulo: 'Registro ocultado o desactivado' };
+    }
+    if (esEdicion) return { tipo: 'editar', icono: 'pencil', titulo: 'Registro editado' };
+    if (a.indexOf('tools.') === 0) return { tipo: 'movimiento', icono: 'file-text', titulo: 'Herramienta del Centro utilizada' };
+    if (a.indexOf('.') !== -1) return { tipo: 'editar', icono: 'pencil', titulo: 'Cambio registrado' };
+    return { tipo: 'movimiento', icono: 'file-text', titulo: 'Movimiento registrado' };
+  }
+  function eventoDeAudit(f) {
+    var c = clasificarAudit(f);
+    if (!c) return null;
+    var t = histTipo(c.tipo);
+    var sobre = f.target_type ? (f.target_type + (f.target_id ? ' · ' + f.target_id : '')) : '';
+    return {
+      ts: f.created_at || '', tipo: c.tipo, etiqueta: t.etiqueta, tono: t.tono, icono: c.icono,
+      quien: f.actor_email || 'Sistema',
+      titulo: c.titulo + (sobre ? ' — ' + sobre : ''),
+      detalle: detalleAudit(f),
+      fuente: 'audit_log', audit: f
+    };
+  }
+  function eventoDeSesion(s, perfiles) {
+    var p = perfiles && s.user_id ? perfiles[s.user_id] : null;
+    return {
+      ts: s.signed_in_at || '', tipo: 'sesion', etiqueta: 'Inicio de sesión', tono: 'soft', icono: 'log-in',
+      quien: p ? (p.nombre ? p.nombre + ' (' + (p.email || '') + ')' : (p.email || s.user_id || 'Personal')) : (s.user_id || 'Personal'),
+      titulo: 'Inicio de sesión del personal',
+      detalle: (s.barber_id ? 'Barbero: ' + s.barber_id + ' · ' : '') + (s.user_agent || ''),
+      fuente: 'staff_sessions', audit: null
+    };
+  }
+  function eventoDeIntento(x) {
+    return {
+      ts: x.last_at || '', tipo: 'intento', etiqueta: 'Intento fallido', tono: 'orange', icono: 'shield-alert',
+      quien: x.email || '—',
+      titulo: 'Intentos fallidos de acceso (' + (x.count || 1) + ' en total)',
+      detalle: 'Último intento' + (x.last_ip ? ' desde ' + x.last_ip : '') + (x.last_device ? ' · ' + x.last_device : '') +
+        (x.blocked_until ? ' · Bloqueado hasta ' + fechaCortaPR(x.blocked_until) : ''),
+      fuente: 'login_attempts', audit: null
+    };
+  }
+  function eventoDeBloqueo(l) {
+    return {
+      ts: l.locked_at || '', tipo: 'bloqueo', etiqueta: 'Bloqueo', tono: 'block', icono: 'lock',
+      quien: l.email || '—',
+      titulo: 'Cuenta bloqueada por intentos fallidos',
+      detalle: (l.attempts ? l.attempts + ' intentos · ' : '') + 'Estado: ' + (l.status || '—') + (l.user_agent ? ' · ' + l.user_agent : ''),
+      fuente: 'account_locks', audit: null
+    };
+  }
+  var HIST_AVISOS = {
+    enviado: ['Aviso enviado', 'sky'], fallido: ['Aviso fallido', 'error'],
+    programada: ['Aviso programado', 'warn'], cancelado: ['Aviso cancelado', 'soft']
+  };
+  function eventoDeAviso(n) {
+    var e = HIST_AVISOS[String(n.estado || '')] || ['Aviso', 'sky'];
+    return {
+      ts: n.created_at || '', tipo: 'aviso', etiqueta: e[0], tono: e[1], icono: 'bell',
+      quien: 'Registro de avisos',
+      titulo: n.titulo || 'Aviso sin título',
+      detalle: (n.destinatario ? 'Para: ' + n.destinatario + ' · ' : '') + 'Audiencia: ' + (n.audiencia || '—') +
+        (n.programada_para ? ' · Programado para ' + fechaCortaPR(n.programada_para) : '') + (n.error ? ' · Error: ' + n.error : ''),
+      fuente: 'notifications_log', audit: null
+    };
+  }
+  function unirEventos(listas) {
+    var todos = [];
+    (listas || []).forEach(function (l) { (l || []).forEach(function (ev) { if (ev) todos.push(ev); }); });
+    todos.sort(function (x, y) {
+      var tx = new Date(x.ts).getTime() || 0, ty = new Date(y.ts).getTime() || 0;
+      return ty - tx;
+    });
+    return todos;
+  }
+  function filaEvento(api, ev) {
+    var f = ev.audit;
+    var puede = f ? accionDeshacible(f) : null;
+    var antes = f && f.before_data ? '<details class="cs-details"><summary>Antes</summary><pre>' + escLocal(JSON.stringify(f.before_data, null, 1).slice(0, 1500)) + '</pre></details>' : '';
+    var despues = f && f.after_data ? '<details class="cs-details"><summary>Después</summary><pre>' + escLocal(JSON.stringify(f.after_data, null, 1).slice(0, 1500)) + '</pre></details>' : '';
     return filaUI({
-      lead: accion === 'borrar' ? 'trash-2' : (accion === 'restaurar' ? 'rotate-ccw' : (accion === 'editar' ? 'pencil' : 'file-text')),
-      leadTone: tono === 'gold' ? 'gold' : tono,
-      title: chip(accion, tono) + ' <strong>' + escLocal(tipo) + '</strong> · ' + escLocal(f.target_id || '') +
-        (f.actor_email ? ' — <span class="cs-muted">' + escLocal(f.actor_email) + '</span>' : ''),
-      meta: api.fmtFechaHora(f.created_at),
-      body: (antes || despues) ? '<div class="cs-actions">' + antes + despues + '</div>' : '',
+      cls: 'cs-hist-row',
+      lead: ev.icono, leadTone: ev.tono,
+      title: chip(ev.etiqueta, ev.tono) + ' <strong>' + escLocal(ev.titulo) + '</strong>',
+      meta: escLocal(ev.quien) + ' · ' + api.fmtFechaHora(ev.ts),
+      body: (ev.detalle ? '<p class="cs-item-meta">' + escLocal(ev.detalle) + '</p>' : '') +
+        ((antes || despues) ? '<div class="cs-actions">' + antes + despues + '</div>' : ''),
       actions: puede ? btn('Deshacer: ' + puede, 'data-h-undo="' + escLocal(f.id) + '"', '', 'undo-2') : ''
     });
   }
@@ -415,36 +601,84 @@
     }
     rerender();
   }
-  /* v80: el Historial ya no es sección propia; lo pinta la pestaña
-     «Historial y Deshacer» de Papelera. (Su antiguo contador de
-     movimientos de 24 h desaparece con la tarjeta: Papelera conserva
-     su propio contador, el de registros en la papelera.) */
+  /* v80: el Historial vive como pestaña de Papelera. v82: es el
+     HISTORIAL ÚNICO — agrega las cinco fuentes reales (ver el bloque
+     de clasificación) en una sola línea de tiempo con etiquetas de
+     colores, leyenda en la propia vista, filtros por etiqueta y por
+     persona, y el «Deshacer» de siempre para los eventos de auditoría
+     que lo soportan. */
   async function pintarHistorial(el, api) {
       el.innerHTML = '<div class="cs-cols"><div id="cs-hist-main"></div><div id="cs-hist-side"></div></div>';
       var main = el.querySelector('#cs-hist-main'), side = el.querySelector('#cs-hist-side');
       cargando(main);
-      side.innerHTML = panel({ icon: 'undo-2', title: 'Cómo funciona «Deshacer»', body:
-        '<p>Las entradas del historial que se pueden revertir traen su botón <strong>Deshacer</strong>:</p>' +
-        '<ul class="cs-list"><li><strong>Borrado</strong> → restaura el registro desde la papelera.</li>' +
-        '<li><strong>Restauración</strong> → lo devuelve a la papelera (con motivo).</li>' +
-        '<li><strong>Edición</strong> → devuelve los valores anteriores guardados en la foto.</li>' +
-        '<li><strong>Creación</strong> → mueve el registro a la papelera (con motivo).</li></ul>' +
-        '<p class="cs-muted">Cada deshacer pide confirmación con resumen y queda registrado a su vez. Restaurar un barbero ofrece además recuperar sus citas, productos y memos: está en la Papelera.</p>' +
-        '<div class="cs-actions">' + btn('Ir a la Papelera', 'data-h-papelera="1"', 'primary', 'trash-2') + '</div>' });
-      var bp = side.querySelector('[data-h-papelera]');
-      if (bp) bp.addEventListener('click', function () {
-        var pane = el.closest ? el.closest('[data-cs-pane]') : null;
-        var tab = pane && pane.parentNode ? pane.parentNode.querySelector('[data-cs-tab="papelera"]') : null;
-        if (tab) tab.click(); else api.openSection('papelera');
-      });
+      cargando(side);
+      function fuente(nombre, promesa, convertir) {
+        return Promise.resolve(promesa).then(function (filas) {
+          return { nombre: nombre, ok: true, filas: filas || [], eventos: (filas || []).map(convertir).filter(Boolean) };
+        }).catch(function () {
+          return { nombre: nombre, ok: false, filas: [], eventos: [] };
+        });
+      }
+      function pintaSide(fuentes) {
+        var leyenda = HIST_LEYENDA.map(function (l) {
+          return '<div class="cs-rowline">' + chip(l[1], l[2]) + ' <span class="cs-muted">' + escLocal(l[3]) + '</span></div>';
+        }).join('');
+        var estadoFuentes = fuentes.map(function (fu) {
+          return '<div class="cs-rowline"><strong>' + escLocal(fu.nombre) + '</strong> · ' +
+            (fu.ok ? fu.eventos.length + ' movimiento(s)' : chip('No conectado', 'nc')) + '</div>';
+        }).join('');
+        side.innerHTML =
+          panel({ icon: 'tags', title: 'Leyenda de colores', body:
+            '<p>Todo movimiento del sistema aparece en esta línea con la etiqueta de su tipo; el color significa lo mismo en todo el historial:</p>' + leyenda }) +
+          panel({ icon: 'undo-2', title: 'Cómo funciona «Deshacer»', body:
+            '<p>Las entradas del historial que se pueden revertir traen su botón <strong>Deshacer</strong>:</p>' +
+            '<ul class="cs-list"><li><strong>Borrado</strong> → restaura el registro desde la papelera.</li>' +
+            '<li><strong>Restauración</strong> → lo devuelve a la papelera (con motivo).</li>' +
+            '<li><strong>Edición</strong> → devuelve los valores anteriores guardados en la foto.</li>' +
+            '<li><strong>Creación</strong> → mueve el registro a la papelera (con motivo).</li></ul>' +
+            '<p class="cs-muted">Cada deshacer pide confirmación con resumen y queda registrado a su vez. Restaurar un barbero ofrece además recuperar sus citas, productos y memos: está en la Papelera.</p>' +
+            '<div class="cs-actions">' + btn('Ir a la Papelera', 'data-h-papelera="1"', 'primary', 'trash-2') + '</div>' }) +
+          panel({ icon: 'database', title: 'Fuentes de este historial', body:
+            estadoFuentes +
+            '<p class="cs-muted">Los cambios que los barberos hagan desde sus propios paneles se sumarán solos a esta misma línea cuando se aplique el SQL de la Fase 1: sus disparadores escriben en la auditoría con los verbos crear, editar, borrar y restaurar, que esta vista ya clasifica. El envío de un aviso se cuenta una sola vez, desde su registro de entrega, no desde la auditoría.</p>' });
+        var bp = side.querySelector('[data-h-papelera]');
+        if (bp) bp.addEventListener('click', function () {
+          var pane = el.closest ? el.closest('[data-cs-pane]') : null;
+          var tab = pane && pane.parentNode ? pane.parentNode.querySelector('[data-cs-tab="papelera"]') : null;
+          if (tab) tab.click(); else api.openSection('papelera');
+        });
+      }
       try {
-        var filas = await api.select('audit_log', { order: 'created_at', ascending: false, limit: 200 });
+        var perfiles = {};
+        try {
+          var profs = await api.select('profiles', { columns: 'id,email,nombre', limit: 200 });
+          (profs || []).forEach(function (p) { perfiles[p.id] = p; });
+        } catch (e) {}
+        var fuentes = await Promise.all([
+          fuente('Auditoría del Centro', api.select('audit_log', { order: 'created_at', ascending: false, limit: 300 }),
+            function (f) { return eventoDeAudit(f); }),
+          fuente('Sesiones del personal', api.select('staff_sessions', { order: 'signed_in_at', ascending: false, limit: 100 }),
+            function (s) { return eventoDeSesion(s, perfiles); }),
+          fuente('Intentos fallidos', api.select('login_attempts', { order: 'last_at', ascending: false, limit: 100 }),
+            function (x) { return eventoDeIntento(x); }),
+          fuente('Bloqueos de cuenta', api.select('account_locks', { order: 'locked_at', ascending: false, limit: 100 }),
+            function (l) { return eventoDeBloqueo(l); }),
+          fuente('Registro de avisos', api.select('notifications_log', { order: 'created_at', ascending: false, limit: 150 }),
+            function (n) { return eventoDeAviso(n); })
+        ]);
+        pintaSide(fuentes);
+        if (!fuentes[0].ok) {
+          main.innerHTML = errBox(api, new Error('La auditoría no respondió.'), 'No se pudo leer la fuente principal del historial (audit_log). El estado de cada fuente está en el panel lateral.');
+          return;
+        }
+        var auditFilas = fuentes[0].filas;
+        var eventos = unirEventos(fuentes.map(function (fu) { return fu.eventos; })).slice(0, 400);
         function pinta(lista) {
-          main.innerHTML = panel({ icon: 'history', title: 'Historial del sistema', sub: lista.length + ' movimientos más recientes', flush: true,
-            body: lista.length ? lista.map(function (f) { return filaHistorial(api, f); }).join('') : vacio('history', 'Sin movimientos registrados.') });
+          main.innerHTML = panel({ icon: 'history', title: 'Historial del sistema', sub: lista.length + ' movimientos · todas las fuentes en una sola línea', flush: true,
+            body: lista.length ? lista.map(function (ev) { return filaEvento(api, ev); }).join('') : vacio('history', 'Sin movimientos con esos filtros.') });
           main.querySelectorAll('[data-h-undo]').forEach(function (b) {
             b.addEventListener('click', function () {
-              var f = filas.filter(function (x) { return String(x.id) === b.getAttribute('data-h-undo'); })[0];
+              var f = auditFilas.filter(function (x) { return String(x.id) === b.getAttribute('data-h-undo'); })[0];
               if (!f) return;
               conCarga(b, async function () {
                 try { await deshacerHistorial(api, f, function () { pintarHistorial(el, api); }); }
@@ -453,27 +687,42 @@
             });
           });
         }
+        var tiposVistos = {};
+        eventos.forEach(function (ev) { tiposVistos[ev.tipo] = true; });
+        var optsTipo = HIST_LEYENDA.filter(function (l) { return tiposVistos[l[0]]; }).map(function (l) {
+          return '<option value="' + l[0] + '">' + escLocal(l[1]) + '</option>';
+        }).join('');
+        var personasVistas = {};
+        eventos.forEach(function (ev) { personasVistas[ev.quien] = true; });
+        var optsPersona = Object.keys(personasVistas).sort().map(function (p) {
+          return '<option value="' + escLocal(p) + '">' + escLocal(p) + '</option>';
+        }).join('');
         var controles = '<div class="cs-filters">' +
-          campo('Buscar', '<input class="cs-input" type="search" id="cs-hist-q" placeholder="Tabla, id, correo, acción…">') +
-          campo('Acción', '<select class="cs-select" id="cs-hist-a"><option value="">Todas</option><option value="borrar">Borrados</option><option value="restaurar">Restauraciones</option><option value="editar">Ediciones</option><option value="crear">Creaciones</option></select>') + '</div>';
+          campo('Buscar', '<input class="cs-input" type="search" id="cs-hist-q" placeholder="Persona, registro, aviso, acción…">') +
+          campo('Etiqueta', '<select class="cs-select" id="cs-hist-a"><option value="">Todas</option>' + optsTipo + '</select>') +
+          campo('Persona', '<select class="cs-select" id="cs-hist-p"><option value="">Todas</option>' + optsPersona + '</select>') + '</div>';
         var wrap = document.createElement('div');
         wrap.innerHTML = controles;
         main.parentNode.insertBefore(wrap, main);
         function aplica() {
           var q = normTxt((el.querySelector('#cs-hist-q') || {}).value || '');
-          var a = (el.querySelector('#cs-hist-a') || {}).value || '';
-          pinta(filas.filter(function (f) {
-            if (a && String(f.action || '') !== a) return false;
+          var t = (el.querySelector('#cs-hist-a') || {}).value || '';
+          var p = (el.querySelector('#cs-hist-p') || {}).value || '';
+          pinta(eventos.filter(function (ev) {
+            if (t && ev.tipo !== t) return false;
+            if (p && ev.quien !== p) return false;
             if (!q) return true;
-            return normTxt([f.action, f.target_type, f.target_id, f.actor_email].join(' ')).indexOf(q) !== -1;
+            return normTxt([ev.etiqueta, ev.titulo, ev.quien, ev.detalle, ev.fuente].join(' ')).indexOf(q) !== -1;
           }));
         }
-        var qi = el.querySelector('#cs-hist-q'), ai = el.querySelector('#cs-hist-a');
+        var qi = el.querySelector('#cs-hist-q'), ai = el.querySelector('#cs-hist-a'), pi = el.querySelector('#cs-hist-p');
         if (qi) qi.addEventListener('input', aplica);
         if (ai) ai.addEventListener('change', aplica);
-        pinta(filas);
+        if (pi) pi.addEventListener('change', aplica);
+        pinta(eventos);
       } catch (e) {
-        main.innerHTML = errBox(api, e, 'No se pudo leer el historial (audit_log).');
+        main.innerHTML = errBox(api, e, 'No se pudo leer el historial.');
+        side.innerHTML = '';
       }
   }
 
@@ -1915,6 +2164,14 @@
   /* v80: puentes para las secciones anfitrionas de soporte-secciones.js
      (Papelera, Notificaciones, Mantenimiento y Seguridad enganchan
      estos pintores en sus pestañas e interiores). */
+  window.GOATSupportFases._test.clasificarAudit = clasificarAudit;
+  window.GOATSupportFases._test.eventoDeAudit = eventoDeAudit;
+  window.GOATSupportFases._test.eventoDeSesion = eventoDeSesion;
+  window.GOATSupportFases._test.eventoDeIntento = eventoDeIntento;
+  window.GOATSupportFases._test.eventoDeBloqueo = eventoDeBloqueo;
+  window.GOATSupportFases._test.eventoDeAviso = eventoDeAviso;
+  window.GOATSupportFases._test.unirEventos = unirEventos;
+  window.GOATSupportFases._test.HIST_LEYENDA = HIST_LEYENDA;
   window.GOATSupportFases.pintarHistorial = pintarHistorial;
   window.GOATSupportFases.pintarAvisos = pintarAvisos;
   window.GOATSupportFases.pintarEstado = pintarEstado;

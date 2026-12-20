@@ -303,7 +303,7 @@
               }).join('') : vacio('shield-check', 'No hay cuentas bloqueadas.') }) +
             panel({ icon: 'shield-alert', title: 'Intentos fallidos', flush: true, body:
               '<div class="cs-toolbar"><input type="search" id="cs-att-q" placeholder="Buscar por correo…">' +
-              '<input type="date" id="cs-att-fecha">' + btn('Filtrar', 'id="cs-att-filtrar"', 'ghost', 'filter') + '</div>' +
+              '<label class="cs-toolbar-date"><span>Fecha</span><input type="date" id="cs-att-fecha" aria-label="Filtrar intentos por fecha"></label>' + btn('Filtrar', 'id="cs-att-filtrar"', 'ghost', 'filter') + '</div>' +
               '<div id="cs-att-list">' + tablaIntentos(attempts) + '</div>' }) +
             '<div class="cs-split cs-split-2">' +
             panel({ icon: 'monitor-smartphone', title: 'Sesiones recientes', flush: true, body:
@@ -1605,7 +1605,7 @@
             metrica('Total', todos.length) +
             '</div>' +
             panel({ icon: 'bug', title: 'Registro de errores', flush: true, body:
-              '<div class="cs-toolbar"><input type="date" id="cs-err-desde"><input type="search" id="cs-err-q" placeholder="Buscar en mensaje o usuario…">' +
+              '<div class="cs-toolbar"><label class="cs-toolbar-date"><span>Desde</span><input type="date" id="cs-err-desde" aria-label="Errores desde esta fecha"></label><input type="search" id="cs-err-q" placeholder="Buscar en mensaje o usuario…">' +
               btn('Filtrar', 'id="cs-err-filtrar"', 'ghost', 'filter') + '</div>' +
               '<div id="cs-err-list"></div>' });
           function pintar(rows) {

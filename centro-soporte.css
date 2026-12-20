@@ -32,6 +32,27 @@
   --cs-warn-text:#f2cd72;
   --cs-error-text:#ff9ea3;
   --cs-info-text:#a9c8ff;
+  /* v82: tonos extra SOLO para las etiquetas del Historial único
+     (turquesa, violeta, naranja, bloqueo, rosa, celeste y suave);
+     viven en la misma familia oscura/dorada del Centro. */
+  --cs-teal:#35c4b5;
+  --cs-teal-bg:rgba(53,196,181,.13);
+  --cs-teal-text:#8fe6da;
+  --cs-violet:#a78bfa;
+  --cs-violet-bg:rgba(167,139,250,.13);
+  --cs-violet-text:#cdb9ff;
+  --cs-orange:#ff9f5a;
+  --cs-orange-bg:rgba(255,159,90,.13);
+  --cs-orange-text:#ffc79a;
+  --cs-block:#ff6b4a;
+  --cs-block-bg:rgba(255,107,74,.17);
+  --cs-block-text:#ffb09c;
+  --cs-pink:#f28bb4;
+  --cs-pink-bg:rgba(242,139,180,.13);
+  --cs-pink-text:#ffc2d9;
+  --cs-sky:#7cd4fc;
+  --cs-sky-bg:rgba(124,212,252,.13);
+  --cs-sky-text:#b8e7ff;
   --cs-radius:12px;
   --cs-radius-sm:8px;
   --cs-radius-lg:14px;
@@ -467,7 +488,7 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 /* ---------- Paneles ---------- */
 .cs-panel{background:var(--cs-surface-2);border:1px solid var(--cs-border);border-radius:12px;overflow:hidden}
 .cs-panel-head{
-  display:flex;align-items:center;gap:.8rem;
+  display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;
   padding:.95rem 1.1rem;border-bottom:1px solid var(--cs-border);
 }
 .cs-panel-icon{
@@ -476,10 +497,19 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
   background:var(--cs-surface-3);color:var(--cs-gold);
 }
 .cs-panel-icon svg{width:18px;height:18px}
-.cs-panel-titles{flex:1;min-width:0}
-.cs-panel-titles h3{font-size:1.02rem;font-weight:650}
-.cs-panel-titles p{margin:.1rem 0 0;color:var(--cs-muted);font-size:.85rem}
-.cs-panel-actions{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.cs-panel-titles{flex:1 1 150px;min-width:0}
+.cs-panel-titles h3{font-size:1.02rem;font-weight:650;overflow-wrap:anywhere}
+.cs-panel-titles p{margin:.1rem 0 0;color:var(--cs-muted);font-size:.85rem;overflow-wrap:anywhere}
+.cs-panel-actions{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;min-width:0;max-width:100%}
+/* v82: encabezado con acciones — en pantallas estrechas las acciones
+   bajan SIEMPRE a su propia fila completa, debajo del título y la
+   descripción. Nada de botones montados sobre el texto (captura de
+   Ángel: «Copiar reporte» sobre «Diagnóstico» y «Revisar todo»
+   tapando la descripción). */
+@media (max-width:700px){
+  .cs-panel-head{align-items:flex-start}
+  .cs-panel-actions{flex:1 1 100%}
+}
 .cs-panel-count{color:var(--cs-muted);font-size:.88rem;font-weight:600;white-space:nowrap}
 .cs-panel-body{padding:1.1rem}
 .cs-panel-body.flush{padding:0}
@@ -539,6 +569,15 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-item-lead.t-error{background:var(--cs-error-bg);color:var(--cs-error)}
 .cs-item-lead.t-info{background:var(--cs-info-bg);color:var(--cs-info)}
 .cs-item-lead.t-gold{background:var(--cs-gold-soft);color:var(--cs-gold)}
+/* v82: iconos guía del Historial único, con los mismos tonos que sus
+   etiquetas (la fila y su píldora comparten color por tipo). */
+.cs-item-lead.t-teal{background:var(--cs-teal-bg);color:var(--cs-teal)}
+.cs-item-lead.t-violet{background:var(--cs-violet-bg);color:var(--cs-violet)}
+.cs-item-lead.t-orange{background:var(--cs-orange-bg);color:var(--cs-orange)}
+.cs-item-lead.t-block{background:var(--cs-block-bg);color:var(--cs-block)}
+.cs-item-lead.t-pink{background:var(--cs-pink-bg);color:var(--cs-pink)}
+.cs-item-lead.t-sky{background:var(--cs-sky-bg);color:var(--cs-sky)}
+.cs-item-lead.t-soft{background:var(--cs-gold-soft);color:var(--cs-muted)}
 .cs-item-lead.t-avatar{border-radius:50%;background:var(--cs-gold-soft);color:var(--cs-gold-text);border:1px solid var(--cs-gold-line)}
 .cs-item-lead.t-spin svg{animation:cs-spin 1s linear infinite}
 .cs-initials{font-size:.8rem;font-weight:700}
@@ -584,6 +623,18 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-chip.t-error{background:var(--cs-error-bg);color:var(--cs-error-text);border-color:rgba(229,72,77,.45)}
 .cs-chip.t-gold{background:var(--cs-gold-soft);color:var(--cs-gold-text);border-color:var(--cs-gold-line)}
 .cs-chip.t-info{background:var(--cs-info-bg);color:var(--cs-info-text);border-color:rgba(110,168,254,.35)}
+/* v82: etiquetas del Historial único — píldoras pequeñas y legibles en
+   móvil; la etiqueta nunca desborda su fila (blindaje de la v81). */
+.cs-chip.t-teal{background:var(--cs-teal-bg);color:var(--cs-teal-text);border-color:rgba(53,196,181,.4)}
+.cs-chip.t-violet{background:var(--cs-violet-bg);color:var(--cs-violet-text);border-color:rgba(167,139,250,.4)}
+.cs-chip.t-orange{background:var(--cs-orange-bg);color:var(--cs-orange-text);border-color:rgba(255,159,90,.4)}
+.cs-chip.t-block{background:var(--cs-block-bg);color:var(--cs-block-text);border-color:rgba(255,107,74,.5)}
+.cs-chip.t-pink{background:var(--cs-pink-bg);color:var(--cs-pink-text);border-color:rgba(242,139,180,.4)}
+.cs-chip.t-sky{background:var(--cs-sky-bg);color:var(--cs-sky-text);border-color:rgba(124,212,252,.4)}
+.cs-chip.t-soft{background:var(--cs-gold-soft);color:var(--cs-muted);border-color:var(--cs-border-strong)}
+/* En las filas del Historial la etiqueta puede partirse antes que
+   empujar la fila fuera de la pantalla (blindaje anti-desborde v81). */
+.cs-hist-row .cs-chip{max-width:100%;overflow-wrap:anywhere;white-space:normal}
 .cs-tags{display:inline-flex;gap:.45rem;flex-wrap:wrap}
 .cs-tag{color:var(--cs-gold-text);font-weight:600;font-size:.86rem}
 
@@ -599,10 +650,20 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-item-extra .cs-empty{padding:1.4rem 1rem}
 
 /* ---------- Barra de filtros ---------- */
-.cs-toolbar{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
+.cs-toolbar{display:flex;gap:.6rem;flex-wrap:wrap;align-items:flex-end}
 .cs-panel-body.flush > .cs-toolbar{padding:1rem 1.1rem;border-bottom:1px solid var(--cs-border)}
 .cs-toolbar input[type="search"]{flex:1 1 200px}
 .cs-toolbar .cs-panel-count{margin-left:auto}
+/* v82: fecha de barra de filtros CON etiqueta visible. Sin etiqueta,
+   un <input type="date"> vacío se ve en iOS como una caja bordeada
+   vacía (captura de Ángel en Seguridad → Intentos fallidos) y su
+   width:100% genérico lo estiraba sin control dentro de la barra. */
+.cs-toolbar-date{display:inline-flex;flex-direction:column;gap:.25rem;flex:0 1 190px;min-width:0;max-width:100%}
+.cs-toolbar-date>span{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--cs-faint)}
+.cs-toolbar-date input[type="date"]{width:100%}
+.cs-section-body input[type="date"]::-webkit-date-and-time-value{color:var(--cs-text);text-align:left;min-height:1.4em}
+.cs-section-body input[type="date"]::-webkit-datetime-edit{color:var(--cs-text)}
+.cs-section-body input[type="date"]::-webkit-datetime-edit-fields-wrapper{color:var(--cs-text)}
 
 /* ---------- Pestañas internas de sección (v80) ---------- */
 .cs-tabs{
@@ -1007,8 +1068,13 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-note-warn{border-color:rgba(224,164,34,.4);background:var(--cs-warn-bg)}
 .cs-note-info p,.cs-note-warn p{margin:.3rem 0}
 .cs-edit-box .cs-filters{margin-bottom:.8rem}
-.cs-edit-box{background:var(--cs-surface-2);border:1px solid var(--cs-gold-line);border-radius:var(--cs-radius);padding:1rem;margin-top:.6rem;width:100%}
-.cs-edit-slot{width:100%}
+/* v82 (verificación de la captura 3 de Ángel): el formulario de edición
+   de Productos/Citas/Clientes vive dentro de .cs-item-extra (fila a
+   ancho completo) y la caja queda contenida en su tarjeta en móvil:
+   width:100% con border-box global, más el tope explícito y el
+   min-width:0 de la ranura para que ningún campo la empuje fuera. */
+.cs-edit-box{background:var(--cs-surface-2);border:1px solid var(--cs-gold-line);border-radius:var(--cs-radius);padding:1rem;margin-top:.6rem;width:100%;max-width:100%;min-width:0}
+.cs-edit-slot{width:100%;max-width:100%;min-width:0}
 .cs-fuse-group{border:1px solid var(--cs-border);border-radius:var(--cs-radius);padding:.9rem;margin-bottom:.8rem;background:var(--cs-surface-2);min-width:0}
 .cs-fuse-group .cs-check + .cs-check{margin-top:.5rem}
 .cs-flag-msg{display:flex;gap:.5rem;align-items:center;width:100%;margin-top:.5rem;flex-wrap:wrap}
