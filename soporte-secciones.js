@@ -245,7 +245,7 @@
      ================================================================ */
   function registrarSeguridad() {
     REG.register({
-      id: 'seguridad', title: 'Seguridad', icon: 'shield', color: '#e05252',
+      id: 'seguridad', title: 'Sistema y Seguridad', icon: 'shield', color: '#e05252',
       badge: async function (api) {
         try { var r = await api.select('account_locks', { columns: 'id', eq: [['status', 'BLOQUEADA']], limit: 200 }); return { count: r.length, level: r.length > 0 ? 'error' : null }; }
         catch (e) { return { count: 0, level: null }; }
@@ -279,7 +279,14 @@
           perfilesRol.forEach(function (p) { if (!perfilPorId[p.id]) perfilPorId[p.id] = p; });
           var sesionesActivas = sesiones.filter(function (p) { return p.ultimo_login_at; });
           var totalIntentos = attempts.reduce(function (n, a) { return n + (a.count || 0); }, 0);
-          el.innerHTML =
+          /* v80: el Estado del sistema (Fase 7) vive como pestaña de
+             esta misma sección, que pasa a llamarse «Sistema y
+             Seguridad»: un solo lugar para salud y seguridad. */
+          el.innerHTML = api.tabsHTML([
+              { key: 'seguridad', label: 'Seguridad' },
+              { key: 'estado', label: 'Estado del sistema' }
+            ], 'seguridad') +
+            '<div data-cs-pane="seguridad">' +
             '<div class="cs-metrics">' +
             metrica('Cuentas bloqueadas', locks.length, { cls: locks.length ? 'error' : '' }) +
             metrica('Intentos fallidos', totalIntentos, { cls: totalIntentos ? 'warn' : '' }) +
@@ -344,7 +351,9 @@
               cambiosPermisos.length ? tablaAuditoria(cambiosPermisos) : vacio('history', 'Sin cambios de roles, permisos ni bloqueos en las últimas 100 acciones auditadas.') }) +
             '</div>' +
             panel({ icon: 'smartphone', title: 'Verificación en dos pasos (2FA) para admins', actions: chip('No conectado', 'nc'), body:
-              '<p>Preparación visual: el diseño de esta función queda listo, pero el 2FA <strong>no está activado</strong> en el servidor. Supabase Auth lo soporta; encenderlo cambia el inicio de sesión de todas las cuentas admin (hay que enrolar cada teléfono), así que se activa en una sesión con Ángel, no desde un interruptor. Queda anotado en el documento de pendientes.</p>' });
+              '<p>Preparación visual: el diseño de esta función queda listo, pero el 2FA <strong>no está activado</strong> en el servidor. Supabase Auth lo soporta; encenderlo cambia el inicio de sesión de todas las cuentas admin (hay que enrolar cada teléfono), así que se activa en una sesión con Ángel, no desde un interruptor. Queda anotado en el documento de pendientes.</p>' }) +
+            '</div>' +
+            '<div data-cs-pane="estado" hidden><div data-cs-estado></div></div>';
           function tablaIntentos(rows) {
             return rows.length ? rows.map(function (a) {
               return filaUI({ lead: 'shield-alert', leadTone: 'warn',
@@ -405,6 +414,20 @@
                 api.toast('Enlace enviado a ' + email + ' ✅', 'success'); await api.audit('security.password_reset', { email: email });
               } catch (e) { api.toast('No se pudo enviar el enlace.', 'error'); resetBtn.insertAdjacentHTML('afterend', detalles(e)); }
             });
+          });
+          /* v80: la pestaña Estado carga el pintor de la Fase 7
+             (soporte-fases.js) la primera vez que se abre. */
+          var estadoCargado = false;
+          api.wireTabs(el, function (key) {
+            if (key !== 'estado' || estadoCargado) return;
+            estadoCargado = true;
+            var hostEstado = el.querySelector('[data-cs-estado]');
+            if (hostEstado && window.GOATSupportFases && typeof GOATSupportFases.pintarEstado === 'function') {
+              hostEstado.innerHTML = '<p class="cs-loading">Cargando el estado del sistema…</p>';
+              GOATSupportFases.pintarEstado(hostEstado, api);
+            } else if (hostEstado) {
+              hostEstado.innerHTML = errBox(api, new Error('El módulo de estado no cargó.'), 'No se pudo cargar el estado del sistema.');
+            }
           });
         } catch (e) { el.innerHTML = errBox(api, e, 'No se pudo cargar la sección de seguridad.'); }
       }
@@ -1204,7 +1227,15 @@
           var opcionesPersona = '';
           barberos.forEach(function (b) { opcionesPersona += '<option value="barber:' + E(b.id) + '|' + E(b.name) + '">💈 ' + E(b.name) + '</option>'; });
           clientes.forEach(function (c) { opcionesPersona += '<option value="client:' + E(c.id) + '|' + E(c.name) + '">👤 ' + E(c.name) + '</option>'; });
-          el.innerHTML = '<div class="cs-split">' +
+          /* v80: la consulta de avisos (Fase 6, solo lectura) vive como
+             pestaña de ESTA sección, por orden de Ángel. Solo se integra
+             la VISTA: el sistema de envío no se toca (notifications.js,
+             send-push y las tablas siguen congelados). */
+          el.innerHTML = api.tabsHTML([
+              { key: 'enviar', label: 'Enviar y programar' },
+              { key: 'consulta', label: 'Consulta de avisos' }
+            ], 'enviar') +
+            '<div data-cs-pane="enviar"><div class="cs-split">' +
             panel({ icon: 'send', title: 'Enviar notificación', body:
               '<div class="cs-form">' +
               campo('Título', '<input id="cs-nt-titulo" placeholder="Título">', { cls: 'full' }) +
@@ -1223,7 +1254,8 @@
                   body: E(hh.cuerpo),
                   meta: 'Audiencia: ' + E(hh.audiencia) + (hh.destinatario ? ' · ' + E(hh.destinatario) : '') + ' · ' + api.fmtFechaHora(hh.enviado_at || hh.programada_at || hh.created_at) });
               }).join('') : vacio('bell', 'Sin notificaciones registradas todavía.') }) +
-            '</div>';
+            '</div></div>' +
+            '<div data-cs-pane="consulta" hidden><div data-cs-avisos></div></div>';
           function toggle() { var a = el.querySelector('#cs-nt-aud').value; el.querySelector('#cs-nt-persona-wrap').style.display = a === 'persona' ? '' : 'none'; el.querySelector('#cs-nt-fecha-wrap').style.display = el.querySelector('#cs-nt-prog').checked ? '' : 'none'; }
           el.querySelector('#cs-nt-aud').addEventListener('change', toggle);
           el.querySelector('#cs-nt-prog').addEventListener('change', toggle);
@@ -1251,6 +1283,20 @@
                 if (api.openSection) api.openSection('notificaciones');
               } catch (e) { api.toast('No se pudo completar el envío.', 'error'); ev.currentTarget.insertAdjacentHTML('afterend', detalles(e)); }
             });
+          });
+          /* v80: la pestaña Consulta carga el pintor de solo lectura de
+             la Fase 6 (soporte-fases.js) la primera vez que se abre. */
+          var avisosCargados = false;
+          api.wireTabs(el, function (key) {
+            if (key !== 'consulta' || avisosCargados) return;
+            avisosCargados = true;
+            var hostAvisos = el.querySelector('[data-cs-avisos]');
+            if (hostAvisos && window.GOATSupportFases && typeof GOATSupportFases.pintarAvisos === 'function') {
+              hostAvisos.innerHTML = '<p class="cs-loading">Cargando la consulta de avisos…</p>';
+              GOATSupportFases.pintarAvisos(hostAvisos, api);
+            } else if (hostAvisos) {
+              hostAvisos.innerHTML = errBox(api, new Error('El módulo de consulta no cargó.'), 'No se pudo cargar la consulta de avisos.');
+            }
           });
         } catch (e) { el.innerHTML = errBox(api, e, 'No se pudo cargar la sección de notificaciones.'); }
       }
@@ -1470,7 +1516,11 @@
                 campo('Termina', '<input type="datetime-local" data-mant-termina value="' + terminaVal + '">', { cls: 'full' }) +
                 '<div class="cs-form-actions">' + btn('Guardar', 'data-mant-save', 'ghost') + '</div>' +
                 '</div></div>';
-            }).join('') + '</div>';
+            }).join('') + '</div>' +
+            /* v80: las Funciones del sitio (Fase 9) se pintan aquí dentro
+               (soporte-fases.js), debajo de las áreas: interruptores,
+               emergencias y modo de mantenimiento en una sola casa. */
+            '<div data-cs-funciones></div>';
           el.querySelectorAll('[data-mant-save]').forEach(function (b) { b.addEventListener('click', function () {
             var row = b.closest('[data-area]'); var area = row.getAttribute('data-area');
             conCarga(b, async function () {
@@ -1520,6 +1570,13 @@
           el.querySelectorAll('[data-emerg-off]').forEach(function (b) { b.addEventListener('click', function () { var m = EMERG_AREAS[b.getAttribute('data-emerg-off')]; apagarEmergencia(b, [m], 'Desactivar: ' + m.label); }); });
           var btnNormal = el.querySelector('[data-emerg-normal]');
           if (btnNormal) btnNormal.addEventListener('click', function () { apagarEmergencia(btnNormal, EMERG_MANT, 'Volver a normal'); });
+          /* v80: pintar las Funciones del sitio dentro de Mantenimiento. */
+          var hostFunciones = el.querySelector('[data-cs-funciones]');
+          if (hostFunciones && window.GOATSupportFases && typeof GOATSupportFases.pintarFunciones === 'function') {
+            hostFunciones.innerHTML = '<p class="cs-loading">Cargando los interruptores del sitio…</p>';
+            try { await GOATSupportFases.pintarFunciones(hostFunciones, api); }
+            catch (eFn) { hostFunciones.innerHTML = errBox(api, eFn, 'No se pudieron cargar los interruptores del sitio.'); }
+          }
         } catch (e) { el.innerHTML = errBox(api, e, 'No se pudo cargar el mantenimiento.'); }
       }
     });
@@ -1751,7 +1808,15 @@
           (filas || []).forEach(function (f) { (grupos[f.tabla] = grupos[f.tabla] || []).push(f); });
           var orden = Object.keys(TABLAS_PAPELERA).filter(function (t) { return grupos[t]; })
             .concat(Object.keys(grupos).filter(function (t) { return !TABLAS_PAPELERA[t]; }));
-          el.innerHTML = '<p class="cs-trash-note"><small>Nada de esto está borrado de verdad todavía. Restaurar lo devuelve a su sitio; eliminar para siempre es solo del super administrador.</small></p>' +
+          /* v80: el Historial y Deshacer (Fase 2) vive como pestaña de
+             esta misma sección, por orden de Ángel: una sola casa para
+             lo borrado y para deshacer acciones. */
+          el.innerHTML = api.tabsHTML([
+              { key: 'papelera', label: 'Papelera' },
+              { key: 'historial', label: 'Historial y Deshacer' }
+            ], 'papelera') +
+            '<div data-cs-pane="papelera">' +
+            '<p class="cs-trash-note"><small>Nada de esto está borrado de verdad todavía. Restaurar lo devuelve a su sitio; eliminar para siempre es solo del super administrador.</small></p>' +
             (filas && filas.length ? orden.map(function (t) {
               return panel({ icon: 'trash-2', title: TABLAS_PAPELERA[t] || t, flush: true, body:
                 grupos[t].map(function (f) {
@@ -1764,7 +1829,9 @@
                       btn('Eliminar para siempre', 'data-trash-purge="' + E(f.tabla) + '|' + E(f.id) + '"', 'danger') });
                 }).join('') });
             }).join('') : vacio('trash-2', 'La papelera está vacía.')) +
-            '<div id="cs-trash-modal"></div>';
+            '<div id="cs-trash-modal"></div>' +
+            '</div>' +
+            '<div data-cs-pane="historial" hidden><div data-cs-historial></div></div>';
           function partir(b, attr) { var p = String(b.getAttribute(attr) || '').split('|'); return { tabla: p[0], id: p.slice(1).join('|') }; }
           el.querySelectorAll('[data-trash-restore]').forEach(function (b) { b.addEventListener('click', async function () {
             var d = partir(b, 'data-trash-restore');
@@ -1827,6 +1894,20 @@
             });
             try { input.focus(); } catch (e) {}
           }); });
+          /* v80: la pestaña Historial carga el pintor de la Fase 2
+             (soporte-fases.js) la primera vez que se abre. */
+          var historialCargado = false;
+          api.wireTabs(el, function (key) {
+            if (key !== 'historial' || historialCargado) return;
+            historialCargado = true;
+            var hostHist = el.querySelector('[data-cs-historial]');
+            if (hostHist && window.GOATSupportFases && typeof GOATSupportFases.pintarHistorial === 'function') {
+              hostHist.innerHTML = '<p class="cs-loading">Cargando el historial…</p>';
+              GOATSupportFases.pintarHistorial(hostHist, api);
+            } else if (hostHist) {
+              hostHist.innerHTML = errBox(api, new Error('El módulo de historial no cargó.'), 'No se pudo cargar el historial.');
+            }
+          });
         } catch (e) { el.innerHTML = errBox(api, e, 'No se pudo cargar la papelera. Si la migración de la Fase 1 (papelera v2) aún no se aplicó en Supabase, este error es esperado.'); }
       }
     });

@@ -20,7 +20,20 @@
      interfaz lista y degrada con el error visible, sin romper nada.
    - Toda acción importante pide confirmación con resumen y queda en el
      historial (log_audit / api.audit), como en el resto del Centro.
-   - Tema oscuro + dorado #d4af37; clases nuevas con prefijo cs-. */
+   - Tema oscuro + dorado #d4af37; clases nuevas con prefijo cs-.
+
+   RONDA v80 (2026-12-20, consolidación pedida por Ángel): este archivo
+   ya NO registra secciones sueltas por fase. Los pintores se enganchan
+   DENTRO de las secciones existentes del Centro:
+   - pintarHistorial  → pestaña de Papelera.
+   - pintarAvisos     → pestaña de consulta de Notificaciones (solo la
+     vista; el sistema de notificaciones sigue congelado).
+   - pintarFunciones  → dentro de Mantenimiento, con las emergencias.
+   - pintarEstado     → pestaña de «Sistema y Seguridad».
+   - pintarClientes / pintarBarberos → pestañas de la sección Personas.
+   - La Sesión de Soporte se lanza desde la lista de barberos
+     («Ver su panel»). Citas e Inventario siguen como secciones propias.
+   Ninguna funcionalidad de la v79 se pierde; solo cambia dónde vive. */
 (function () {
   'use strict';
 
@@ -402,14 +415,11 @@
     }
     rerender();
   }
-  REG.register({
-    id: 'historial', icon: 'history', title: 'Historial y Deshacer', color: '#b8a2ff',
-    async badge(api) {
-      var desde = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-      var filas = await api.select('audit_log', { columns: 'id', gte: [['created_at', desde]], limit: 300 });
-      return filas.length > 0 ? { count: filas.length, level: 'ok' } : null;
-    },
-    async render(el, api) {
+  /* v80: el Historial ya no es sección propia; lo pinta la pestaña
+     «Historial y Deshacer» de Papelera. (Su antiguo contador de
+     movimientos de 24 h desaparece con la tarjeta: Papelera conserva
+     su propio contador, el de registros en la papelera.) */
+  async function pintarHistorial(el, api) {
       el.innerHTML = '<div class="cs-cols"><div id="cs-hist-main"></div><div id="cs-hist-side"></div></div>';
       var main = el.querySelector('#cs-hist-main'), side = el.querySelector('#cs-hist-side');
       cargando(main);
@@ -422,7 +432,11 @@
         '<p class="cs-muted">Cada deshacer pide confirmación con resumen y queda registrado a su vez. Restaurar un barbero ofrece además recuperar sus citas, productos y memos: está en la Papelera.</p>' +
         '<div class="cs-actions">' + btn('Ir a la Papelera', 'data-h-papelera="1"', 'primary', 'trash-2') + '</div>' });
       var bp = side.querySelector('[data-h-papelera]');
-      if (bp) bp.addEventListener('click', function () { api.openSection('papelera'); });
+      if (bp) bp.addEventListener('click', function () {
+        var pane = el.closest ? el.closest('[data-cs-pane]') : null;
+        var tab = pane && pane.parentNode ? pane.parentNode.querySelector('[data-cs-tab="papelera"]') : null;
+        if (tab) tab.click(); else api.openSection('papelera');
+      });
       try {
         var filas = await api.select('audit_log', { order: 'created_at', ascending: false, limit: 200 });
         function pinta(lista) {
@@ -433,7 +447,7 @@
               var f = filas.filter(function (x) { return String(x.id) === b.getAttribute('data-h-undo'); })[0];
               if (!f) return;
               conCarga(b, async function () {
-                try { await deshacerHistorial(api, f, function () { api.openSection('historial'); }); }
+                try { await deshacerHistorial(api, f, function () { pintarHistorial(el, api); }); }
                 catch (e) { api.toast('No se pudo deshacer: ' + (e.message || e) + ' Si el SQL de la Fase 1 aún no se aplica, las vías de papelera todavía no existen en el servidor.', 'error', 9000); }
               });
             });
@@ -461,8 +475,7 @@
       } catch (e) {
         main.innerHTML = errBox(api, e, 'No se pudo leer el historial (audit_log).');
       }
-    }
-  });
+  }
 
   /* ==================== FASE 3 · Centro de Citas ==================== */
   async function cargarCitas(api) {
@@ -819,9 +832,7 @@
     });
     return grupos;
   }
-  REG.register({
-    id: 'clientes-cs', icon: 'users-round', title: 'Clientes (gestión)', color: '#5fce8f',
-    async render(el, api) {
+  async function pintarClientes(el, api) {
       el.innerHTML = '<div id="cs-cl-main"></div>';
       var main = el.querySelector('#cs-cl-main');
       cargando(main);
@@ -910,7 +921,7 @@
                 await api.update('clients', patch, [['id', c.id]]);
                 await auditRico(api, 'clientes.editar', 'clients', c.id, antes, patch);
                 api.toast('Ficha actualizada.', 'ok');
-                api.openSection('clientes-cs');
+                pintarClientes(el, api);
               }).catch(function (e) { api.toast('No se pudo guardar: ' + (e.message || e), 'error', 8000); });
             });
           });
@@ -995,17 +1006,14 @@
               await auditRico(api, 'clientes.fusionar', 'clients', dup.id, { fusionado_en: null }, { fusionado_en: keep.id });
             }
             api.toast('Fichas fusionadas en ' + (keep.name || 'la ficha conservada') + '.', 'ok');
-            api.openSection('clientes-cs');
+            pintarClientes(el, api);
           }).catch(function (e) { api.toast('La fusión se detuvo: ' + (e.message || e) + ' Revisa el historial antes de reintentar.', 'error', 10000); });
         });
       });
-    }
-  });
+  }
 
   /* ==================== FASE 4 · Barberos (gestión) ==================== */
-  REG.register({
-    id: 'barberos-cs', icon: 'scissors', title: 'Barberos (gestión)', color: '#e8c96a',
-    async render(el, api) {
+  async function pintarBarberos(el, api) {
       el.innerHTML = '<div id="cs-ba-main"></div><div id="cs-ba-trash"></div>';
       var main = el.querySelector('#cs-ba-main'), trash = el.querySelector('#cs-ba-trash');
       cargando(main);
@@ -1040,7 +1048,8 @@
                 ? btn('Reactivar', 'data-ba-on="' + escLocal(b.id) + '"', 'primary', 'rotate-ccw')
                 : btn('Desactivar (sin borrar)', 'data-ba-off="' + escLocal(b.id) + '"', 'danger', 'ban')) +
               btn('Transferir citas futuras', 'data-ba-move="' + escLocal(b.id) + '"', '', 'arrow-right-left') +
-              (lock ? btn('Desbloquear cuenta', 'data-ba-unlock="' + escLocal(pf.email) + '"', '', 'lock-open') : ''),
+              (lock ? btn('Desbloquear cuenta', 'data-ba-unlock="' + escLocal(pf.email) + '"', '', 'lock-open') : '') +
+              (pf ? btn('Ver su panel', 'data-ba-ver="' + escLocal(b.id) + '"', '', 'eye') : ''),
             after: '<div class="cs-edit-slot" data-ba-slot="' + escLocal(b.id) + '"></div>'
           });
         }).join('') : vacio('scissors', 'Sin barberos registrados.') });
@@ -1058,8 +1067,27 @@
             await api.update('barbers', { active: activar }, [['id', id]]);
             await auditRico(api, activar ? 'barberos.reactivar' : 'barberos.desactivar', 'barbers', id, { active: !activar }, { active: activar });
             api.toast(activar ? 'Barbero reactivado.' : 'Barbero desactivado (sin borrar).', 'ok');
-            api.openSection('barberos-cs');
+            pintarBarberos(el, api);
           }).catch(function (e) { api.toast('No se pudo: ' + (e.message || e), 'error', 8000); });
+        });
+      });
+      /* v80: la Sesión de Soporte (Fase 10) se lanza desde aquí, con el
+         botón «Ver su panel» de cada barbero con cuenta: es donde el
+         súper admin la busca. Mismo flujo de siempre: confirmación con
+         resumen, inicio registrado en el historial y capa de solo
+         lectura que se cierra sola a los 15 minutos. */
+      main.querySelectorAll('[data-ba-ver]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var id = b.getAttribute('data-ba-ver');
+          var barbero = barberos.filter(function (x) { return String(x.id) === String(id); })[0];
+          if (!barbero) return;
+          conCarga(b, async function () {
+            var ok = await api.confirm({ title: 'Sesión de soporte con ' + (barbero.name || ''), confirmText: 'Entrar en solo lectura',
+              body: '<p>Vas a ver el panel de <strong>' + escLocal(barbero.name || '') + '</strong> tal como él lo ve, en <strong>solo lectura</strong>. La sesión se cierra sola en 15 minutos y el inicio y el cierre quedan en el historial.</p>' });
+            if (!ok) return;
+            await api.audit('soporte.sesion_inicio', 'barbero ' + id);
+            abrirSesionSoporte(api, barbero);
+          }).catch(function (e) { api.toast('No se pudo iniciar: ' + (e.message || e), 'error', 8000); });
         });
       });
       main.querySelectorAll('[data-ba-unlock]').forEach(function (b) {
@@ -1072,7 +1100,7 @@
             await api.rpc('unlock_account', { p_email: email });
             await api.audit('barberos.desbloquear_cuenta', email);
             api.toast('Cuenta desbloqueada.', 'ok');
-            api.openSection('barberos-cs');
+            pintarBarberos(el, api);
           }).catch(function (e) { api.toast('No se pudo desbloquear: ' + (e.message || e), 'error', 8000); });
         });
       });
@@ -1113,7 +1141,7 @@
                 nota = ' Avisos entregados: ' + r.enviados + '.';
               }
               api.toast(fut.length + ' cita(s) transferidas a ' + destNombre + '.' + nota, 'ok', 9000);
-              api.openSection('barberos-cs');
+              pintarBarberos(el, api);
             }).catch(function (e) { api.toast('La transferencia se detuvo: ' + (e.message || e), 'error', 9000); });
           });
         });
@@ -1133,7 +1161,7 @@
               await api.rpc('restore_record_v2', { p_table: 'barbers', p_id: b.getAttribute('data-ba-restore') });
               await api.audit('barberos.restaurar', b.getAttribute('data-ba-restore'));
               api.toast('Barbero restaurado.', 'ok');
-              api.openSection('barberos-cs');
+              pintarBarberos(el, api);
             }).catch(function (e) { api.toast('No se pudo restaurar: ' + (e.message || e), 'error', 8000); });
           });
         });
@@ -1141,6 +1169,30 @@
         trash.innerHTML = panel({ icon: 'trash-2', title: 'Barberos en la papelera', actions: chipNC(), body:
           '<p>La columna de papelera de barberos llega con el SQL de la Fase 1; mientras no se aplique, esta lista no se puede leer.</p>' + detalles(e) });
       }
+  }
+
+  /* ==================== v80 · Personas (Clientes + Barberos) ====================
+     Consolidación pedida por Ángel: las dos gestiones de la Fase 4
+     dejan de ser secciones sueltas y viven en una sola sección,
+     «Personas», con pestañas. Los pintores son los de siempre. */
+  REG.register({
+    id: 'personas', icon: 'users', title: 'Personas', color: '#4fc3f7',
+    async render(el, api) {
+      el.innerHTML = api.tabsHTML([
+          { key: 'clientes', label: 'Clientes' },
+          { key: 'barberos', label: 'Barberos' }
+        ], 'clientes') +
+        '<div data-cs-pane="clientes"><div data-cs-personas-clientes></div></div>' +
+        '<div data-cs-pane="barberos" hidden><div data-cs-personas-barberos></div></div>';
+      var cargadas = {};
+      function mostrar(key) {
+        if (cargadas[key]) return;
+        cargadas[key] = true;
+        if (key === 'clientes') pintarClientes(el.querySelector('[data-cs-personas-clientes]'), api);
+        else pintarBarberos(el.querySelector('[data-cs-personas-barberos]'), api);
+      }
+      api.wireTabs(el, mostrar);
+      mostrar('clientes');
     }
   });
 
@@ -1395,15 +1447,12 @@
      lee notifications_log, notifications y push_tokens (conteos). Para
      reenviar una fallida se usa la vía existente (send_mass_notification
      / insert + send-push por id), nunca se modifica el sistema. */
-  REG.register({
-    id: 'avisos', icon: 'bell-ring', title: 'Avisos (consulta)', color: '#ffd54f',
-    async badge(api) {
-      try {
-        var filas = await api.select('notifications_log', { columns: 'id', eq: [['estado', 'fallido']], limit: 200 });
-        return filas.length > 0 ? { count: filas.length, level: 'error' } : null;
-      } catch (e) { return null; }
-    },
-    async render(el, api) {
+  /* v80: la consulta de avisos ya no es sección propia; la pinta la
+     pestaña «Consulta de avisos» de la sección Notificaciones. (Su
+     antiguo contador de avisos fallidos desaparece con la tarjeta: la
+     sección Notificaciones conserva su propio contador, el de avisos
+     programados.) */
+  async function pintarAvisos(el, api) {
       el.innerHTML = '<div id="cs-av-main"></div>';
       var main = el.querySelector('#cs-av-main');
       cargando(main);
@@ -1486,7 +1535,7 @@
             await api.update('notifications_log', { estado: 'cancelado' }, [['id', id]]);
             await api.audit('avisos.cancelar_programado', id);
             api.toast('Aviso programado cancelado.', 'ok');
-            api.openSection('avisos');
+            pintarAvisos(el, api);
           }).catch(function (e) { api.toast('No se pudo cancelar: ' + (e.message || e), 'error', 8000); });
         });
       });
@@ -1519,16 +1568,13 @@
           }).catch(function (e) { api.toast('No se pudo reenviar: ' + (e.message || e), 'error', 9000); });
         });
       });
-    }
-  });
+  }
 
   /* ==================== FASE 7 · Estado del sistema ====================
      Pruebas REALES desde el cliente: cada fila corre su comprobación y
      muestra el resultado medido (ms) o el error. Lo que no se puede
      comprobar desde aquí se marca «No conectado», nunca «Operacional». */
-  REG.register({
-    id: 'estado', icon: 'activity', title: 'Estado del sistema', color: '#4dd0e1',
-    async render(el, api) {
+  async function pintarEstado(el, api) {
       el.innerHTML = '<div id="cs-es-main"></div>';
       var main = el.querySelector('#cs-es-main');
       var PRUEBAS = [
@@ -1664,8 +1710,7 @@
         }
       }
       correr();
-    }
-  });
+  }
 
   /* ==================== FASE 9 · Funciones (interruptores) ====================
      Enganchados al sistema de mantenimiento que YA existe: «apagar» una
@@ -1686,9 +1731,7 @@
   ];
   var AREAS_PANEL = ['citas', 'calendario', 'clientes', 'reportes', 'configuracion'];
   window.GOATSupportFases._test.FLAGS_F9 = FLAGS_F9;
-  REG.register({
-    id: 'funciones', icon: 'toggle-left', title: 'Funciones del sitio', color: '#f28bb4',
-    async render(el, api) {
+  async function pintarFunciones(el, api) {
       el.innerHTML = '<div id="cs-fn-main"></div>';
       var main = el.querySelector('#cs-fn-main');
       cargando(main);
@@ -1706,7 +1749,7 @@
         var f = porArea[fl.area];
         return { on: !(f && f.activa), mensaje: f ? (f.mensaje || '') : '' };
       }
-      main.innerHTML = '<div class="cs-note cs-note-info"><p>Estos interruptores usan el <strong>sistema de mantenimiento que ya existe</strong>: apagar una función activa su mantenimiento y el sitio muestra el mensaje guardado. Los 3 botones de emergencia siguen en la sección Mantenimiento, como están. Lo que no tiene mecanismo real queda «No conectado»: ningún interruptor finge funcionar.</p></div>' +
+      main.innerHTML = '<div class="cs-note cs-note-info"><p>Estos interruptores usan el <strong>sistema de mantenimiento que ya existe</strong>: apagar una función activa su mantenimiento y el sitio muestra el mensaje guardado. Los 3 botones de emergencia están en esta misma sección, justo arriba. Lo que no tiene mecanismo real queda «No conectado»: ningún interruptor finge funcionar.</p></div>' +
         panel({ icon: 'toggle-left', title: 'Interruptores', flush: true, body:
           FLAGS_F9.map(function (fl) {
             var est = estadoFlag(fl);
@@ -1751,7 +1794,7 @@
               }
               await api.audit('funciones.' + (encender ? 'encender' : 'apagar'), fl.nombre);
               api.toast(fl.nombre + (encender ? ' encendida.' : ' en mantenimiento.'), 'ok');
-              api.openSection('funciones');
+              pintarFunciones(el, api);
             } catch (e) {
               sw.checked = !encender;
               api.toast('No se pudo cambiar: ' + (e.message || e), 'error', 8000);
@@ -1772,8 +1815,7 @@
           }).catch(function (e) { api.toast('No se pudo guardar: ' + (e.message || e), 'error', 8000); });
         });
       });
-    }
-  });
+  }
 
   /* ==================== FASE 10 · Sesión de Soporte ====================
      Ver el panel de un barbero como él lo ve, en SOLO LECTURA: una capa
@@ -1781,40 +1823,10 @@
      pintados sin ningún botón de acción habilitado, cierre automático a
      los ~15 minutos y todo registrado en el historial. Los cambios se
      hacen fuera de la sesión, en las secciones normales. */
-  REG.register({
-    id: 'sesion-soporte', icon: 'life-buoy', title: 'Sesión de Soporte', color: '#d4af37',
-    async render(el, api) {
-      el.innerHTML = '<div id="cs-ss-main"></div>';
-      var main = el.querySelector('#cs-ss-main');
-      cargando(main);
-      var barberos, perfiles;
-      try {
-        var d = await Promise.all([api.select('barbers', { limit: 100 }), api.select('profiles', { columns: 'id,email,barber_id,role,estado', limit: 100 })]);
-        barberos = d[0]; perfiles = d[1];
-      } catch (e) { main.innerHTML = errBox(api, e, 'No se pudieron leer los barberos.'); return; }
-      var conCuenta = barberos.filter(function (b) { return perfiles.some(function (p) { return String(p.barber_id) === String(b.id); }); });
-      main.innerHTML = panel({ icon: 'life-buoy', title: 'Entrar a ver un panel', sub: 'Solo lectura · se cierra sola a los 15 minutos · queda en el historial', body:
-        (conCuenta.length ? '<div class="cs-filters">' + campo('Barbero', '<select class="cs-select" id="cs-ss-barbero">' +
-          conCuenta.map(function (b) { return '<option value="' + escLocal(b.id) + '">' + escLocal(b.name) + '</option>'; }).join('') + '</select>') + '</div>' +
-          '<div class="cs-actions">' + btn('Iniciar sesión de soporte', 'id="cs-ss-start"', 'primary', 'eye') + '</div>'
-          : vacio('life-buoy', 'Ningún barbero tiene cuenta de acceso vinculada todavía.')) +
-        '<ul class="cs-list"><li>Verás sus citas de hoy y próximas, sus avisos y su resumen, <strong>sin poder tocar nada</strong>: la capa bloquea cualquier acción.</li>' +
-        '<li>Para hacer un cambio, termina la sesión y usa las secciones normales (Citas, Barberos…): así cada cambio queda con su confirmación y su motivo.</li>' +
-        '<li>Nunca se muestran contraseñas ni datos de acceso: solo lo que el barbero ve de su trabajo.</li></ul>' });
-      var start = main.querySelector('#cs-ss-start');
-      if (start) start.addEventListener('click', function () {
-        conCarga(start, async function () {
-          var bid = main.querySelector('#cs-ss-barbero').value;
-          var barbero = barberos.filter(function (b) { return String(b.id) === String(bid); })[0];
-          var ok = await api.confirm({ title: 'Sesión de soporte con ' + (barbero ? barbero.name : ''), confirmText: 'Entrar en solo lectura',
-            body: '<p>Vas a ver el panel de <strong>' + escLocal(barbero ? barbero.name : '') + '</strong> tal como él lo ve, en <strong>solo lectura</strong>. La sesión se cierra sola en 15 minutos y el inicio y el cierre quedan en el historial.</p>' });
-          if (!ok) return;
-          await api.audit('soporte.sesion_inicio', 'barbero ' + bid);
-          abrirSesionSoporte(api, barbero);
-        }).catch(function (e) { api.toast('No se pudo iniciar: ' + (e.message || e), 'error', 8000); });
-      });
-    }
-  });
+  /* v80: la Sesión de Soporte ya no es una sección propia con su
+     lista de barberos duplicada: se entra desde la lista de Barberos
+     (sección Personas) con el botón «Ver su panel», que es donde el
+     súper admin la busca. La capa de solo lectura no cambia. */
   async function abrirSesionSoporte(api, barbero) {
     var DURACION = 15 * 60;
     var restante = DURACION;
@@ -1875,7 +1887,7 @@
         '<p class="cs-subh">Sus últimos avisos</p>' + (avisos.length ? avisos.slice(0, 5).map(function (n) {
           return '<div class="cs-ss-card"><strong>' + escLocal(n.title || '') + '</strong><br><span class="cs-muted">' + escLocal(String(n.body || '').slice(0, 120)) + '</span></div>';
         }).join('') : '<p class="cs-muted">Sin avisos recientes.</p>') +
-        '<div class="cs-note cs-note-warn"><p><strong>¿Necesitas hacer un cambio?</strong> Termina la sesión y hazlo desde las secciones normales (Citas o Barberos): allí cada cambio pide confirmación y queda registrado con su motivo. Esta vista es solo para mirar.</p></div>' +
+        '<div class="cs-note cs-note-warn"><p><strong>¿Necesitas hacer un cambio?</strong> Termina la sesión y hazlo desde las secciones normales (Citas o Personas → Barberos): allí cada cambio pide confirmación y queda registrado con su motivo. Esta vista es solo para mirar.</p></div>' +
         '<div class="cs-actions"><button class="cs-btn" data-ss-gocitas type="button">Terminar y abrir el Centro de Citas</button></div>';
       var go = cuerpo.querySelector('[data-ss-gocitas]');
       if (go) go.addEventListener('click', function () { terminar('cerrada para hacer un cambio'); api.openSection('citas'); });
@@ -1883,4 +1895,14 @@
       cuerpo.innerHTML = errBox(api, e, 'No se pudo cargar el panel del barbero.');
     }
   }
+  /* v80: puentes para las secciones anfitrionas de soporte-secciones.js
+     (Papelera, Notificaciones, Mantenimiento y Seguridad enganchan
+     estos pintores en sus pestañas e interiores). */
+  window.GOATSupportFases.pintarHistorial = pintarHistorial;
+  window.GOATSupportFases.pintarAvisos = pintarAvisos;
+  window.GOATSupportFases.pintarEstado = pintarEstado;
+  window.GOATSupportFases.pintarFunciones = pintarFunciones;
+  window.GOATSupportFases.pintarClientes = pintarClientes;
+  window.GOATSupportFases.pintarBarberos = pintarBarberos;
+  window.GOATSupportFases.abrirSesionSoporte = abrirSesionSoporte;
 })();

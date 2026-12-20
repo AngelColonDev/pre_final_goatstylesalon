@@ -1,17 +1,24 @@
-// Pruebas de la RONDA v79 — Fases 2 a 10 del Centro de Soporte (frontend).
+// Pruebas de las FASES 2 a 10 del Centro de Soporte (frontend), con la
+// estructura CONSOLIDADA de la v80: los pintores de las fases ya no son
+// secciones sueltas — viven como pestañas o interiores de las secciones
+// existentes (Historial en Papelera, Avisos en Notificaciones, Funciones
+// en Mantenimiento, Estado en «Sistema y Seguridad», Clientes y Barberos
+// en «Personas», Sesión de Soporte desde la lista de barberos).
 // Honestidad de la ronda: NADA de esto se prueba contra la base de datos
 // viva (la vista previa comparte el Supabase de producción). Se prueba:
 //  1) Los helpers puros de soporte-fases.js (duplicados, choques,
 //     huérfanas, diagnóstico, resumen de avisos, reglas sospechosas).
-//  2) La estructura: las 9 secciones nuevas se registran, el HTML del
-//     Centro carga los scripts nuevos, el SW es v79, la Papelera trae la
-//     restauración en cascada y Seguridad trae las piezas de la Fase 8.
+//  2) La estructura: soporte-fases.js solo registra citas, personas e
+//     inventario y EXPORTA los demás pintores; las secciones anfitrionas
+//     los enganchan con pestañas; el SW es v80; la Papelera trae la
+//     restauración en cascada y Seguridad las piezas de la Fase 8.
 //  3) El Centro arrancado en jsdom con un Supabase FALSO (memoria): la
-//     rejilla muestra las secciones nuevas y varias abren y pintan con
-//     datos simulados, incluidos los «No conectado» donde toca.
+//     rejilla muestra 16 secciones (22 en la v79) y las vistas
+//     consolidadas abren y pintan con datos simulados, incluidos los
+//     «No conectado» donde toca.
 //  4) El congelamiento: md5 de notifications.js y send-push intactos, y
 //     soporte-fases.js no escribe en push_tokens ni registra la sección
-//     de notificaciones existente.
+//     de notificaciones existente (solo aporta su vista de consulta).
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
@@ -114,18 +121,36 @@ test('Fases 2-10 · los interruptores sin mecanismo real quedan marcados', () =>
 /* ---------- 2) Estructura ---------- */
 test('Fases 2-10 · estructura: secciones, scripts, SW y piezas clave', () => {
     const fases = read('soporte-fases.js');
-    ['historial', 'citas', 'clientes-cs', 'barberos-cs', 'inventario', 'avisos', 'estado', 'funciones', 'sesion-soporte']
+    // v80: soporte-fases.js solo registra TRES secciones propias…
+    ['citas', 'personas', 'inventario']
         .forEach((id) => assert.ok(fases.includes("id: '" + id + "'"), 'Falta la sección ' + id));
+    // …y las antiguas secciones sueltas ya NO se registran:
+    ['historial', 'clientes-cs', 'barberos-cs', 'avisos', 'estado', 'funciones', 'sesion-soporte']
+        .forEach((id) => assert.ok(!fases.includes("id: '" + id + "'"), 'La sección suelta ' + id + ' no debió registrarse en la v80'));
+    // Los pintores consolidados existen y se exportan a las anfitrionas:
+    ['pintarHistorial', 'pintarAvisos', 'pintarEstado', 'pintarFunciones', 'pintarClientes', 'pintarBarberos', 'abrirSesionSoporte']
+        .forEach((fn) => assert.ok(fases.includes('GOATSupportFases.' + fn + ' ='), 'Falta exportar ' + fn));
+    assert.ok(fases.includes('Ver su panel'), 'La Sesión de Soporte se lanza desde la lista de barberos (Fase 10)');
     assert.ok(fases.includes('No conectado'), 'La regla de honestidad está presente');
     const html = read('centro-soporte.html');
     assert.ok(html.includes('soporte-fases.js'), 'El Centro carga soporte-fases.js');
     assert.ok(html.includes('error-collector.js'), 'El Centro carga el recolector de errores');
-    assert.ok(read('sw.js').includes("const CACHE = 'goat-style-v79'"), 'El SW es v79');
+    assert.ok(read('sw.js').includes("const CACHE = 'goat-style-v80'"), 'El SW es v80');
+    const core = read('soporte-core.js');
+    assert.ok(core.includes('tabsHTML') && core.includes('wireTabs'), 'El núcleo trae el componente de pestañas de la v80');
     const secciones = read('soporte-secciones.js');
     assert.ok(secciones.includes('data-trash-cascade'), 'La Papelera trae la restauración en cascada (Fase 2)');
+    assert.ok(secciones.includes('pintarHistorial'), 'Papelera engancha el Historial como pestaña (v80)');
+    assert.ok(secciones.includes('pintarAvisos'), 'Notificaciones engancha la consulta de avisos como pestaña (v80)');
+    assert.ok(secciones.includes('pintarFunciones'), 'Mantenimiento pinta las Funciones del sitio dentro (v80)');
+    assert.ok(secciones.includes('pintarEstado'), 'Seguridad engancha el Estado del sistema como pestaña (v80)');
+    assert.ok(secciones.includes('Sistema y Seguridad'), 'La sección se llama «Sistema y Seguridad» (v80)');
     assert.ok(secciones.includes('staff_sessions'), 'Seguridad lee las sesiones del personal (Fase 8)');
     assert.ok(secciones.includes('reglasSospechosas'), 'Seguridad aplica las reglas de actividad sospechosa (Fase 8)');
     assert.ok(secciones.includes('Verificación en dos pasos'), 'Seguridad trae la preparación de 2FA (Fase 8)');
+    const css = read('centro-soporte.css');
+    ['.cs-tabs', '.cs-tab', '.cs-filters', '.cs-input', '.cs-select', '.cs-cols', '.cs-actions', '.cs-note-info', '.cs-note-warn']
+        .forEach((cls) => assert.ok(css.includes(cls), 'Falta la regla CSS ' + cls + ' (pulido v80)'));
     const sql = read('supabase/migrations/20261220130000_fases_2_a_10_pendientes.sql');
     assert.ok(sql.includes('NO APLICAR') && sql.includes('barber_blocked_days') && sql.includes('feature_flags'),
         'El documento SQL consolidado existe y está marcado como no aplicado');
@@ -166,7 +191,10 @@ function filasFalsas(tabla) {
         ],
         barbers: [{ id: 'gabriel', name: 'Gabriel Ortiz', active: true, schedule: 'Lun a Sáb · 9:00 AM – 6:00 PM', deleted_at: null }],
         clients: [{ id: 'c1', name: 'Juan Prueba', phone: '787-000-0000', email: 'juan@test', birth_date: null, deleted_at: null }],
-        profiles: [{ id: 'u1', email: 'admin@test', nombre: 'Admin', barber_id: null, role: 'super_admin', estado: 'activo', ultimo_login_at: ahora }],
+        profiles: [
+            { id: 'u1', email: 'admin@test', nombre: 'Admin', barber_id: null, role: 'super_admin', estado: 'activo', ultimo_login_at: ahora },
+            { id: 'u2', email: 'gaby@test', nombre: 'Gabriel', barber_id: 'gabriel', role: 'admin', estado: 'activo', ultimo_login_at: ahora }
+        ],
         notifications_log: [{ id: 'l1', audiencia: 'barberos', destinatario: '', titulo: 'Aviso que falló', cuerpo: 'cuerpo', estado: 'fallido', error: 'error simulado', created_at: ahora, programada_para: null }],
         notifications: [{ id: 'n1', audience: 'staff', type: 'masiva', title: 'Hola equipo', created_at: ahora, appointment_code: null }],
         push_tokens: [{ id: 't1', barber_id: 'gabriel' }],
@@ -259,7 +287,7 @@ async function esperar(fn, ms) {
     }
 }
 
-test('Fases 2-10 · el Centro arranca y la rejilla muestra las 9 secciones nuevas', async () => {
+test('Fases 2-10 · el Centro arranca y la rejilla muestra las 16 secciones consolidadas', async () => {
     const dom = await bootCentro();
     const w = dom.window;
     try {
@@ -267,15 +295,21 @@ test('Fases 2-10 · el Centro arranca y la rejilla muestra las 9 secciones nueva
         w.GOATSupport._test.startSession('admin@test', 'u1', 'Admin');
         const texto = await esperar(() => {
             const t = w.document.querySelector('#cs-grid').textContent;
-            return t.includes('Sesión de Soporte') ? t : null;
+            return t.includes('Personas') ? t : null;
         });
-        ['Historial y Deshacer', 'Centro de Citas', 'Clientes (gestión)', 'Barberos (gestión)', 'Inventario',
-         'Avisos (consulta)', 'Estado del sistema', 'Funciones del sitio', 'Sesión de Soporte']
+        // Las vistas de las fases viven DENTRO de estas tarjetas:
+        ['Personas', 'Centro de Citas', 'Inventario', 'Sistema y Seguridad', 'Papelera', 'Notificaciones', 'Mantenimiento']
             .forEach((t) => assert.ok(texto.includes(t), 'La rejilla no muestra «' + t + '»'));
+        // …y ya no existen como tarjetas sueltas (eran 22; ahora 16):
+        ['Historial y Deshacer', 'Avisos (consulta)', 'Estado del sistema', 'Funciones del sitio',
+         'Clientes (gestión)', 'Barberos (gestión)', 'Sesión de Soporte']
+            .forEach((t) => assert.ok(!texto.includes(t), 'La rejilla no debió mostrar la tarjeta suelta «' + t + '»'));
+        const tarjetas = w.document.querySelectorAll('#cs-grid [data-section]');
+        assert.equal(tarjetas.length, 16, 'El Centro consolidado tiene 16 secciones');
     } finally { w.close(); }
 });
 
-test('Fases 2-10 · Citas pinta duplicados y huérfanas; Funciones pinta «No conectado» donde toca', async () => {
+test('Fases 2-10 · Citas pinta duplicados y huérfanas; las Funciones viven en Mantenimiento', async () => {
     const dom = await bootCentro();
     const w = dom.window;
     try {
@@ -290,25 +324,30 @@ test('Fases 2-10 · Citas pinta duplicados y huérfanas; Funciones pinta «No co
         assert.ok(cuerpo.includes('Posibles duplicados'), 'No se detectó el duplicado simulado');
         assert.ok(cuerpo.includes('huérfanas'), 'No se detectó la cita huérfana simulada');
         assert.ok(cuerpo.includes('Días bloqueados'), 'Falta el panel de días bloqueados');
-        const cardFn = await esperar(() => w.document.querySelector('#cs-grid [data-section="funciones"]'));
-        cardFn.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        const volver = w.document.querySelector('#cs-section-back');
+        if (volver) volver.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        const cardM = await esperar(() => w.document.querySelector('#cs-grid [data-section="mantenimiento"]'));
+        cardM.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
         const fn = await esperar(() => {
             const t = w.document.querySelector('#cs-section-body').textContent;
             return t.includes('Interruptores') ? t : null;
         });
+        assert.ok(fn.includes('Botones de emergencia'), 'Las emergencias de la v78 siguen en Mantenimiento');
         assert.ok(fn.includes('Reservas en línea'), 'Falta el interruptor de reservas');
         assert.ok(fn.includes('No conectado'), 'Los interruptores sin mecanismo deben decir «No conectado»');
     } finally { w.close(); }
 });
 
-test('Fases 2-10 · Historial ofrece Deshacer y Avisos es de solo lectura con su «No conectado»', async () => {
+test('Fases 2-10 · Historial (pestaña de Papelera) ofrece Deshacer y la consulta de Avisos (pestaña de Notificaciones) es de solo lectura', async () => {
     const dom = await bootCentro();
     const w = dom.window;
     try {
         await esperar(() => w.GOATSupport && w.GOATSupport._test);
         w.GOATSupport._test.startSession('admin@test', 'u1', 'Admin');
-        const cardH = await esperar(() => w.document.querySelector('#cs-grid [data-section="historial"]'));
-        cardH.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        const cardP = await esperar(() => w.document.querySelector('#cs-grid [data-section="papelera"]'));
+        cardP.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        const tabH = await esperar(() => w.document.querySelector('#cs-section-body [data-cs-tab="historial"]'));
+        tabH.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
         const hist = await esperar(() => {
             const t = w.document.querySelector('#cs-section-body').textContent;
             return t.includes('Historial del sistema') ? t : null;
@@ -316,8 +355,10 @@ test('Fases 2-10 · Historial ofrece Deshacer y Avisos es de solo lectura con su
         assert.ok(hist.includes('Deshacer'), 'El borrado simulado debe ofrecer Deshacer');
         const volver = w.document.querySelector('#cs-section-back');
         if (volver) volver.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
-        const cardA = await esperar(() => w.document.querySelector('#cs-grid [data-section="avisos"]'));
-        cardA.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        const cardN = await esperar(() => w.document.querySelector('#cs-grid [data-section="notificaciones"]'));
+        cardN.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        const tabC = await esperar(() => w.document.querySelector('#cs-section-body [data-cs-tab="consulta"]'));
+        tabC.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
         const av = await esperar(() => {
             const t = w.document.querySelector('#cs-section-body').textContent;
             return t.includes('Avisos fallidos') ? t : null;
@@ -325,5 +366,46 @@ test('Fases 2-10 · Historial ofrece Deshacer y Avisos es de solo lectura con su
         assert.ok(av.includes('Errores de Firebase') && av.includes('No conectado'),
             'El panel de Firebase debe estar presente y marcado «No conectado»');
         assert.ok(av.includes('Dispositivos por usuario'), 'Falta el conteo de dispositivos');
+    } finally { w.close(); }
+});
+
+test('Fases 2-10 · Personas: Clientes y Barberos en pestañas, con «Ver su panel» en el barbero con cuenta', async () => {
+    const dom = await bootCentro();
+    const w = dom.window;
+    try {
+        await esperar(() => w.GOATSupport && w.GOATSupport._test);
+        w.GOATSupport._test.startSession('admin@test', 'u1', 'Admin');
+        const card = await esperar(() => w.document.querySelector('#cs-grid [data-section="personas"]'));
+        card.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        const cli = await esperar(() => {
+            const t = w.document.querySelector('#cs-section-body').textContent;
+            return t.includes('Juan Prueba') ? t : null;
+        });
+        assert.ok(cli.includes('Clientes'), 'La pestaña de Clientes no pintó');
+        const tabB = await esperar(() => w.document.querySelector('#cs-section-body [data-cs-tab="barberos"]'));
+        tabB.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        const bar = await esperar(() => {
+            const t = w.document.querySelector('#cs-section-body').textContent;
+            return t.includes('Gabriel Ortiz') ? t : null;
+        });
+        assert.ok(bar.includes('Ver su panel'), 'El barbero con cuenta debe ofrecer «Ver su panel» (Sesión de Soporte)');
+    } finally { w.close(); }
+});
+
+test('Fases 2-10 · el Estado del sistema vive como pestaña de «Sistema y Seguridad»', async () => {
+    const dom = await bootCentro();
+    const w = dom.window;
+    try {
+        await esperar(() => w.GOATSupport && w.GOATSupport._test);
+        w.GOATSupport._test.startSession('admin@test', 'u1', 'Admin');
+        const card = await esperar(() => w.document.querySelector('#cs-grid [data-section="seguridad"]'));
+        card.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        const tabE = await esperar(() => w.document.querySelector('#cs-section-body [data-cs-tab="estado"]'));
+        tabE.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        const est = await esperar(() => {
+            const t = w.document.querySelector('#cs-section-body').textContent;
+            return t.includes('Pruebas de conexión') ? t : null;
+        });
+        assert.ok(est.includes('Base de datos Supabase'), 'Falta la prueba real de la base de datos');
     } finally { w.close(); }
 });

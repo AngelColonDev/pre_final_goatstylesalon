@@ -81,6 +81,39 @@
         if (!ts) return '—';
         return fmtFecha(ts) + ' · ' + fmtHora(ts);
     }
+    /* v80: pestañas internas de sección (consolidación). Una sola pieza
+       reutilizable para que las vistas que antes eran secciones sueltas
+       (Historial dentro de Papelera, Consulta dentro de Notificaciones,
+       Estado dentro de Seguridad, Clientes/Barberos dentro de Personas)
+       se vean de la misma mano en todo el Centro. Uso:
+         el.innerHTML = api.tabsHTML([{key, label}…], activa) +
+           '<div data-cs-pane="k1">…</div><div data-cs-pane="k2" hidden>…</div>';
+         api.wireTabs(el, function (key) { …carga perezosa… });
+       Los paneles viven en el MISMO contenedor que las pestañas. */
+    function tabsHTML(items, activa) {
+        return '<div class="cs-tabs" role="tablist">' + (items || []).map(function (t) {
+            var on = t.key === activa;
+            return '<button type="button" class="cs-tab' + (on ? ' is-active' : '') + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" data-cs-tab="' + esc(t.key) + '">' + esc(t.label) + '</button>';
+        }).join('') + '</div>';
+    }
+    function wireTabs(scope, alMostrar) {
+        if (!scope || !scope.querySelectorAll) return;
+        var botones = scope.querySelectorAll('[data-cs-tab]');
+        botones.forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var key = btn.getAttribute('data-cs-tab');
+                botones.forEach(function (b) {
+                    var on = b === btn;
+                    b.classList.toggle('is-active', on);
+                    b.setAttribute('aria-selected', on ? 'true' : 'false');
+                });
+                scope.querySelectorAll('[data-cs-pane]').forEach(function (p) {
+                    p.hidden = p.getAttribute('data-cs-pane') !== key;
+                });
+                if (typeof alMostrar === 'function') alMostrar(key);
+            });
+        });
+    }
     function fmtReloj(d) {
         var hrs = d.getHours(), suffix = hrs >= 12 ? 'p. m.' : 'a. m.';
         var h12 = hrs % 12; if (h12 === 0) h12 = 12;
@@ -950,6 +983,8 @@
         fmtFechaHora: fmtFechaHora,
         openSection: openSection,
         goHome: goHome,
+        tabsHTML: tabsHTML,
+        wireTabs: wireTabs,
         setSectionQuery: setSectionQuery,
         takeSectionQuery: takeSectionQuery,
         refreshBadges: refreshBadges,

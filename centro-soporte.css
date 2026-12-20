@@ -589,6 +589,26 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 .cs-toolbar input[type="search"]{flex:1 1 200px}
 .cs-toolbar .cs-panel-count{margin-left:auto}
 
+/* ---------- Pestañas internas de sección (v80) ---------- */
+.cs-tabs{
+  display:flex;gap:.45rem;flex-wrap:wrap;align-items:center;
+  border-bottom:1px solid var(--cs-border);padding-bottom:.7rem;margin-bottom:1.15rem;
+}
+.cs-tab{
+  appearance:none;border:1px solid var(--cs-border);background:var(--cs-surface-2);
+  color:var(--cs-text-2);border-radius:999px;padding:.5rem 1rem;min-height:40px;
+  font:inherit;font-size:.92rem;font-weight:600;line-height:1.2;cursor:pointer;
+  transition:border-color .15s ease,color .15s ease,background .15s ease;
+}
+.cs-tab:hover{border-color:var(--cs-border-strong);color:var(--cs-text)}
+.cs-tab.is-active{background:var(--cs-gold-soft);border-color:var(--cs-gold-line);color:var(--cs-gold-text)}
+.cs-tab:focus-visible{outline:none;box-shadow:0 0 0 3px var(--cs-gold-soft);border-color:var(--cs-gold)}
+@media (max-width:767px){
+  .cs-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:.55rem;scrollbar-width:none}
+  .cs-tabs::-webkit-scrollbar{display:none}
+  .cs-tab{flex:none}
+}
+
 /* ---------- Formularios en cuadrícula ---------- */
 .cs-form{display:grid;grid-template-columns:1fr 1fr;gap:.9rem 1rem}
 .cs-form-4{display:grid;grid-template-columns:repeat(4,1fr);gap:.9rem 1rem}
@@ -718,6 +738,11 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 
 /* ---------- Dos columnas ---------- */
 .cs-split{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem;align-items:start}
+/* v80: columnas principal + lateral de las Fases 2–10 (Historial,
+   Centro de Citas). En la v79 la clase se usaba sin regla y las dos
+   columnas se apilaban sin layout. */
+.cs-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:1.1rem;align-items:start}
+@media (max-width:1100px){.cs-cols{grid-template-columns:1fr}}
 
 /* ---------- Mantenimiento ---------- */
 .cs-mant-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1rem}
@@ -921,34 +946,64 @@ mark{background:var(--cs-gold);color:#141414;border-radius:3px;padding:0 2px}
 /* Memos como registro del cliente (2026-12-16): resultados del buscador de
    clientes del formulario y aviso de «registro interno» de la sección. */
 .cs-cliente-op{display:flex;width:100%;align-items:center;gap:.5rem;text-align:left;background:var(--cs-surface-2,#1c1c22);border:1px solid var(--cs-border);border-radius:.6rem;padding:.5rem .7rem;margin-top:.4rem;color:inherit;cursor:pointer;font:inherit}
-.cs-cliente-op:hover{border-color:#d4af37}
+.cs-cliente-op:hover{border-color:var(--cs-gold)}
 .cs-cliente-op small{opacity:.75}
 .cs-memo-note{font-size:.88rem;opacity:.85;margin:0 0 .8rem}
 
-/* ===== Fases 2–10 (v79): piezas nuevas, prefijo cs- ===== */
-.cs-chip.t-nc{background:#26262c;color:#9a9aa2;border-color:#3a3a41}
-.cs-nc-text{color:#9a9aa2}
-.cs-subh{font-weight:700;margin:1rem 0 .5rem;color:var(--cs-gold-text,#e8c96a)}
+/* ===== Fases 2–10 (v79), unificadas al sistema en la v80 =====
+   Antes este bloque traía colores escritos a mano, radios propios y
+   dos clases usadas por los pintores SIN regla alguna (.cs-filters y
+   .cs-input/.cs-select: los filtros se veían pegados y los campos de
+   los modales salían con el estilo del navegador). Ahora todo usa las
+   variables y medidas del sistema, igual que el resto del Centro. */
+.cs-chip.t-nc{background:var(--cs-inset);color:var(--cs-faint);border-color:var(--cs-border-strong)}
+.cs-nc-text{color:var(--cs-faint)}
+.cs-subh{font-weight:700;font-size:1.03rem;line-height:1.3;margin:1.25rem 0 .5rem;color:var(--cs-text)}
 .cs-rowline{padding:.3rem 0;border-bottom:1px dashed var(--cs-border);font-size:.9rem}
 .cs-rowline:last-child{border-bottom:none}
-.cs-ok-line{color:var(--cs-ok-text,#5fce8f);margin:.6rem 0}
-.cs-edit-box{background:var(--cs-surface-2,#1c1c22);border:1px solid var(--cs-gold-line,#8a6d1f);border-radius:.7rem;padding:.9rem;margin-top:.6rem;width:100%}
+.cs-ok-line{color:var(--cs-ok-text);margin:.6rem 0}
+.cs-input,.cs-select{
+  width:100%;max-width:100%;min-width:0;min-height:40px;padding:.55rem .85rem;
+  background:var(--cs-inset);border:1px solid var(--cs-border-strong);border-radius:var(--cs-radius-sm);
+  color:var(--cs-text);font-size:.97rem;line-height:1.4;font-family:inherit;
+  transition:border-color .15s ease,box-shadow .15s ease;
+}
+.cs-select{
+  appearance:none;-webkit-appearance:none;padding-right:2.2rem;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394949d' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right .8rem center;
+}
+.cs-input:focus,.cs-select:focus{outline:none;border-color:var(--cs-gold);box-shadow:0 0 0 3px var(--cs-gold-soft)}
+.cs-input::placeholder{color:var(--cs-faint)}
+.cs-input:disabled,.cs-select:disabled{opacity:.55;cursor:not-allowed}
+.cs-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.8rem 1rem;align-items:end;margin-bottom:1.05rem}
+/* v80: fila de botones de los pintores de fases (en la v79 .cs-actions
+   tampoco tenía regla: los botones quedaban pegados al texto). */
+.cs-actions{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:.9rem}
+/* v80: avisos enmarcados de las fases (la .cs-note del login es otra
+   pieza: pequeña y tenue; estas variantes son banners con su marco). */
+.cs-note-info,.cs-note-warn{display:block;border:1px solid var(--cs-border);border-radius:var(--cs-radius);padding:.85rem 1rem;margin:0 0 1rem;font-size:.93rem;color:var(--cs-text-2);background:var(--cs-surface-2)}
+.cs-note-info{border-color:rgba(110,168,254,.35);background:var(--cs-info-bg)}
+.cs-note-warn{border-color:rgba(224,164,34,.4);background:var(--cs-warn-bg)}
+.cs-note-info p,.cs-note-warn p{margin:.3rem 0}
+.cs-edit-box .cs-filters{margin-bottom:.8rem}
+.cs-edit-box{background:var(--cs-surface-2);border:1px solid var(--cs-gold-line);border-radius:var(--cs-radius);padding:1rem;margin-top:.6rem;width:100%}
 .cs-edit-slot{width:100%}
-.cs-fuse-group{border:1px solid var(--cs-border);border-radius:.7rem;padding:.8rem;margin-bottom:.8rem}
+.cs-fuse-group{border:1px solid var(--cs-border);border-radius:var(--cs-radius);padding:.9rem;margin-bottom:.8rem;background:var(--cs-surface-2)}
 .cs-flag-msg{display:flex;gap:.5rem;align-items:center;width:100%;margin-top:.5rem;flex-wrap:wrap}
 .cs-flag-msg .cs-input{flex:1;min-width:220px}
-.cs-quote{border-left:3px solid #d4af37;padding:.4rem .8rem;background:var(--cs-surface-2,#1c1c22);font-style:italic}
-.cs-pre{background:#101014;border:1px solid var(--cs-border);border-radius:.5rem;padding:.6rem;overflow:auto;font-size:.8rem;white-space:pre-wrap;word-break:break-word}
+.cs-quote{border-left:3px solid var(--cs-gold);padding:.4rem .8rem;background:var(--cs-surface-2);font-style:italic}
+.cs-pre{background:var(--cs-inset);border:1px solid var(--cs-border);border-radius:var(--cs-radius-sm);padding:.6rem;overflow:auto;font-size:.8rem;white-space:pre-wrap;word-break:break-word}
 .cs-test-dato{font-variant-numeric:tabular-nums;color:var(--cs-faint);font-size:.88rem}
 /* Sesión de Soporte (Fase 10): capa de solo lectura con banner dorado */
-.cs-sesion-overlay{position:fixed;inset:0;z-index:90;background:var(--cs-bg,#0e0e11);overflow:auto;padding:4.6rem 1.1rem 2rem}
+.cs-sesion-overlay{position:fixed;inset:0;z-index:90;background:var(--cs-bg);overflow:auto;padding:4.6rem 1.1rem 2rem}
 .cs-sesion-banner{position:fixed;top:0;left:0;right:0;z-index:91;display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;
-  background:linear-gradient(90deg,#d4af37,#b8912a);color:#191204;font-weight:600;padding:.6rem 1rem;box-shadow:0 2px 14px rgba(0,0,0,.5)}
-.cs-sesion-badge{background:#191204;color:#d4af37;border-radius:.4rem;padding:.15rem .5rem;font-size:.78rem;letter-spacing:.08em}
+  background:var(--cs-gold);color:#191204;font-weight:600;padding:.6rem 1rem;box-shadow:0 2px 14px rgba(0,0,0,.5)}
+.cs-sesion-badge{background:#191204;color:var(--cs-gold);border-radius:var(--cs-radius-sm);padding:.15rem .5rem;font-size:.78rem;letter-spacing:.08em}
 .cs-sesion-count{font-variant-numeric:tabular-nums;font-weight:800}
 .cs-sesion-end{margin-left:auto;background:#191204;color:#f5e7bd;border:1px solid #191204}
 .cs-sesion-body{max-width:880px;margin:0 auto}
-.cs-sesion-lock{display:flex;gap:.5rem;align-items:center;border:1px dashed #d4af37;border-radius:.6rem;padding:.55rem .8rem;color:var(--cs-gold-text,#e8c96a);margin-bottom:1rem}
+.cs-sesion-lock{display:flex;gap:.5rem;align-items:center;border:1px dashed var(--cs-gold);border-radius:var(--cs-radius-sm);padding:.55rem .8rem;color:var(--cs-gold-text);margin-bottom:1rem}
 .cs-sesion-lock svg{width:16px;height:16px;flex:none}
 .cs-ss-h{margin:.4rem 0 1rem}
-.cs-ss-card{border:1px solid var(--cs-border);border-radius:.6rem;padding:.6rem .8rem;margin-bottom:.5rem;background:var(--cs-surface-2,#1c1c22)}
+.cs-ss-card{border:1px solid var(--cs-border);border-radius:var(--cs-radius-sm);padding:.6rem .8rem;margin-bottom:.5rem;background:var(--cs-surface-2)}
