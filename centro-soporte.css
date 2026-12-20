@@ -536,6 +536,41 @@ html,body{overflow-x:clip}
    Componentes de contenido de las secciones
    ============================================================ */
 
+/* ---------- Ritmo vertical entre piezas (v85) ----------
+   Reporte de Ángel (20 dic 2026, captura «Sistema y Seguridad →
+   Seguridad»): los paneles «Cuentas bloqueadas» e «Intentos
+   fallidos» se tocaban borde con borde, como una sola pieza.
+   Causa: el ritmo solo existía en .cs-section-body (flex en
+   columna con gap:1.1rem), que separa ÚNICAMENTE a sus hijos
+   directos. Las pestañas [data-cs-pane] y los montajes de las
+   fases (#cs-*-main, #cs-*-side, anfitriones data-cs-*) son
+   cajas de bloque comunes: dentro de ellos, .cs-panel y
+   .cs-metrics — que no tienen margen propio — se apilaban
+   pegados. Aquí TODOS esos contenedores de apilado reciben el
+   mismo ritmo de la sección (columna con gap:1.1rem), para que
+   ninguna vista del Centro vuelva a pegar dos piezas. */
+[data-cs-pane],
+[data-cs-estado],[data-cs-avisos],[data-cs-historial],
+[data-cs-personas-clientes],[data-cs-personas-barberos],
+#cs-hist-main,#cs-hist-side,
+#cs-ci-busca,#cs-ci-prob,#cs-ci-main,#cs-ci-side,
+#cs-cl-main,#cs-ba-main,#cs-ba-trash,
+#cs-av-main,#cs-es-main,#cs-fn-main,
+#cs-inv-main,#cs-inv-extra{
+  display:flex;flex-direction:column;gap:1.1rem;min-width:0;
+}
+/* Los banners que ya traían su propio margen inferior no lo
+   suman al gap dentro de un contenedor con ritmo: un solo aire. */
+[data-cs-pane] > .cs-note-info,[data-cs-pane] > .cs-note-warn,
+#cs-av-main > .cs-note-info,#cs-av-main > .cs-note-warn,
+#cs-fn-main > .cs-note-info,#cs-fn-main > .cs-note-warn{margin-bottom:0}
+/* El montaje del modal de la Papelera no ocupa fila (ni deja su
+   hueco de gap) mientras está vacío. */
+#cs-trash-modal:empty{display:none}
+/* Dentro de un panel, un aviso «No conectado» u otro error-box
+   seguido de más contenido respira con el mismo aire. */
+.cs-panel-body > .cs-error-box:not(:last-child){margin-bottom:1rem}
+
 /* ---------- Paneles ---------- */
 .cs-panel{background:var(--cs-surface-2);border:1px solid var(--cs-border);border-radius:12px;overflow:hidden}
 .cs-panel-head{
