@@ -15,6 +15,17 @@
         servicios: 'El menú de servicios',
         soporte: 'El centro de soporte'
     };
+
+    // v78: pantallas de los TRES botones de emergencia del Centro de
+    // Soporte (mantenimiento / falta de pago / no disponible). El modo
+    // llega en settings.maintenance.emergency — lo pone super-admin.js
+    // desde la tabla maintenance de Supabase — y manda sobre el título y
+    // el mensaje del mantenimiento normal: estos textos son EXACTOS.
+    const EMERGENCY_SCREENS = {
+        emergencia_mantenimiento: { icon: 'fa-gear', spin: true, title: 'Esta página está en mantenimiento', message: 'Vuelve pronto.' },
+        emergencia_falta_pago: { icon: 'fa-file-invoice-dollar', spin: false, title: 'Esta página no se puede utilizar', message: 'Debido a que no se ha pagado el mantenimiento esta página no se puede utilizar. Tan pronto el administrador pague el mantenimiento estará disponible nuevamente.' },
+        emergencia_no_disponible: { icon: 'fa-ban', spin: false, title: 'Esta página no está disponible por el momento.', message: 'Vuelve pronto.' }
+    };
     const isStaffPage = /\/staff\//.test(window.location.pathname);
 
     function devSessionActive() {
@@ -83,13 +94,14 @@
             overlay.setAttribute('aria-labelledby', 'sm-title');
             document.body.appendChild(overlay);
         }
-        const eta = formatEta(cfg.eta);
+        const emergency = EMERGENCY_SCREENS[cfg.emergency] || null;
+        const eta = emergency ? '' : formatEta(cfg.eta);
         overlay.innerHTML = `
             <div class="sm-card">
                 <img src="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png" alt="Logo de la barbería">
-                <i class="fas fa-gear sm-icon" aria-hidden="true"></i>
-                <h1 id="sm-title">${escapeHtml(cfg.title || 'Estamos en mantenimiento')}</h1>
-                <p>${escapeHtml(cfg.message || 'Vuelve pronto.')}</p>
+                <i class="fas ${emergency ? emergency.icon : 'fa-gear'} sm-icon" ${emergency && !emergency.spin ? 'style="animation:none"' : ''} aria-hidden="true"></i>
+                <h1 id="sm-title">${escapeHtml(emergency ? emergency.title : (cfg.title || 'Estamos en mantenimiento'))}</h1>
+                <p>${escapeHtml(emergency ? emergency.message : (cfg.message || 'Vuelve pronto.'))}</p>
                 ${eta ? `<span class="sm-eta"><i class="fas fa-clock" aria-hidden="true"></i> Regresamos: ${escapeHtml(eta)}</span>` : ''}
                 <button type="button" onclick="location.reload()">Intentar de nuevo</button>
                 <small>¿Necesitas ayuda con una cita? Llama al 787-218-1068.</small>
@@ -168,7 +180,7 @@
         if (dev) {
             hideFullScreen();
             applySections({});
-            devBanner(cfg.enabled || anySection, `Vista de desarrollador: ${cfg.enabled ? 'mantenimiento total activo' : 'secciones en mantenimiento'}`);
+            devBanner(cfg.enabled || anySection, `Vista de desarrollador: ${cfg.emergency ? 'bloqueo de emergencia activo (' + cfg.emergency + ')' : (cfg.enabled ? 'mantenimiento total activo' : 'secciones en mantenimiento')}`);
             return;
         }
         devBanner(false);

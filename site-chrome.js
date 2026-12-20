@@ -409,7 +409,7 @@
         // tickets. Se carga en todas las páginas públicas, como notifications.js.
         if (!window.GabySuperAdmin && !document.querySelector('script[data-gaby-super-admin]')) {
             const superAdmin = document.createElement('script');
-            superAdmin.src = `${SCRIPT_BASE}super-admin.js?v=20261124f`;
+            superAdmin.src = `${SCRIPT_BASE}super-admin.js?v=20261220c`;
             superAdmin.defer = true;
             superAdmin.dataset.gabySuperAdmin = '1';
             document.head.appendChild(superAdmin);

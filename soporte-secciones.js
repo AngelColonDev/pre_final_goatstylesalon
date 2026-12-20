@@ -1359,6 +1359,23 @@
      10. MANTENIMIENTO
      ================================================================ */
   var AREAS_MANT = ['global', 'reservas', 'pagos', 'avisos', 'panel', 'clientes'];
+  /* v78: los TRES botones de emergencia. Reutilizan la MISMA tabla
+     maintenance y la MISMA RPC set_maintenance del mantenimiento por
+     áreas (la tabla no tiene CHECK de área: no hace falta SQL nuevo) y
+     quedan en el historial porque la RPC llama log_audit. El puente
+     super-admin.js lleva el modo a settings.maintenance.emergency y
+     site-guard.js pinta la pantalla completa exacta de cada modo.
+     `screen` es el texto que el visitante ve (y el que se guarda como
+     mensaje de la fila). Se activan de forma excluyente: encender uno
+     apaga los otros dos. El Centro de Soporte NO lo bloquea el guardia
+     (no carga site-guard.js): el súper admin siempre puede entrar aquí
+     a desactivar. */
+  var EMERG_MANT = [
+    { area: 'emergencia_mantenimiento', label: 'Mantenimiento', icon: 'wrench', desc: 'Bloquea TODO el sitio público con la pantalla de mantenimiento.', screen: 'Esta página está en mantenimiento' },
+    { area: 'emergencia_falta_pago', label: 'Falta de pago de mantenimiento', icon: 'circle-dollar-sign', desc: 'Bloquea TODO el sitio público avisando que no se ha pagado el mantenimiento.', screen: 'Debido a que no se ha pagado el mantenimiento esta página no se puede utilizar. Tan pronto el administrador pague el mantenimiento estará disponible nuevamente.' },
+    { area: 'emergencia_no_disponible', label: 'No disponible', icon: 'ban', desc: 'Bloquea TODO el sitio público con el aviso de no disponible.', screen: 'Esta página no está disponible por el momento.' }
+  ];
+  var EMERG_AREAS = {}; EMERG_MANT.forEach(function (m) { EMERG_AREAS[m.area] = m; });
   function registrarMantenimiento() {
     REG.register({
       id: 'mantenimiento', title: 'Mantenimiento', icon: 'wrench', color: '#ffb74d',
@@ -1374,11 +1391,26 @@
           var porArea = {}; rows.forEach(function (r) { porArea[r.area] = r; });
           var areas = AREAS_MANT.slice();
           rows.forEach(function (r) { if (areas.indexOf(r.area) === -1) areas.push(r.area); });
+          // Las áreas de emergencia tienen su propio bloque (abajo): no
+          // salen como tarjetas genéricas en la rejilla de áreas.
+          areas = areas.filter(function (a) { return !EMERG_AREAS[a]; });
           var activas = areas.filter(function (a) { return porArea[a] && porArea[a].activa; });
+          var emergActiva = null;
+          EMERG_MANT.forEach(function (m) { if (!emergActiva && porArea[m.area] && porArea[m.area].activa) emergActiva = m; });
+          var emergHtml = panel({ icon: 'siren', title: 'Botones de emergencia', sub: 'Bloquean TODO el sitio público con una sola pantalla. Solo el súper admin los activa y los quita; cada cambio queda en el historial.', actions: emergActiva ? btn('Volver a normal', 'data-emerg-normal', 'primary', 'rotate-ccw') : '', body:
+            EMERG_MANT.map(function (m) {
+              var activa = !!(porArea[m.area] && porArea[m.area].activa);
+              return filaUI({ cls: 'cs-emerg-row' + (activa ? ' is-on' : ''), lead: m.icon, leadTone: activa ? 'error' : '',
+                title: E(m.label) + ' ' + chip(activa ? 'Activo' : 'Inactivo', activa ? 'error' : ''),
+                meta: E(m.desc),
+                body: '<span class="cs-emerg-screen">El visitante ve: «' + E(m.screen) + '»</span>',
+                actions: activa ? btn('Desactivar', 'data-emerg-off="' + m.area + '"', 'ghost') : btn('Activar', 'data-emerg-on="' + m.area + '"', 'danger') });
+            }).join('') });
           el.innerHTML =
-            '<div class="cs-hero ' + (activas.length ? 'warn' : 'ok') + '"><span class="cs-hero-icon">' + ic(activas.length ? 'wrench' : 'circle-check') + '</span>' +
-            '<div class="cs-hero-text"><strong>' + (activas.length ? 'En mantenimiento: ' + E(activas.join(', ')) : 'Ningún área en mantenimiento') + '</strong>' +
-            '<span>' + (activas.length ? 'Esas áreas están cerradas para los usuarios hasta que se desactiven.' : 'Todas las áreas están abiertas y funcionando.') + '</span></div></div>' +
+            '<div class="cs-hero ' + (emergActiva ? 'warn' : (activas.length ? 'warn' : 'ok')) + '"><span class="cs-hero-icon">' + ic(emergActiva ? 'siren' : (activas.length ? 'wrench' : 'circle-check')) + '</span>' +
+            '<div class="cs-hero-text"><strong>' + (emergActiva ? 'Bloqueo de emergencia activo: ' + E(emergActiva.label) : (activas.length ? 'En mantenimiento: ' + E(activas.join(', ')) : 'Ningún área en mantenimiento')) + '</strong>' +
+            '<span>' + (emergActiva ? 'El sitio público completo está bloqueado con esa pantalla. Desactívalo con «Volver a normal».' : (activas.length ? 'Esas áreas están cerradas para los usuarios hasta que se desactiven.' : 'Todas las áreas están abiertas y funcionando.')) + '</span></div></div>' +
+            emergHtml +
             '<div class="cs-mant-grid">' +
             areas.map(function (a) {
               var r = porArea[a] || { area: a, activa: false, mensaje: '', termina_at: null };
@@ -1401,6 +1433,45 @@
               } catch (e) { api.toast('No se pudo guardar.', 'error'); b.insertAdjacentHTML('afterend', detalles(e)); }
             });
           }); });
+          /* v78: handlers de los botones de emergencia. Activar pide
+             confirmación con resumen (afecta a TODOS los visitantes) y
+             apaga los otros dos modos; desactivar y «Volver a normal»
+             también confirman. Todo pasa por set_maintenance → la RPC lo
+             deja en audit_log. */
+          async function activarEmergencia(b, modo) {
+            var ok = await api.confirm({ title: 'Activar bloqueo: ' + modo.label, body: 'El sitio público COMPLETO mostrará solo esta pantalla y nadie podrá entrar: «' + modo.screen + '». Los demás bloqueos de emergencia se apagan. Tú sigues entrando a este Centro de Soporte para desactivarlo cuando quieras. La activación queda registrada en el historial.', confirmText: 'Activar bloqueo', danger: true });
+            if (!ok) return;
+            await conCarga(b, async function () {
+              try {
+                for (var i = 0; i < EMERG_MANT.length; i++) {
+                  var otro = EMERG_MANT[i];
+                  if (otro.area !== modo.area && porArea[otro.area] && porArea[otro.area].activa) {
+                    await api.rpc('set_maintenance', { p_area: otro.area, p_activa: false, p_mensaje: otro.screen, p_inicia_at: null, p_termina_at: null });
+                  }
+                }
+                await api.rpc('set_maintenance', { p_area: modo.area, p_activa: true, p_mensaje: modo.screen, p_inicia_at: null, p_termina_at: null });
+                api.toast('Bloqueo de emergencia activado: ' + modo.label + ' ⛔', 'success'); api.refreshBadges(); if (api.openSection) api.openSection('mantenimiento');
+              } catch (e) { api.toast('No se pudo activar el bloqueo.', 'error'); b.insertAdjacentHTML('afterend', detalles(e)); }
+            });
+          }
+          async function apagarEmergencia(b, modos, titulo) {
+            var ok = await api.confirm({ title: titulo, body: 'Se quita el bloqueo de emergencia y el sitio público vuelve a abrir con normalidad. Queda registrado en el historial.', confirmText: 'Volver a normal' });
+            if (!ok) return;
+            await conCarga(b, async function () {
+              try {
+                for (var i = 0; i < modos.length; i++) {
+                  if (porArea[modos[i].area] && porArea[modos[i].area].activa) {
+                    await api.rpc('set_maintenance', { p_area: modos[i].area, p_activa: false, p_mensaje: modos[i].screen, p_inicia_at: null, p_termina_at: null });
+                  }
+                }
+                api.toast('Sitio de vuelta a la normalidad ✅', 'success'); api.refreshBadges(); if (api.openSection) api.openSection('mantenimiento');
+              } catch (e) { api.toast('No se pudo quitar el bloqueo.', 'error'); b.insertAdjacentHTML('afterend', detalles(e)); }
+            });
+          }
+          el.querySelectorAll('[data-emerg-on]').forEach(function (b) { b.addEventListener('click', function () { activarEmergencia(b, EMERG_AREAS[b.getAttribute('data-emerg-on')]); }); });
+          el.querySelectorAll('[data-emerg-off]').forEach(function (b) { b.addEventListener('click', function () { var m = EMERG_AREAS[b.getAttribute('data-emerg-off')]; apagarEmergencia(b, [m], 'Desactivar: ' + m.label); }); });
+          var btnNormal = el.querySelector('[data-emerg-normal]');
+          if (btnNormal) btnNormal.addEventListener('click', function () { apagarEmergencia(btnNormal, EMERG_MANT, 'Volver a normal'); });
         } catch (e) { el.innerHTML = errBox(api, e, 'No se pudo cargar el mantenimiento.'); }
       }
     });

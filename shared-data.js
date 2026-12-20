@@ -64,6 +64,11 @@
             // Modo mantenimiento: lo controla Angel desde su panel privado (ops/).
             maintenance: {
                 enabled: false,
+                // v78: modo de emergencia activo (botones del Centro de
+                // Soporte): null | 'emergencia_mantenimiento' |
+                // 'emergencia_falta_pago' | 'emergencia_no_disponible'.
+                // Lo pone super-admin.js desde la tabla maintenance.
+                emergency: null,
                 title: 'Estamos en mantenimiento',
                 message: 'Estamos mejorando la página para darte una mejor experiencia. Vuelve pronto.',
                 eta: '',

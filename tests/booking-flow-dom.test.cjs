@@ -84,11 +84,13 @@ test('reserva completa (DOM): asistente original por pasos y total con bebida $3
         assert.ok(ready, 'El estado del widget cargó');
         await dom.window.GabyData.commit(state => { state.settings.drinkCosts = { Agua: 0.5 }; }, { success: null, error: null });
 
-        // v76: ni con cuenta recordada aparece atajo de identidad: no hay
-        // botón «Soy …» ni llenado en un toque. Cada cual llena su información.
+        // v78: con cuenta recordada VUELVE el atajo de identidad de la v75
+        // (Ángel revirtió la eliminación de la v76): el botón «Soy …» está
+        // presente. Esta prueba sigue el camino a mano, sin tocarlo.
         await until(() => document.querySelector('#booking-widget [data-service]'));
-        assert.equal(document.querySelector('#booking-widget [data-quick-book]'), null, 'No aparece el botón de reserva rápida');
-        assert.equal(document.querySelector('#booking-widget [data-use-account]'), null, 'No aparece «Usar mis datos»');
+        const quickBtn = document.querySelector('#booking-widget [data-quick-book]');
+        assert.ok(quickBtn, 'Aparece el botón de reserva rápida «Soy …» (restaurado en la v78)');
+        assert.match(quickBtn.textContent, /Soy Angel/, 'El botón lleva el primer nombre de la cuenta');
 
         // Pasos 1-3 a mano: servicio, barbero y hora (la dinámica original
         // del asistente: el barbero avanza solo a fecha y hora).

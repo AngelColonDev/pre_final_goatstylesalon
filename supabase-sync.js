@@ -1369,6 +1369,39 @@
         }
     }
 
+    // Borrado SUAVE de la propia cuenta (v78, cambio 4): el cliente escogió
+    // «eliminar mi cuenta actual» al reservar con otro nombre u otro
+    // correo. Llama la RPC delete_my_client_account (migración
+    // 20261220120000, EN LA NOTA DE SQL PENDIENTE de la misma ventana de
+    // la Fase 1): marca deleted_at y la cuenta queda visible/restaurable
+    // en la Papelera del Centro de Soporte. Mientras la migración no se
+    // aplique, devuelve { ok: false, pending: true } y NUNCA lanza: la
+    // reserva ya se creó y la cuenta del servidor se conserva intacta
+    // hasta que el SQL exista. Con la prueba de propiedad (código de una
+    // cita de esa cuenta guardada en este dispositivo) cuando la haya.
+    async function deleteMyClientAccount(email) {
+        try {
+            const clean = String(email || '').trim().toLowerCase();
+            if (!clean || !clean.includes('@')) return { ok: false, pending: false };
+            const client = await getClient();
+            if (!client) return { ok: false, pending: true };
+            const proof = accountProofCode();
+            let { error } = await client.rpc('delete_my_client_account', { p_email: clean, p_code: proof });
+            if (error && rpcSignatureMissing(error)) {
+                ({ error } = await client.rpc('delete_my_client_account', { p_email: clean }));
+            }
+            if (error) {
+                if (rpcSignatureMissing(error)) return { ok: false, pending: true };
+                console.warn('[GabyCloud] No se pudo eliminar la cuenta del cliente:', error.message || error);
+                return { ok: false, pending: true };
+            }
+            return { ok: true, pending: false };
+        } catch (error) {
+            console.warn('[GabyCloud] No se pudo eliminar la cuenta del cliente:', error && error.message ? error.message : error);
+            return { ok: false, pending: true };
+        }
+    }
+
     // Historial completo de citas de la cuenta de ese correo (RPC
     // my_appointments, migración 20261210010000): TODAS sus citas con su
     // estado (activas, canceladas y completadas), la más reciente primero.
@@ -1713,6 +1746,7 @@
         registerClientAccount,
         cancelMyAppointment,
         findClientAccount,
+        deleteMyClientAccount,
         myAppointments,
         updateClientAccountProfile,
         updateClientAccountIdentity,

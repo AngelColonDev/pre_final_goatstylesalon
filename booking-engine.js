@@ -859,7 +859,12 @@
             birthDate: String(account.birthDate || account.birth_date || (sameEmail ? previous.birthDate : '') || ''),
             savedAt: nowIso()
         };
+        // La lista de cuentas del dispositivo (v78): la cuenta anterior no
+        // se pierde al recordar una nueva (p. ej. dispositivos de antes de
+        // la v78, donde la lista aún no existía).
+        if (previous && previous.email !== entry.email) upsertAccountList(previous);
         try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(entry)); } catch (_) { /* almacenamiento bloqueado */ }
+        upsertAccountList(entry);
         return entry;
     }
 
@@ -890,6 +895,99 @@
         if (!account) return null;
         if (cleanEmail(email || '') !== account.email) return null;
         return account;
+    }
+
+    // ---------------------------------------------------------------------
+    // VARIAS CUENTAS EN ESTE DISPOSITIVO (v78, cambio 4 de Ángel): además
+    // de la cuenta activa (gs_my_account) se conserva la LISTA de cuentas
+    // con las que la persona ha reservado desde este dispositivo
+    // (gs_my_accounts, una por correo — igual que el servidor). La lista
+    // alimenta el selector «¿Con cuál cuenta quieres entrar?» del perfil y
+    // permite conservar la cuenta anterior cuando, al reservar con otro
+    // nombre u otro correo, el cliente escoge «agregar otra cuenta».
+    // ---------------------------------------------------------------------
+    const ACCOUNTS_KEY = 'gs_my_accounts';
+
+    function normalizeAccountEntry(raw) {
+        if (!raw || !isValidEmail(raw.email || '')) return null;
+        return {
+            name: String(raw.name || ''),
+            email: cleanEmail(raw.email),
+            lastService: String(raw.lastService || raw.last_service || ''),
+            preferredBarber: raw.preferredBarber || raw.preferred_barber || null,
+            clientId: raw.clientId || raw.client_id || null,
+            photoUrl: String(raw.photoUrl || raw.photo_url || ''),
+            birthDate: String(raw.birthDate || raw.birth_date || ''),
+            savedAt: raw.savedAt || null
+        };
+    }
+
+    function readAccountsList() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || '[]');
+            if (!Array.isArray(parsed)) return [];
+            const seen = new Set();
+            const list = [];
+            parsed.forEach(item => {
+                const entry = normalizeAccountEntry(item);
+                if (entry && !seen.has(entry.email)) { seen.add(entry.email); list.push(entry); }
+            });
+            return list;
+        } catch (_) {
+            return [];
+        }
+    }
+
+    function writeAccountsList(list) {
+        try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(list)); } catch (_) { /* almacenamiento bloqueado */ }
+    }
+
+    function upsertAccountList(entry) {
+        if (!entry || !entry.email) return;
+        const list = readAccountsList().filter(item => item.email !== entry.email);
+        list.push(entry);
+        writeAccountsList(list);
+    }
+
+    // La lista de cuentas de este dispositivo. Si la lista aún no existe
+    // (dispositivo de antes de la v78), nace de la cuenta activa guardada.
+    function myAccounts() {
+        const list = readAccountsList();
+        const active = myAccount();
+        if (active && !list.some(item => item.email === active.email)) {
+            list.unshift(active);
+            writeAccountsList(list);
+        }
+        return list;
+    }
+
+    // Cambia la cuenta activa a otra de la lista (selector del perfil).
+    function setActiveAccount(email) {
+        const target = cleanEmail(email || '');
+        const entry = myAccounts().find(item => item.email === target);
+        if (!entry) return null;
+        try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(entry)); } catch (_) { /* almacenamiento bloqueado */ }
+        return entry;
+    }
+
+    // Quita una cuenta de este dispositivo (la elección «eliminar» del
+    // aviso al reservar). Si era la activa y quedan otras, la primera de
+    // la lista pasa a ser la activa; si no queda ninguna, el dispositivo
+    // se queda sin cuenta activa. El borrado en el servidor es suave y lo
+    // pide el widget por su vía (GabyCloud.deleteMyClientAccount).
+    function removeAccount(email) {
+        const target = cleanEmail(email || '');
+        const list = readAccountsList().filter(item => item.email !== target);
+        writeAccountsList(list);
+        const active = myAccount();
+        if (active && active.email === target) {
+            if (list.length) {
+                try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(list[0])); } catch (_) { /* almacenamiento bloqueado */ }
+            } else {
+                try { localStorage.removeItem(ACCOUNT_KEY); } catch (_) { /* almacenamiento bloqueado */ }
+            }
+        }
+        return list;
     }
 
     function hoursUntil(appointment) {
@@ -1461,7 +1559,7 @@
         requestTransfer, respondTransfer, pendingTransferRequest, acceptedTransferRequest, transferStatusFor, incomingTransferRequests, outgoingTransferRequests,
         validateBooking, createAppointment, cancelAppointment, rescheduleAppointment, setStatus, hoursUntil, matchClientByName, lookupByCode,
         rememberMyAppointment, forgetMyAppointment, myUpcomingAppointments, myActiveAppointments, myAppointmentsHistory, refreshMyAppointments,
-        rememberMyAccount, myAccount, accountSuggestion,
+        rememberMyAccount, myAccount, accountSuggestion, myAccounts, setActiveAccount, removeAccount,
         addPublicReview, setReviewStatus, publicReviews, isLegacyReview, reviewBarber, barberRating, reviewServiceLabel,
         stats, notify, describe, barberLabel, googleCalendarUrl,
         isValidEmail, cleanEmail, barberWantsBookingNotice, clientWantsNotice, barberPref, clientPref,

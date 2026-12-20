@@ -1417,16 +1417,16 @@
     </div>
 
     <script src="supabase-config.js?v=20261203a"></script>
-    <script src="shared-data.js?v=20261216f"></script>
-    <script src="supabase-sync.js?v=20261220b"></script>
-    <script src="site-guard.js?v=20261124b"></script>
+    <script src="shared-data.js?v=20261220c"></script>
+    <script src="supabase-sync.js?v=20261220c"></script>
+    <script src="site-guard.js?v=20261220c"></script>
     <script src="password-policy.js?v=20261124b"></script>
     <script src="security.js?v=20261202c"></script>
     <script src="shared-forms.js?v=20261216a"></script>
-    <script src="booking-engine.js?v=20261220b"></script>
+    <script src="booking-engine.js?v=20261220c"></script>
     <script src="booksy-reviews.js?v=20261129a"></script>
     <script src="public-reviews.js?v=20261201a"></script>
-    <script src="booking-widget.js?v=20261220b"></script>
+    <script src="booking-widget.js?v=20261220c"></script>
     <script src="legal.js?v=20261202f"></script>
     <script src="legal-gate.js?v=20261125a"></script>
     <script src="site-chrome.js?v=20261201c"></script>
@@ -1886,16 +1886,36 @@
             const vipBox = document.getElementById('lightbox-vip-includes');
             const vipList = document.getElementById('lightbox-vip-list');
             const enText = currentLang === 'en' ? (serviceEn(activeService) || serviceTextEnByName[fallback.name] || null) : null;
+            // v78 (bug reportado por Ángel): «Duración:» mostraba el campo
+            // `duration` del servicio, que NO es un tiempo: es el subtítulo
+            // corto (p. ej. «Afeitado tradicional con toalla caliente», en
+            // inglés «Traditional Hot Towel Shave»). La duración de verdad
+            // vive en `minutes`: eso es lo que se pinta aquí, formateado
+            // como en el resto del sitio; sin minutos válidos, la fila de
+            // duración se oculta en vez de enseñar el subtítulo.
+            const minutesNum = Number(activeService?.minutes);
+            const fmtMinutes = m => {
+                if (currentLang === 'en') {
+                    if (m < 60) return `${m} minutes`;
+                    const hEn = Math.floor(m / 60); const rEn = m % 60;
+                    return `${hEn} hour${hEn === 1 ? '' : 's'}${rEn ? ` ${rEn} min` : ''}`;
+                }
+                if (m < 60) return `${m} minutos`;
+                const h = Math.floor(m / 60); const r = m % 60;
+                return `${h} hora${h === 1 ? '' : 's'}${r ? ` ${r} min` : ''}`;
+            };
             const s = {
                 name: activeService?.name || fallback.name,
                 desc: enText?.description || activeService?.description || fallback.desc,
                 price: enText?.price || activeService?.price || fallback.price,
-                duration: enText?.duration || activeService?.duration || fallback.duration
+                duration: minutesNum > 0 ? fmtMinutes(minutesNum) : ''
             };
             document.getElementById('lightbox-title').innerText = s.name;
             document.getElementById('lightbox-desc').innerText = s.desc;
             document.getElementById('lightbox-price').innerText = s.price;
             document.getElementById('lightbox-duration').innerText = s.duration;
+            const durationRow = document.getElementById('lightbox-duration').closest('div');
+            if (durationRow) durationRow.style.display = s.duration ? '' : 'none';
             if (s.name === 'GOAT VIP Experience') {
                 vipList.innerHTML = (currentLang === 'en' ? vipExperienceIncludesEn : vipExperienceIncludes).map(item => `<li>${item}</li>`).join('');
                 vipBox.hidden = false;

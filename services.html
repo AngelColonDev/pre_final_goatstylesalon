@@ -263,9 +263,9 @@
     </div>
 
     <script src="supabase-config.js?v=20261124b"></script>
-    <script src="shared-data.js?v=20261216f"></script>
-    <script src="supabase-sync.js?v=20261220b"></script>
-    <script src="site-guard.js?v=20261124b"></script>
+    <script src="shared-data.js?v=20261220c"></script>
+    <script src="supabase-sync.js?v=20261220c"></script>
+    <script src="site-guard.js?v=20261220c"></script>
     <script src="shared-preferences.js?v=20261124b"></script>
     <script src="legal.js?v=20261202f"></script>
     <script src="site-chrome.js?v=20261201a"></script>
@@ -398,7 +398,21 @@
             document.getElementById('lightbox-title').innerText = service.name;
             document.getElementById('lightbox-desc').innerText = serviceText(service, 'description') || fallbackDesc(index);
             document.getElementById('lightbox-price').innerText = serviceText(service, 'price');
-            document.getElementById('lightbox-duration').innerText = serviceText(service, 'duration');
+            // v78 (mismo bug que en index.html): este hueco es la DURACIÓN
+            // y se llena con los minutos reales del servicio, nunca con el
+            // campo `duration` (que es el subtítulo corto del servicio).
+            document.getElementById('lightbox-duration').innerText = (() => {
+                const m = Number(service.minutes);
+                if (!(m > 0)) return '';
+                if (currentLang() === 'en') {
+                    if (m < 60) return `${m} minutes`;
+                    const hEn = Math.floor(m / 60); const rEn = m % 60;
+                    return `${hEn} hour${hEn === 1 ? '' : 's'}${rEn ? ` ${rEn} min` : ''}`;
+                }
+                if (m < 60) return `${m} minutos`;
+                const h = Math.floor(m / 60); const r = m % 60;
+                return `${h} hora${h === 1 ? '' : 's'}${r ? ` ${r} min` : ''}`;
+            })();
             document.getElementById('lightbox-reserve-link').href = `booking.html?service=${encodeURIComponent(service.name)}`;
             if (service.name === 'GOAT VIP Experience') {
                 vipList.innerHTML = vipExperienceIncludes.map(item => `<li>${currentLang() === 'en' ? (VIP_INCLUDES_EN[item] || item) : item}</li>`).join('');

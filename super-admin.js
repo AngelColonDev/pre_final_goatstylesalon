@@ -45,7 +45,13 @@
         tienda: 'tienda', store: 'tienda',
         resenas: 'resenas', resena: 'resenas', reviews: 'resenas',
         noticias: 'noticias', noticia: 'noticias', news: 'noticias',
-        barberos: 'barberos', barbero: 'barberos', barbers: 'barberos'
+        barberos: 'barberos', barbero: 'barberos', barbers: 'barberos',
+        // v78: las tres áreas de los botones de emergencia del Centro de
+        // Soporte (tabla maintenance, sin CHECK de área: no hace falta SQL
+        // nuevo). Sin estos alias, normalizeArea las descartaría (null).
+        'emergencia mantenimiento': 'emergencia_mantenimiento',
+        'emergencia falta pago': 'emergencia_falta_pago', 'emergencia falta de pago': 'emergencia_falta_pago',
+        'emergencia no disponible': 'emergencia_no_disponible'
     };
 
     // Categorías permitidas para los tickets. No se inventa ninguna fuera de
@@ -191,16 +197,29 @@
             var guardKey = GUARD_SECTION[row.area];
             if (guardKey) sections[guardKey] = true;
         });
-        var enabled = Boolean(opsBaseline.enabled) || Boolean(globalRow);
-        var message = (globalRow && globalRow.message) || (firstRow && firstRow.message) || opsBaseline.message || '';
-        var eta = (globalRow && globalRow.endsAt) || (firstRow && firstRow.endsAt) || opsBaseline.eta || '';
-        var contribution = { enabled: Boolean(globalRow), message: message, eta: eta, sections: {} };
+        // v78: botones de emergencia del Centro de Soporte. Si alguna de
+        // las tres áreas de emergencia está activa, el sitio público
+        // entero queda bloqueado y site-guard.js pinta la pantalla del
+        // modo (settings.maintenance.emergency). El Centro las activa de
+        // forma excluyente; si hubiera más de una activa, manda esta
+        // prioridad: falta de pago > no disponible > mantenimiento.
+        var EMERGENCY_PRIORITY = ['emergencia_falta_pago', 'emergencia_no_disponible', 'emergencia_mantenimiento'];
+        var emergency = null;
+        for (var e = 0; e < EMERGENCY_PRIORITY.length && !emergency; e++) {
+            if (list.some(function (r) { return r.area === EMERGENCY_PRIORITY[e]; })) emergency = EMERGENCY_PRIORITY[e];
+        }
+        var emergencyRow = emergency ? list.find(function (r) { return r.area === emergency; }) : null;
+        var enabled = Boolean(opsBaseline.enabled) || Boolean(globalRow) || Boolean(emergency);
+        var message = (emergencyRow && emergencyRow.message) || (globalRow && globalRow.message) || (firstRow && firstRow.message) || opsBaseline.message || '';
+        var eta = emergency ? '' : ((globalRow && globalRow.endsAt) || (firstRow && firstRow.endsAt) || opsBaseline.eta || '');
+        var contribution = { enabled: Boolean(globalRow) || Boolean(emergency), emergency: emergency, message: message, eta: eta, sections: {} };
         Object.keys(sections).forEach(function (key) {
             if (sections[key] && !(opsBaseline.sections || {})[key]) contribution.sections[key] = true;
         });
         lastTableContribution = contribution;
         var next = Object.assign({}, opsBaseline, {
             enabled: enabled,
+            emergency: emergency,
             message: message,
             eta: eta,
             sections: sections,
@@ -440,6 +459,7 @@
             // Quita de la base lo que puso la tabla, para no duplicarlo.
             if (lastTableContribution) {
                 if (lastTableContribution.enabled) opsBaseline.enabled = false;
+                if (lastTableContribution.emergency) opsBaseline.emergency = null;
                 Object.keys(lastTableContribution.sections || {}).forEach(function (key) {
                     if (opsBaseline.sections) opsBaseline.sections[key] = false;
                 });

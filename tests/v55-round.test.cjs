@@ -248,16 +248,17 @@ test('protocolo de menores: la página existe con las reglas del dueño, en ES y
 });
 
 // ---------------------------------------------------------------------------
-// 8) v76: fuera el atajo de identidad «Soy {nombre}» y la caja «Usar mis
-// datos» (Ángel, 2026-12-20). Cada cual llena su información.
+// 8) v78: RESTAURADO el atajo de identidad «Soy {nombre}» y la caja «Usar
+// mis datos», tal como estaban en la v75 (Ángel, 2026-12-20: revirtió la
+// eliminación que la v76 había hecho esa misma mañana).
 // ---------------------------------------------------------------------------
-test('v76: la reserva no tiene botón «Soy…» ni sugerencia de cuenta con llenado', () => {
+test('v78: la reserva vuelve a tener botón «Soy…» y sugerencia de cuenta con llenado', () => {
     const widget = read('booking-widget.js');
-    assert.ok(!widget.includes('data-quick-book'), 'No queda el botón de reserva rápida');
-    assert.ok(!widget.includes('quickBook'), 'No quedan textos de reserva rápida');
-    assert.ok(!widget.includes('data-use-account'), 'No queda el botón «Usar mis datos»');
-    assert.ok(!widget.includes('accountSuggest'), 'No quedan textos de la sugerencia de cuenta');
-    assert.ok(!widget.includes('bw-account-suggest'), 'No queda la caja de sugerencia');
+    assert.ok(widget.includes('data-quick-book'), 'Vuelve el botón de reserva rápida');
+    assert.ok(widget.includes('quickBookBtn'), 'Vuelven los textos de reserva rápida');
+    assert.ok(widget.includes('data-use-account'), 'Vuelve el botón «Usar mis datos»');
+    assert.ok(widget.includes('accountSuggest'), 'Vuelven los textos de la sugerencia de cuenta');
+    assert.ok(widget.includes('bw-account-suggest'), 'Vuelve la caja de sugerencia');
 });
 
 // ---------------------------------------------------------------------------
@@ -573,15 +574,16 @@ test('instalar (DOM): la guía muestra los 5 pasos, avanza sola, pausa al tocar 
 });
 
 // --- 8+7) DOM: reserva rápida y bebidas según la edad -------------------------
-// v76: el camino a revisión es el flujo normal, a mano — servicio,
-// barbero, fecha y hora — y en «Tus datos» la persona escribe su nombre y
-// su correo (llegan vacíos aunque haya cuenta recordada en el dispositivo).
+// v78: el botón «Soy …» VUELVE a aparecer con cuenta recordada (restaurado
+// de la v75 por orden de Ángel). Este ayudante sigue el camino a mano —
+// servicio, barbero, fecha y hora — y en «Tus datos» la persona escribe
+// su nombre y su correo (llegan vacíos aunque no use el atajo).
 async function driveWidgetToReview(dom) {
     const { document } = dom.window;
     const account = JSON.parse(dom.window.localStorage.getItem('gs_my_account') || '{}');
     const service = await until(() => document.querySelector('#booking-widget [data-service="Classic Cut"]'));
     assert.ok(service, 'Está el servicio Classic Cut');
-    assert.equal(document.querySelector('#booking-widget [data-quick-book]'), null, 'No aparece el botón «Soy …» aunque haya cuenta recordada');
+    assert.ok(document.querySelector('#booking-widget [data-quick-book]'), 'Aparece el botón «Soy …» con cuenta recordada (restaurado en la v78)');
     service.checked = true;
     service.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
     click(dom.window, document.querySelector('#booking-widget [data-next]'));

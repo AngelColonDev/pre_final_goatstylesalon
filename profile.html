@@ -57,6 +57,19 @@
             overflow: hidden;
         }
         body.light-mode .card { background: var(--panel); }
+        /* v78, cambio 4: selector «¿Con cuál cuenta quieres entrar?» — solo
+           aparece cuando este dispositivo tiene 2+ cuentas. */
+        .account-switcher { margin-bottom: 1.2rem; }
+        .account-switcher .profile-body { display: grid; gap: .7rem; }
+        .account-switcher h2 { font-size: 1.05rem; margin: 0; }
+        .account-switcher p { margin: 0; color: var(--muted); line-height: 1.6; font-size: .92rem; }
+        .account-switcher-list { display: grid; gap: .55rem; }
+        .account-switcher-item { display: flex; justify-content: space-between; align-items: center; gap: .8rem; text-align: left; width: 100%; padding: .8rem 1rem; border-radius: 14px; border: 1px solid var(--border); background: rgba(212,175,55,.05); color: inherit; font: inherit; cursor: pointer; }
+        .account-switcher-item:hover { border-color: rgba(212,175,55,.55); }
+        .account-switcher-item.active { border-color: var(--gold); background: rgba(212,175,55,.12); cursor: default; }
+        .account-switcher-item strong { display: block; font-size: .95rem; }
+        .account-switcher-item small { display: block; color: var(--muted); margin-top: .15rem; }
+        .account-switcher-badge { color: var(--gold); font-size: .78rem; font-weight: 700; white-space: nowrap; }
         /* minmax(0,1fr): sin esto la columna de la rejilla se dimensiona con el
            contenido y un input de fecha con ancho intrínseco (iOS) empuja la
            tarjeta entera hasta salirse (el Cumpleaños se salía en v51). */
@@ -186,6 +199,8 @@
             <p data-i18n="subtitle">Tu cuenta automática de cliente: tus datos, tus datos opcionales y el historial completo de tus citas.</p>
         </section>
 
+        <div id="account-switcher" class="account-switcher" hidden></div>
+
         <div id="profile-root"></div>
 
         <div class="section-title" data-i18n="historySection">Mis citas</div>
@@ -209,11 +224,11 @@
     </div>
 
     <script src="supabase-config.js?v=20261124b"></script>
-    <script src="shared-data.js?v=20261216f"></script>
-    <script src="supabase-sync.js?v=20261220b"></script>
-    <script src="site-guard.js?v=20261124b"></script>
+    <script src="shared-data.js?v=20261220c"></script>
+    <script src="supabase-sync.js?v=20261220c"></script>
+    <script src="site-guard.js?v=20261220c"></script>
     <script src="shared-preferences.js?v=20261124b"></script>
-    <script src="booking-engine.js?v=20261220b"></script>
+    <script src="booking-engine.js?v=20261220c"></script>
     <script src="legal.js?v=20261202f"></script>
     <script src="site-chrome.js?v=20261124f"></script>
     <script>
@@ -227,6 +242,9 @@
                 accountNoneTitle: 'Todavía no tienes cuenta en este dispositivo',
                 accountNoneText: 'Tu cuenta se crea automáticamente cuando reservas en línea: no necesitas registrarte ni crear una contraseña.',
                 accountNoneBtn: 'Reservar una cita',
+                accountSwitchTitle: '¿Con cuál cuenta quieres entrar?',
+                accountSwitchText: 'En este dispositivo hay más de una cuenta. Toca una para ver el perfil con esa cuenta.',
+                accountSwitchActive: 'Activa ahora',
                 accEmail: 'Correo',
                 accLastService: 'Último servicio',
                 accBarber: 'Barbero preferido',
@@ -274,6 +292,9 @@
                 accountNoneTitle: 'You do not have an account on this device yet',
                 accountNoneText: 'Your account is created automatically when you book online: you do not need to sign up or create a password.',
                 accountNoneBtn: 'Book an appointment',
+                accountSwitchTitle: 'Which account do you want to use?',
+                accountSwitchText: 'This device has more than one account. Tap one to view the profile with that account.',
+                accountSwitchActive: 'Active now',
                 accEmail: 'Email',
                 accLastService: 'Last service',
                 accBarber: 'Preferred barber',
@@ -326,6 +347,39 @@
             const parsed = JSON.parse(localStorage.getItem('gs_my_account') || 'null');
             if (parsed && parsed.email && String(parsed.email).includes('@')) localAccount = parsed;
         } catch (_) { localAccount = null; }
+
+        // Selector de cuentas (v78, cambio 4): si este dispositivo tiene
+        // MÁS DE UNA cuenta, la persona escoge con cuál entrar; con una
+        // sola cuenta (o ninguna) el selector no aparece. Al escoger, esa
+        // cuenta pasa a ser la activa (gs_my_account) y la página se
+        // recarga para pintar el perfil con ella.
+        (function renderAccountSwitcher() {
+            const box = document.getElementById('account-switcher');
+            if (!box || !B || typeof B.myAccounts !== 'function' || typeof B.setActiveAccount !== 'function') return;
+            let accounts = [];
+            try { accounts = B.myAccounts() || []; } catch (_) { accounts = []; }
+            if (!Array.isArray(accounts) || accounts.length < 2) return;
+            const activeEmail = localAccount ? String(localAccount.email).toLowerCase() : '';
+            box.innerHTML = `
+                <div class="card"><div class="profile-body">
+                    <h2>${esc(t('accountSwitchTitle'))}</h2>
+                    <p>${esc(t('accountSwitchText'))}</p>
+                    <div class="account-switcher-list">
+                        ${accounts.map(account => {
+                            const isActive = String(account.email || '').toLowerCase() === activeEmail;
+                            return `<button type="button" class="account-switcher-item ${isActive ? 'active' : ''}" data-account-email="${esc(account.email)}" ${isActive ? 'disabled' : ''}>
+                                <span><strong>${esc(account.name || account.email)}</strong><small>${esc(account.email)}${account.lastService ? ` · ${esc(account.lastService)}` : ''}</small></span>
+                                ${isActive ? `<span class="account-switcher-badge">${esc(t('accountSwitchActive'))}</span>` : ''}
+                            </button>`;
+                        }).join('')}
+                    </div>
+                </div></div>`;
+            box.hidden = false;
+            box.querySelectorAll('[data-account-email]').forEach(btn => btn.addEventListener('click', () => {
+                const chosen = B.setActiveAccount(btn.getAttribute('data-account-email'));
+                if (chosen) window.location.reload();
+            }));
+        })();
 
         const barberName = id => {
             if (!id) return '';

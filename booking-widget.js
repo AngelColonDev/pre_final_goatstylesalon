@@ -59,6 +59,8 @@
             idText: 'Bebida alcohólica: debes ser mayor de edad (18+). Sube una foto de tu identificación.',
             idArrivalNote: 'Importante: al llegar a la barbería deberás presentar tu identificación para verificar tu edad. Sin identificación no se sirve la bebida alcohólica.',
             idUnknownAgeNote: 'No tenemos tu fecha de nacimiento: tu edad se verificará con tu identificación al llegar a la barbería. Trae tu ID: sin identificación no se sirve la bebida alcohólica.',
+            quickBookBtn: 'Soy {name}',
+            quickBookText: 'Reserva rápido: se llenan tu servicio de siempre, tu barbero, tu nombre y tu correo. Solo escoges la fecha y la hora.',
             idUpload: 'Subir identificación', idChange: 'Cambiar identificación',
             sumId: 'Identificación', sumIdAttached: 'Adjunta',
             toastIdRequired: 'Elegiste una bebida alcohólica: sube una foto de tu identificación (18+) para confirmar, o escoge otra bebida.',
@@ -66,6 +68,16 @@
             reviewTitle: 'Revisa tu cita',
             fullNameLabel: 'Nombre completo *', fullNamePlaceholder: 'Tu nombre y apellido',
             emailLabel: 'Correo electrónico *', emailHint: 'Te enviaremos la confirmación de tu cita a este correo.',
+            accountSuggest: '¿Eres {name}?',
+            accountSuggestText: 'Ya tienes tu cuenta con nosotros. Toca «Usar mis datos» y se llenan tu nombre y tu correo: solo te falta confirmar la cita.',
+            accountSuggestLast: 'La última vez pediste: {service}.',
+            accountUseBtn: 'Usar mis datos',
+            accountChangeTitle: 'Un momento: cambiaste tus datos',
+            accountChangeText: 'Escribiste un nombre o un correo distinto al de tu cuenta ({name} · {email}). Si reservas con datos nuevos, se crea otra cuenta.',
+            accountChangeDeleteInfo: 'Puedes eliminar tu cuenta actual y seguir con los datos nuevos. No desaparece del todo: pasa a la papelera y el equipo de la barbería puede recuperarla si la necesitas.',
+            accountChangeDeleteBtn: 'Eliminar mi cuenta actual y seguir',
+            accountChangeAddBtn: 'Agregar otra cuenta y conservar la actual',
+            accountChangeBackBtn: 'Volver y revisar mis datos',
             moreTitle: 'Detalles adicionales (opcional)',
             moreHint: 'Nota para tu barbero, foto de referencia, foto de perfil y cumpleaños — solo si quieres.',
             profilePhotoLabel: 'Foto de perfil (opcional)',
@@ -152,6 +164,8 @@
             idText: 'Alcoholic drink: you must be of legal drinking age (18+). Upload a photo of your ID.',
             idArrivalNote: 'Important: when you arrive at the barbershop you must present your ID to verify your age. Without an ID, the alcoholic drink will not be served.',
             idUnknownAgeNote: 'We do not have your date of birth: your age will be verified with your ID when you arrive at the barbershop. Bring your ID: without it, the alcoholic drink will not be served.',
+            quickBookBtn: "I'm {name}",
+            quickBookText: 'Book fast: your usual service, your barber, your name and your email are filled in. You only pick the date and time.',
             idUpload: 'Upload ID', idChange: 'Change ID',
             sumId: 'ID', sumIdAttached: 'Attached',
             toastIdRequired: 'You picked an alcoholic drink: upload a photo of your ID (18+) to confirm, or choose another drink.',
@@ -159,6 +173,16 @@
             reviewTitle: 'Review your appointment',
             fullNameLabel: 'Full name *', fullNamePlaceholder: 'Your first and last name',
             emailLabel: 'Email *', emailHint: 'We will send your appointment confirmation to this email.',
+            accountSuggest: 'Is this you, {name}?',
+            accountSuggestText: 'You already have an account with us. Tap "Use my details" and your name and email are filled in: you only need to confirm the appointment.',
+            accountSuggestLast: 'Last time you booked: {service}.',
+            accountUseBtn: 'Use my details',
+            accountChangeTitle: 'One moment: you changed your details',
+            accountChangeText: 'You entered a different name or email than the one on your account ({name} · {email}). Booking with new details creates another account.',
+            accountChangeDeleteInfo: 'You can delete your current account and continue with the new details. It does not disappear completely: it goes to the trash and the barbershop team can recover it if you need it.',
+            accountChangeDeleteBtn: 'Delete my current account and continue',
+            accountChangeAddBtn: 'Add another account and keep the current one',
+            accountChangeBackBtn: 'Go back and check my details',
             moreTitle: 'Additional details (optional)',
             moreHint: 'Note for your barber, reference photo, profile photo and birthday — only if you like.',
             profilePhotoLabel: 'Profile photo (optional)',
@@ -404,14 +428,14 @@
             .bw-price { font-weight: 800; color: var(--bw-gold); white-space: nowrap; text-align: right; }
             .bw-price small { font-weight: 500; }
             .bw-tag { display: inline-block; margin-left: .4rem; font-size: .68rem; padding: .1rem .45rem; border-radius: 99px; background: rgba(212,175,55,.18); color: var(--bw-soft); font-weight: 700; vertical-align: middle; }
-            .bw-barbers { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+            /* v78 (Ángel, 2026-12-20): los barberos se escogen HACIA ABAJO —
+               lista vertical de una sola columna en móvil y en escritorio,
+               nunca en fila ni en carrusel horizontal. */
+            .bw-barbers { display: grid; gap: .6rem; grid-template-columns: 1fr; }
             .bw-barber { display: grid; grid-template-columns: 56px 1fr; gap: .8rem; align-items: center; }
-            /* En celular los barberos se deslizan con el dedo (2026-12-15), igual que las fechas: fila con snap, cada tarjeta ocupa ~80% y la siguiente se insinúa. */
-            @media (max-width: 968px) {
-                .bw-barbers { display: flex; gap: .6rem; overflow-x: auto; padding: .2rem .1rem .6rem; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-                .bw-barbers::-webkit-scrollbar { display: none; }
-                .bw-barbers .bw-barber { flex: 0 0 80%; width: auto; scroll-snap-align: start; }
-            }
+            /* v78: en celular los barberos también van HACIA ABAJO (lista
+               vertical); ya no hay fila horizontal con snap en este paso.
+               Las fechas (.bw-dates) conservan su fila deslizable. */
             .bw-avatar { width: 56px; height: 56px; border-radius: 50%; background-size: cover; background-position: center top; border: 2px solid rgba(212,175,55,.5); }
             .bw-next { color: #3fb950; font-size: .78rem; font-weight: 700; margin-top: .2rem; display: block; }
             .bw-next.none { color: var(--bw-muted); font-weight: 500; }
@@ -429,6 +453,7 @@
             .bw-time:hover { border-color: var(--bw-gold); }
             .bw-time.selected { background: linear-gradient(135deg, #f6dfa0 0%, #d4af37 62%, #87640f 100%); color: #111; border-color: transparent; }
             .bw-empty { border: 1px dashed rgba(212,175,55,.5); border-radius: 16px; padding: 1.2rem; display: grid; gap: .7rem; justify-items: start; background: rgba(212,175,55,.05); }
+            .bw-quick { display: grid; gap: .45rem; justify-items: start; border: 1px solid var(--bw-gold, #d4af37); background: rgba(212,175,55,.08); border-radius: 16px; padding: .9rem 1rem; margin-bottom: 1rem; }
             .bw-minor-note { border: 1px solid rgba(229,72,77,.55); background: rgba(229,72,77,.08); color: inherit; border-radius: 12px; padding: .7rem .85rem; font-size: .88rem; line-height: 1.5; }
             .bw-drink-blocked { opacity: .45; }
             .bw-id-arrival { display: block; margin-top: .5rem; font-weight: 700; }
@@ -495,6 +520,18 @@
             .bw-photo-preview { position: relative; width: 120px; height: 120px; border-radius: 14px; overflow: hidden; border: 1px solid var(--bw-line); }
             .bw-photo-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
             .bw-photo-preview button { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(0,0,0,.7); color: #fff; cursor: pointer; }
+            .bw-account { border: 1px solid rgba(212,175,55,.45); background: rgba(212,175,55,.08); border-radius: 14px; padding: .85rem 1rem; display: grid; gap: .5rem; }
+            .bw-account[hidden] { display: none; }
+            .bw-account strong { font-size: .92rem; }
+            .bw-account p { margin: 0; font-size: .84rem; line-height: 1.45; }
+            /* v78, cambio 4: aviso al reservar con otro nombre u otro correo
+               (eliminar la cuenta actual o agregar otra). */
+            .bw-account-change { position: fixed; inset: 0; z-index: 1200; background: rgba(0,0,0,.74); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+            .bw-account-change-card { background: var(--bw-card, #17130a); border: 1px solid rgba(212,175,55,.55); border-radius: 18px; padding: 1.2rem; max-width: 430px; width: 100%; display: grid; gap: .7rem; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+            .bw-account-change-card strong { font-size: 1rem; }
+            .bw-account-change-card p { margin: 0; font-size: .88rem; line-height: 1.55; color: var(--bw-muted); }
+            .bw-account-change-card .bw-btn { width: 100%; justify-content: center; }
+            .bw-account-change-card .bw-btn.danger { border: 1px solid rgba(229,72,77,.65); color: #ff9d9d; background: rgba(229,72,77,.1); }
             @media (max-width: 560px) { .bw-summary div { grid-template-columns: 1fr; gap: .15rem; } .bw-actions .bw-btn { flex: 1 1 auto; } }
         `;
         document.head.appendChild(style);
@@ -541,6 +578,10 @@
             email: '',
             profilePhoto: '',
             birthDate: '',
+            accountFound: null,
+            quickApplied: false,
+            accountChoice: null,
+            accountBefore: null,
             drink: '',
             drinkIdPhoto: '',
             notes: '',
@@ -598,15 +639,16 @@
             return `<div class="bw-steps" aria-hidden="true">${labels.map((label, i) => `<span class="bw-step ${i < current ? 'done' : ''} ${i === current ? 'current' : ''}">${label}</span>`).join('')}</div>`;
         }
 
-        // Edad de quien reserva: la fecha viene del campo de cumpleaños de
-        // este mismo paso o, si la persona escribió el correo de su cuenta
-        // recordada en este dispositivo, de esa cuenta (solo para verificar
-        // la edad; nunca se llena ningún dato por ella). Sin fecha no se
+        // Edad de quien reserva (v55): la fecha puede venir del campo de
+        // cumpleaños de este mismo paso, de la cuenta encontrada por correo
+        // o de la cuenta recordada en este dispositivo. Sin fecha no se
         // asume nada: la edad se verifica con ID al llegar (ver idUnknownAgeNote).
         function bookerBirthDate() {
             if (view.birthDate) return view.birthDate;
+            if (view.accountFound && view.accountFound.birthDate) return view.accountFound.birthDate;
             const remembered = B().myAccount ? B().myAccount() : null;
             if (remembered && remembered.birthDate) {
+                if (view.quickApplied) return remembered.birthDate;
                 if (view.email && remembered.email === view.email.trim().toLowerCase()) return remembered.birthDate;
             }
             return '';
@@ -628,6 +670,7 @@
             const chosenBarber = view.barberId ? db.barbers.find(b => b.id === view.barberId) : null;
             root.innerHTML = `
                 ${stepsBar()}
+                ${(() => { const remembered = B().myAccount ? B().myAccount() : null; const first = remembered && remembered.name ? remembered.name.trim().split(/\s+/)[0] : ''; return first ? `<div class="bw-quick"><button class="bw-btn primary" type="button" data-quick-book><i class="fas fa-bolt" aria-hidden="true"></i> ${escapeHtml(t('quickBookBtn').replace('{name}', first))}</button><span class="bw-sub">${t('quickBookText')}</span></div>` : ''; })()}
                 <h3 class="bw-title">${t('servicesTitle')}</h3>
                 <p class="bw-sub">${t('servicesSub')}</p>
                 ${chosenBarber ? `<div class="bw-chosen"><span><i class="fas fa-user-check" aria-hidden="true"></i> ${t('barberChosenLabel')}: <strong>${escapeHtml(chosenBarber.alias || chosenBarber.name)}</strong></span><button type="button" data-clear-barber>${t('changeBarber')}</button></div>` : ''}
@@ -656,6 +699,27 @@
                     <button class="bw-btn primary" type="button" data-next ${selected.length ? '' : 'disabled'}>${t('continueBtn')} <i class="fas fa-arrow-right"></i></button>
                 </div>
             `;
+            // Reserva rápida «Soy {nombre}»: rellena servicio de siempre,
+            // barbero preferido, nombre, correo y cumpleaños de la cuenta
+            // recordada y deja al cliente en el paso de fecha y hora (si el
+            // barbero no ofrece ese servicio, cae al paso de barbero).
+            root.querySelector('[data-quick-book]')?.addEventListener('click', () => {
+                const account = B().myAccount ? B().myAccount() : null;
+                if (!account) return;
+                view.name = account.name || view.name;
+                view.email = account.email || view.email;
+                if (account.birthDate) view.birthDate = account.birthDate;
+                const usual = account.lastService ? B().findServices([account.lastService], db) : [];
+                if (usual.length) view.services = [usual[0].name];
+                if (account.preferredBarber && db.barbers.some(b => b.id === account.preferredBarber && b.active !== false)) {
+                    const offers = !view.services.length || B().barbersForServices(selectedServices()).some(b => b.id === account.preferredBarber);
+                    if (offers) view.barberId = account.preferredBarber;
+                }
+                view.quickApplied = true;
+                view.date = null;
+                view.time = null;
+                go(view.barberId ? 3 : view.services.length ? 2 : 1);
+            });
             root.querySelectorAll('[data-service]').forEach(input => input.addEventListener('change', () => {
                 const name = input.dataset.service;
                 view.services = input.checked ? [...view.services, name] : view.services.filter(s => s !== name);
@@ -827,6 +891,7 @@
                 <label class="bw-field">${t('fullNameLabel')}<input id="bw-name" type="text" maxlength="80" autocomplete="name" required placeholder="${t('fullNamePlaceholder')}" value="${escapeHtml(view.name)}"></label>
                 <label class="bw-field">${t('emailLabel')}<input id="bw-email" type="email" maxlength="120" autocomplete="email" inputmode="email" required placeholder="tu@correo.com" value="${escapeHtml(view.email)}" list="bw-email-suggestions"><span class="bw-sub">${t('emailHint')}</span></label>
                 ${(() => { const remembered = (B().myAccount ? B().myAccount() : null); return remembered ? `<datalist id="bw-email-suggestions"><option value="${escapeHtml(remembered.email)}">${escapeHtml(remembered.name)}</option></datalist>` : '<datalist id="bw-email-suggestions"></datalist>'; })()}
+                <div class="bw-account" id="bw-account-suggest" hidden></div>
                 <div class="bw-pay"><i class="fas fa-store" aria-hidden="true"></i><span><strong>${t('payInPersonStrong')}</strong> ${t('payReviewText')}</span></div>
                 ${vip ? `
                     <div class="bw-empty" style="justify-items:stretch;">
@@ -912,11 +977,57 @@
             root.querySelector('#bw-name').addEventListener('input', event => { view.name = event.target.value; });
             root.querySelector('#bw-email').addEventListener('input', event => { view.email = event.target.value; });
             root.querySelector('#bw-notes').addEventListener('input', event => { view.notes = event.target.value; });
-            // v76 (Ángel, 2026-12-20): fuera TODO atajo de identidad en la
-            // reserva — ni botón de reserva rápida con el nombre de la
-            // cuenta ni caja de sugerencia con llenado en un toque. Cada
-            // persona escribe su nombre y su correo; ningún dato se llena
-            // solo ni se ofrece llenarlo.
+            // Sugerencia de su cuenta automática: al escribir un correo que ya
+            // tiene cuenta (en este dispositivo o en el servidor), se le
+            // OFRECE usar sus datos con un toque. Nunca se pre-llena solo:
+            // la persona decide si toca «Usar mis datos».
+            // (Restaurado en la v78 por orden de Ángel, 2026-12-20: revierte
+            // la eliminación que la v76 había hecho esa misma mañana.)
+            const suggestBox = root.querySelector('#bw-account-suggest');
+            const showSuggestion = account => {
+                view.accountFound = account || null;
+                if (!suggestBox) return;
+                // Con la reserva rápida («Soy…») ya aplicada, la sugerencia
+                // sería lo mismo otra vez: no se muestra.
+                if (account && view.quickApplied && view.email && account.email === view.email.trim().toLowerCase()) { suggestBox.hidden = true; suggestBox.innerHTML = ''; return; }
+                if (!account || !account.name) { suggestBox.hidden = true; suggestBox.innerHTML = ''; return; }
+                suggestBox.innerHTML = `
+                    <strong>${escapeHtml(t('accountSuggest').replace('{name}', account.name))}</strong>
+                    <p>${escapeHtml(t('accountSuggestText'))}${account.lastService ? ` ${escapeHtml(t('accountSuggestLast').replace('{service}', account.lastService))}` : ''}</p>
+                    <div><button class="bw-btn primary" type="button" data-use-account><i class="fas fa-user-check"></i> ${t('accountUseBtn')}</button></div>
+                `;
+                suggestBox.hidden = false;
+                suggestBox.querySelector('[data-use-account]').addEventListener('click', () => {
+                    view.name = account.name;
+                    view.email = account.email;
+                    const nameInput = root.querySelector('#bw-name');
+                    const emailInput = root.querySelector('#bw-email');
+                    if (nameInput) nameInput.value = account.name;
+                    if (emailInput) emailInput.value = account.email;
+                    suggestBox.hidden = true;
+                    suggestBox.innerHTML = '';
+                });
+            };
+            let suggestTimer = null;
+            const checkSuggestion = () => {
+                const emailInput = root.querySelector('#bw-email');
+                const email = emailInput ? emailInput.value.trim() : '';
+                if (!B().isValidEmail(email)) { showSuggestion(null); return; }
+                const local = (typeof B().accountSuggestion === 'function') ? B().accountSuggestion(email) : null;
+                if (local) { showSuggestion(local); return; }
+                if (window.GabyCloud && typeof window.GabyCloud.findClientAccount === 'function') {
+                    window.GabyCloud.findClientAccount(email).then(found => {
+                        const current = root.querySelector('#bw-email');
+                        if (current && current.value.trim().toLowerCase() === email.toLowerCase()) showSuggestion(found);
+                    }).catch(() => { /* sin conexión: simplemente no se sugiere */ });
+                }
+            };
+            root.querySelector('#bw-email').addEventListener('input', () => {
+                window.clearTimeout(suggestTimer);
+                suggestTimer = window.setTimeout(checkSuggestion, 450);
+            });
+            root.querySelector('#bw-email').addEventListener('change', checkSuggestion);
+            if (view.email) checkSuggestion();
             // Datos opcionales: foto de perfil y cumpleaños (nunca requeridos).
             const profileInput = root.querySelector('#bw-profile-photo');
             if (profileInput) profileInput.addEventListener('change', async event => {
@@ -1008,6 +1119,45 @@
             mountTurnstile(root.querySelector('#bw-turnstile'));
         }
 
+        // Cambio 4 (v78, Ángel 2026-12-20): si la persona reserva con OTRO
+        // nombre u OTRO correo distinto al de su cuenta, antes de crear la
+        // cita se le AVISA que al cambiar los datos se crea otra cuenta, y
+        // se le da a escoger: (a) eliminar su cuenta actual — borrado suave:
+        // pasa a la papelera y el súper admin puede verla y restaurarla
+        // desde el Centro de Soporte — o (b) agregar otra cuenta conservando
+        // la actual. La comparación ignora mayúsculas, espacios y acentos.
+        const bwCleanEmail = value => String(value || '').trim().toLowerCase();
+        const bwNormName = value => String(value || '').trim().replace(/\s+/g, ' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+        function accountBaseline() {
+            const active = (typeof B().myAccount === 'function') ? B().myAccount() : null;
+            const found = view.accountFound || null;
+            // Si el correo escrito es el de la cuenta encontrada en el
+            // servidor, la comparación es contra ESA cuenta (está reservando
+            // como ella); si no, contra la cuenta activa de este dispositivo.
+            if (found && bwCleanEmail(found.email) === bwCleanEmail(view.email)) return found;
+            return active;
+        }
+        function showAccountChangeDialog(baseline) {
+            root.querySelector('.bw-account-change')?.remove();
+            const overlay = document.createElement('div');
+            overlay.className = 'bw-account-change';
+            overlay.setAttribute('role', 'dialog');
+            overlay.setAttribute('aria-modal', 'true');
+            overlay.innerHTML = `
+                <div class="bw-account-change-card">
+                    <strong>${t('accountChangeTitle')}</strong>
+                    <p>${escapeHtml(t('accountChangeText').replace('{name}', baseline.name || '').replace('{email}', baseline.email || ''))}</p>
+                    <p>${t('accountChangeDeleteInfo')}</p>
+                    <button class="bw-btn danger" type="button" data-account-delete><i class="fas fa-trash" aria-hidden="true"></i> ${t('accountChangeDeleteBtn')}</button>
+                    <button class="bw-btn primary" type="button" data-account-add><i class="fas fa-plus" aria-hidden="true"></i> ${t('accountChangeAddBtn')}</button>
+                    <button class="bw-btn" type="button" data-account-back>${t('accountChangeBackBtn')}</button>
+                </div>`;
+            root.appendChild(overlay);
+            overlay.querySelector('[data-account-delete]').addEventListener('click', () => { view.accountChoice = 'replace'; overlay.remove(); confirm(); });
+            overlay.querySelector('[data-account-add]').addEventListener('click', () => { view.accountChoice = 'additional'; overlay.remove(); confirm(); });
+            overlay.querySelector('[data-account-back]').addEventListener('click', () => { overlay.remove(); });
+        }
+
         async function confirm() {
             const nameInput = root.querySelector('#bw-name');
             view.name = nameInput.value.trim().replace(/\s+/g, ' ');
@@ -1027,6 +1177,17 @@
             }
             if (!root.querySelector('#bw-agree').checked) {
                 Data().toast(t('toastAgree'), 'warning');
+                return;
+            }
+            // Cambio 4 (v78): nombre o correo distinto al de su cuenta →
+            // primero el aviso con las dos opciones; sin elección no se crea
+            // la cita. La elección queda en view.accountChoice y se aplica
+            // después de crear la cita (ver el bloque de la cuenta abajo).
+            const baseline = accountBaseline();
+            view.accountBefore = baseline;
+            if (baseline && !view.accountChoice &&
+                (bwCleanEmail(baseline.email) !== bwCleanEmail(view.email) || bwNormName(baseline.name) !== bwNormName(view.name))) {
+                showAccountChangeDialog(baseline);
                 return;
             }
             const vipTown = root.querySelector('#bw-vip-town');
@@ -1157,6 +1318,24 @@
                 if (typeof B().rememberMyAccount === 'function') {
                     B().rememberMyAccount({ name: view.name, email: view.email, lastService: created.service, preferredBarber: view.barberId });
                 }
+                // Cambio 4 (v78): aplicar la elección del aviso de cuentas.
+                // «additional»: la cuenta anterior queda en la lista de este
+                // dispositivo (rememberMyAccount ya añadió la nueva sin
+                // borrar la otra). «replace» con OTRO correo: la anterior
+                // sale de la lista local y se pide su borrado suave en el
+                // servidor (RPC delete_my_client_account; si la migración
+                // aún no está aplicada, el wrapper devuelve «pendiente» y la
+                // cuenta del servidor se conserva hasta aplicarla — nunca se
+                // bloquea la confirmación por esto). Con el MISMO correo no
+                // hay nada que borrar: el servidor tiene una sola cuenta por
+                // correo y la reserva misma actualiza su nombre.
+                const beforeAccount = view.accountBefore;
+                if (beforeAccount && view.accountChoice === 'replace' && bwCleanEmail(beforeAccount.email) !== bwCleanEmail(view.email)) {
+                    if (typeof B().removeAccount === 'function') B().removeAccount(beforeAccount.email);
+                    if (window.GabyCloud && typeof window.GabyCloud.deleteMyClientAccount === 'function') {
+                        window.GabyCloud.deleteMyClientAccount(beforeAccount.email).catch(() => { /* queda pendiente; no bloquea */ });
+                    }
+                }
             } catch (_) { /* la memoria local nunca bloquea la confirmación */ }
             try {
                 if (window.GabyCloud && typeof window.GabyCloud.registerClientAccount === 'function') {
@@ -1286,7 +1465,7 @@
                 });
             }
             root.querySelector('[data-again]').addEventListener('click', () => {
-                Object.assign(view, { step: 1, services: [], barberId: null, date: null, time: null, result: null, notes: '', drink: '', drinkIdPhoto: '', referencePhoto: '', email: '', profilePhoto: '', birthDate: '', moreOpen: false });
+                Object.assign(view, { step: 1, services: [], barberId: null, date: null, time: null, result: null, notes: '', drink: '', drinkIdPhoto: '', referencePhoto: '', email: '', profilePhoto: '', birthDate: '', accountFound: null, quickApplied: false, accountChoice: null, accountBefore: null, moreOpen: false });
                 go(1);
             });
         }
@@ -1322,43 +1501,9 @@
         };
     }
 
-    // Carrusel de barberos en celular (2026-12-16): la fila de barberos del
-    // widget avanza sola cada pocos segundos, tarjeta por tarjeta con el snap
-    // que ya trae el CSS. La fila se vuelve a dibujar en cada paso, así que el
-    // temporizador busca el contenedor de nuevo en cada avance. Si la persona
-    // la toca o la desliza, no avanza hasta que pasan unos segundos sin
-    // interacción. Con «reducir movimiento» activado no gira solo; el
-    // deslizamiento manual sigue funcionando. En escritorio no cambia nada.
-    (function autoRotateWidgetBarbers() {
-        // Sin matchMedia (entornos sin navegador completo) no hay carrusel
-        // que girar: salir sin romper el resto del widget.
-        if (typeof window.matchMedia !== 'function') return;
-        const mobile = window.matchMedia('(max-width: 968px)');
-        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-        const wired = new WeakSet();
-        const lastTouch = new WeakMap();
-        function wire(box) {
-            if (wired.has(box)) return;
-            wired.add(box);
-            ['pointerdown', 'touchstart', 'wheel'].forEach(evt => {
-                box.addEventListener(evt, () => lastTouch.set(box, Date.now()), { passive: true });
-            });
-        }
-        window.setInterval(() => {
-            if (!mobile.matches || reduceMotion.matches || document.hidden) return;
-            const box = document.querySelector('.bw-barbers');
-            if (!box) return;
-            wire(box);
-            if (Date.now() - (lastTouch.get(box) || 0) < 5000) return;
-            const rect = box.getBoundingClientRect();
-            if (rect.bottom < 0 || rect.top > window.innerHeight) return;
-            const list = Array.from(box.querySelectorAll('.bw-barber')).filter(el => el.getClientRects().length);
-            if (list.length < 2) return;
-            const positions = list.map(el => el.getBoundingClientRect().left - rect.left + box.scrollLeft);
-            const next = positions.find(pos => pos > box.scrollLeft + 4);
-            box.scrollTo({ left: next === undefined ? 0 : next, behavior: 'smooth' });
-        }, 3800);
-    })();
+    // v78 (Ángel, 2026-12-20): fuera el avance automático horizontal de
+    // los barberos — en este paso la lista va HACIA ABAJO (vertical) y
+    // ya no existe carrusel que girar.
 
     window.GabyBookingWidget = { mount };
 })();
