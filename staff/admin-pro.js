@@ -73,16 +73,23 @@
         return `staff:${dbBarberId(ctx)}`;
     }
 
+    // Papelera (Fase 1): lo que está en la papelera (deletedAt) NO se ve en
+    // el panel — ni citas, ni clientes, ni barberos, ni servicios, ni
+    // productos. Solo aparece en la Papelera del Centro de Soporte. Este es
+    // el filtro central; las listas que leen el estado por su cuenta lo
+    // aplican también con alive().
+    const alive = list => (list || []).filter(item => !item.deletedAt);
+
     function scopedAppointments(ctx) {
-        const list = ctx.getDb().appointments || [];
+        const list = alive(ctx.getDb().appointments || []);
         return isBarberRole(ctx) ? list.filter(item => item.barber === ctx.config.role) : list;
     }
 
     function scopedClients(ctx) {
         const db = ctx.getDb();
-        if (ctx.isAdmin()) return db.clients;
+        if (ctx.isAdmin()) return alive(db.clients);
         const ids = new Set(scopedAppointments(ctx).map(item => item.clientId));
-        return db.clients.filter(client => ids.has(client.id) || client.preferredBarber === ctx.config.role);
+        return alive(db.clients).filter(client => ids.has(client.id) || client.preferredBarber === ctx.config.role);
     }
 
     // v58: auto-sanación de fichas. Una cita en línea puede quedar sin ficha
@@ -110,7 +117,7 @@
 
     function barberOptions(ctx, selected, includeAll) {
         const db = ctx.getDb();
-        const list = ctx.isAdmin() ? db.barbers : db.barbers.filter(b => b.id === ctx.config.role);
+        const list = ctx.isAdmin() ? alive(db.barbers) : alive(db.barbers).filter(b => b.id === ctx.config.role);
         return `${includeAll && ctx.isAdmin() ? `<option value="all" ${selected === 'all' ? 'selected' : ''}>Todos los barberos</option>` : ''}${list.map(b => `<option value="${b.id}" ${selected === b.id ? 'selected' : ''}>${esc(ctx.barberLabel(b))}</option>`).join('')}`;
     }
 
@@ -184,7 +191,7 @@
                 <div class="form-actions" style="justify-content:flex-start; flex-wrap:wrap; align-items:center;">
                     ${active ? `<button class="action-btn notify" type="button" data-notify-modal="${esc(a.code)}"><i class="fas fa-paper-plane"></i> Avisar al cliente</button><button class="action-btn notify" type="button" data-transfer-modal="${esc(a.code)}"><i class="fas fa-arrow-right-arrow-left"></i> Pedir transferencia</button>` : ''}
                     ${a.status === 'APROBADA' ? `<a class="action-btn approve" href="${esc(B().googleCalendarUrl(a, db))}" target="_blank" rel="noopener"><i class="fas fa-calendar-plus"></i> Añadir a Google Calendar</a>` : ''}
-                    ${!active ? `<button class="action-btn reject" type="button" data-delete-modal="${esc(a.code)}"><i class="fas fa-trash"></i> Eliminar cita</button>` : ''}
+                    ${!active ? `<button class="action-btn reject" type="button" data-delete-modal="${esc(a.code)}"><i class="fas fa-trash"></i> Enviar a la papelera</button>` : ''}
                 </div>
                 <div id="ap-transfer"></div>
             </div>
@@ -295,7 +302,7 @@
     function renderTransferForm(ctx, appointment, modal) {
         const db = ctx.getDb();
         const box = modal.el.querySelector('#ap-transfer');
-        const targets = db.barbers.filter(b => b.active !== false && b.id !== appointment.barber);
+        const targets = db.barbers.filter(b => b.active !== false && !b.deletedAt && b.id !== appointment.barber);
         if (!targets.length) { window.GabyData.toast('No hay otro barbero disponible para recibir la cita.', 'warning'); return; }
         if (B().pendingTransferRequest(db, appointment.code)) { window.GabyData.toast('Ya hay una solicitud de transferencia pendiente para esta cita.', 'warning'); return; }
         box.innerHTML = `
@@ -328,28 +335,39 @@
         });
     }
 
-    // Elimina una cita y sus avisos (con confirmación). Solo aparece cuando la
-    // cita ya no está activa: una cita activa se cancela primero, para que el
-    // cliente reciba el aviso de cancelación.
+    // Envía una cita a la Papelera (Fase 1): ya NO se borra de verdad ni se
+    // usa la RPC vieja de borrado. Se pide el motivo (obligatorio, 10+
+    // caracteres, con el popup de papelera de los paneles) y la RPC
+    // soft_delete_record_v2 la marca en el servidor; localmente se marca
+    // deletedAt con saveState (sin commit, como hacía el borrado viejo)
+    // para que desaparezca de las listas al momento y el próximo commit
+    // no intente moverla por sync. Sus avisos se conservan: son historial.
+    // Solo aparece cuando la cita ya no está activa: una cita activa se
+    // cancela primero, para que el cliente reciba el aviso de cancelación.
     async function deleteAppointment(ctx, code) {
         const db = ctx.getDb();
         const a = db.appointments.find(item => item.code === code);
         if (!a) return false;
-        if (!window.confirm(`¿Eliminar la cita ${code} de ${a.client} (${fmtDateTime(a)})? Se borrará la cita y sus avisos. Esta acción no se puede deshacer.`)) return false;
+        if (typeof window.GabyTrashReason !== 'function') return false;
+        const reason = await window.GabyTrashReason({
+            title: `Enviar la cita ${code} a la papelera`,
+            body: `La cita de ${a.client} (${fmtDateTime(a)}) no se borrará de verdad: quedará en la Papelera del Centro de Soporte con tu motivo registrado y el super administrador podrá restaurarla.`
+        });
+        if (!reason) return false;
         try {
             if (window.GabyCloud?.enabled) {
-                const ok = await window.GabyCloud.deleteAppointment(code);
-                if (!ok) return false;
-                window.GabyData.toast(`Cita ${code} eliminada.`, 'success');
-            } else {
-                const saved = await ctx.commit(state => {
-                    state.appointments = (state.appointments || []).filter(item => item.code !== code);
-                    state.notifications = (state.notifications || []).filter(item => item.appointmentCode !== code);
-                }, { success: `Cita ${code} eliminada.`, error: 'No se pudo eliminar la cita.' });
-                if (!saved) return false;
+                await window.GabyCloud.softDeleteRecord('appointments', code, reason);
             }
+            const state = window.GabyData.getState();
+            const target = (state.appointments || []).find(item => item.code === code);
+            if (target) {
+                target.deletedAt = new Date().toISOString();
+                target.deletedReason = reason;
+            }
+            window.GabyData.saveState(state);
+            window.GabyData.toast(`Cita ${code} enviada a la papelera.`, 'success');
         } catch (error) {
-            window.GabyData.toast(error.userMessage || 'No se pudo eliminar la cita.', 'error');
+            window.GabyData.toast(error.userMessage || 'No se pudo enviar la cita a la papelera.', 'error');
             return false;
         }
         ctx.rerender();
@@ -407,7 +425,7 @@
             intl ? `<a href="tel:+${intl}"><i class="fas fa-phone"></i>Llamar</a><a href="https://wa.me/${intl}" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i>WhatsApp</a>` : '',
             email ? `<a href="mailto:${esc(email)}"><i class="fas fa-envelope"></i>Correo</a>` : '',
             active ? '<hr><button type="button" class="danger" data-m="CANCELADA"><i class="fas fa-ban"></i>Cancelar cita</button>' : '',
-            !active ? '<hr><button type="button" class="danger" data-m="delete"><i class="fas fa-trash"></i>Eliminar cita</button>' : ''
+            !active ? '<hr><button type="button" class="danger" data-m="delete"><i class="fas fa-trash"></i>Enviar a la papelera</button>' : ''
         ].join('');
         const menu = document.createElement('div');
         menu.className = 'ap-more-menu';
@@ -525,7 +543,7 @@
             <form class="form-grid" id="ap-edit-form" style="margin-top:6px;">
                 <div class="form-group"><label class="form-label">Fecha</label><input class="form-input" type="date" id="ap-edit-date" value="${state.date}" required></div>
                 <div class="form-group"><label class="form-label">Barbero</label><select class="form-input" id="ap-edit-barber">${barberOptions(ctx, state.barber, false)}</select></div>
-                <div class="form-group full"><label class="form-label">Servicios</label>${appointment.unknownCut ? '<div class="item-meta" style="margin-bottom:6px;">El cliente no sabía el nombre del recorte: escoge el servicio correcto.</div>' : ''}<div class="ap-checks">${[...db.services.filter(s => s.active || current.has(s.name)), ...(current.has(B().UNKNOWN_CUT) ? [B().unknownCutService(db)] : [])].map(s => `<label><input type="checkbox" data-svc="${esc(s.name)}" ${current.has(s.name) ? 'checked' : ''}>${esc(s.name)} · ${B().serviceMinutes(s)} min</label>`).join('')}</div></div>
+                <div class="form-group full"><label class="form-label">Servicios</label>${appointment.unknownCut ? '<div class="item-meta" style="margin-bottom:6px;">El cliente no sabía el nombre del recorte: escoge el servicio correcto.</div>' : ''}<div class="ap-checks">${[...alive(db.services).filter(s => s.active || current.has(s.name)), ...(current.has(B().UNKNOWN_CUT) ? [B().unknownCutService(db)] : [])].map(s => `<label><input type="checkbox" data-svc="${esc(s.name)}" ${current.has(s.name) ? 'checked' : ''}>${esc(s.name)} · ${B().serviceMinutes(s)} min</label>`).join('')}</div></div>
                 <div class="form-group full"><label class="form-label">Hora disponible</label><div class="ap-slots" id="ap-edit-slots"></div></div>
                 <div class="form-group full"><div class="form-actions"><button class="btn btn-primary" type="submit">Guardar cambios</button></div><div class="item-meta">El cliente recibirá una notificación del cambio. La cita conserva su código e historial.</div></div>
             </form>
@@ -560,7 +578,7 @@
                 <div class="form-group"><label class="form-label">Teléfono (sin ficha)</label><input class="form-input" id="ap-new-phone" placeholder="787-000-0000"></div>
                 <div class="form-group"><label class="form-label">Barbero</label><select class="form-input" id="ap-new-barber">${barberOptions(ctx, state.barber, false)}</select></div>
                 <div class="form-group"><label class="form-label">Fecha</label><input class="form-input" type="date" id="ap-new-date" value="${state.date}" required></div>
-                <div class="form-group full"><label class="form-label">Servicios</label><div class="ap-checks">${db.services.filter(s => s.active).map(s => `<label><input type="checkbox" data-svc="${esc(s.name)}">${esc(s.name)} · ${B().serviceMinutes(s)} min · ${esc(s.price)}</label>`).join('')}</div></div>
+                <div class="form-group full"><label class="form-label">Servicios</label><div class="ap-checks">${alive(db.services).filter(s => s.active).map(s => `<label><input type="checkbox" data-svc="${esc(s.name)}">${esc(s.name)} · ${B().serviceMinutes(s)} min · ${esc(s.price)}</label>`).join('')}</div></div>
                 <div class="form-group full"><label class="form-label">Hora disponible</label><div class="ap-slots" id="ap-new-slots"><div class="empty">Escoge servicios para ver las horas libres.</div></div></div>
                 <div class="form-group full"><label class="form-label">Nota (opcional)</label><input class="form-input" id="ap-new-notes" maxlength="300"></div>
                 <div class="form-group full"><div class="form-actions"><button class="btn btn-primary" type="submit">Crear cita</button></div></div>
@@ -608,7 +626,7 @@
         const todays = list.filter(a => dayOf(a) === t).sort((a, b) => String(a.dateTime).localeCompare(String(b.dateTime)));
         const now = new Date();
         const next = list.filter(a => B().ACTIVE.includes(a.status) && B().parseLocal(a.dateTime) >= now).sort((a, b) => String(a.dateTime).localeCompare(String(b.dateTime)))[0];
-        const newClients = (db.clients || []).filter(c => String(c.registeredAt || '').slice(0, 10) === t).length;
+        const newClients = alive(db.clients || []).filter(c => String(c.registeredAt || '').slice(0, 10) === t).length;
         const weekFrom = B().dateKey(B().addDays(now, -6));
         // PR #17 (B): las estadísticas no pueden tumbar el inicio. Si una cita
         // trae una fecha rota, stats() lanzaba y renderSection mostraba solo el
@@ -891,7 +909,7 @@
                 <div class="ap-toolbar">
                     <input class="form-input" id="ap-appt-search" placeholder="Buscar: nombre, teléfono, correo o código" value="${esc(ui.apptSearch)}">
                     ${!isBarberRole(ctx) ? `<select class="form-input" id="ap-appt-barber">${barberOptions(ctx, ui.apptBarber, true)}</select>` : ''}
-                    <select class="form-input" id="ap-appt-service"><option value="all">Todos los servicios</option>${db.services.map(s => `<option ${ui.apptService === s.name ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+                    <select class="form-input" id="ap-appt-service"><option value="all">Todos los servicios</option>${alive(db.services).map(s => `<option ${ui.apptService === s.name ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
                     <select class="form-input" id="ap-appt-status"><option value="all">Todos los estados</option>${Object.keys(B().STATUS_LABELS).map(s => `<option value="${s}" ${ui.apptStatus === s ? 'selected' : ''}>${B().statusLabel(s)}</option>`).join('')}</select>
                 </div>
                 <div class="table-wrap"><table>
@@ -1097,14 +1115,14 @@
                 <div class="section-title-row"><div class="section-title">Servicios</div>${ctx.isAdmin() ? '<button class="btn btn-primary" type="button" data-svc-new>+ Añadir servicio</button>' : ''}</div>
                 <div class="ap-warning">Los precios son <strong>informativos</strong>. Se muestran con "Pago presencial en la barbería". La página no cobra.</div>
                 ${categories.map(cat => {
-                    const items = db.services.filter(s => (s.category || 'Otros') === cat);
+                    const items = alive(db.services).filter(s => (s.category || 'Otros') === cat);
                     if (!items.length) return '';
                     return `<div class="section-title" style="margin-top:16px; font-size:1rem;">${esc(cat)}</div><div class="grid-cards">${items.map(s => `
                         <div class="mini-card">
                             <strong>${esc(s.name)}</strong> ${s.active ? '' : '<span class="ap-badge red">Inactivo</span>'}
                             <div class="item-meta" style="margin-top:6px;">${esc(s.price)} · ${B().formatDuration(B().serviceMinutes(s))}</div>
                             <div class="item-meta" style="margin-top:4px;">Con: ${esc(s.barbers && s.barbers.length ? s.barbers.map(id => ctx.barberName(id)).join(', ') : 'Todos los barberos')}</div>
-                            ${ctx.isAdmin() ? `<div class="form-actions"><button class="action-btn approve" data-svc-edit="${s.id}">Editar</button><button class="action-btn pending" data-svc-toggle="${s.id}">${s.active ? 'Desactivar' : 'Activar'}</button><button class="action-btn reject" data-svc-del="${s.id}">Eliminar</button></div>` : ''}
+                            ${ctx.isAdmin() ? `<div class="form-actions"><button class="action-btn approve" data-svc-edit="${s.id}">Editar</button><button class="action-btn pending" data-svc-toggle="${s.id}">${s.active ? 'Desactivar' : 'Activar'}</button><button class="action-btn reject" data-svc-del="${s.id}">Papelera</button></div>` : ''}
                         </div>`).join('')}</div>`;
                 }).join('')}
             </section>
@@ -1121,9 +1139,15 @@
         content().querySelectorAll('[data-svc-toggle]').forEach(b => b.addEventListener('click', () => ctx.commit(s => {
             const svc = s.services.find(x => x.id === b.dataset.svcToggle); svc.active = !svc.active; svc.editedAt = new Date().toISOString();
         }, { success: 'Servicio actualizado.', error: 'No se pudo actualizar.' })));
-        content().querySelectorAll('[data-svc-del]').forEach(b => b.addEventListener('click', () => {
-            if (!window.confirm('¿Eliminar este servicio? Las citas existentes conservan su nombre.')) return;
-            ctx.commit(s => { s.services = s.services.filter(x => x.id !== b.dataset.svcDel); }, { success: 'Servicio eliminado.', error: 'No se pudo eliminar.' });
+        content().querySelectorAll('[data-svc-del]').forEach(b => b.addEventListener('click', async () => {
+            // Papelera (Fase 1): motivo obligatorio antes de quitarlo; la
+            // sincronización lo manda a la Papelera con ese motivo (las
+            // citas existentes conservan su nombre, como antes).
+            if (typeof window.GabyTrashReason !== 'function') return;
+            const reason = await window.GabyTrashReason({ title: 'Enviar servicio a la papelera' });
+            if (!reason) return;
+            if (window.GabyCloud) window.GabyCloud.trashReason('services', b.dataset.svcDel, reason);
+            ctx.commit(s => { s.services = s.services.filter(x => x.id !== b.dataset.svcDel); }, { success: 'Servicio enviado a la papelera.', error: 'No se pudo enviar a la papelera.' });
         }));
         content().querySelectorAll('[data-cat-del]').forEach(b => b.addEventListener('click', () => ctx.commit(s => {
             s.settings.serviceCategories = s.settings.serviceCategories.filter(c => c !== b.dataset.catDel);
@@ -1147,7 +1171,7 @@
                 <div class="form-group"><label class="form-label">Duración (minutos)</label><input class="form-input" id="sv-min" type="number" min="5" max="600" step="5" value="${esc(service?.minutes || 40)}" required></div>
                 <div class="form-group full"><label class="form-label">Subtítulo corto</label><input class="form-input" id="sv-sub" value="${esc(service?.duration || '')}" maxlength="60" placeholder="Ej. Incluye lavado"></div>
                 <div class="form-group full"><label class="form-label">Descripción</label><textarea class="form-input" id="sv-desc" rows="3">${esc(service?.description || '')}</textarea></div>
-                <div class="form-group full"><label class="form-label">Barberos que lo ofrecen (ninguno marcado = todos)</label><div class="ap-checks">${db.barbers.map(b => `<label><input type="checkbox" data-sv-barber="${b.id}" ${service?.barbers?.includes(b.id) ? 'checked' : ''}>${esc(ctx.barberLabel(b))}</label>`).join('')}</div></div>
+                <div class="form-group full"><label class="form-label">Barberos que lo ofrecen (ninguno marcado = todos)</label><div class="ap-checks">${alive(db.barbers).map(b => `<label><input type="checkbox" data-sv-barber="${b.id}" ${service?.barbers?.includes(b.id) ? 'checked' : ''}>${esc(ctx.barberLabel(b))}</label>`).join('')}</div></div>
                 <div class="form-group full"><label class="ap-checks" style="display:block;"><label><input type="checkbox" id="sv-active" ${service?.active === false ? '' : 'checked'}>Activo (visible para reservar)</label></label></div>
                 <div class="form-group full"><button class="btn btn-primary" type="submit">${service ? 'Guardar servicio' : 'Crear servicio'}</button></div>
             </form>
@@ -1255,7 +1279,7 @@
             if (!allDay && start >= end) return window.GabyData.toast('La hora final debe ser después de la inicial.', 'warning');
             const target = el.querySelector('#bt-shop')?.checked ? 'all' : barber.id;
             const reason = el.querySelector('#bt-reason').value.trim() || el.querySelector('#bt-type').value;
-            const conflicts = db.appointments.filter(a => B().ACTIVE.includes(a.status) && (target === 'all' || a.barber === target) && dayOf(a) >= from && dayOf(a) <= to &&
+            const conflicts = db.appointments.filter(a => !a.deletedAt && B().ACTIVE.includes(a.status) && (target === 'all' || a.barber === target) && dayOf(a) >= from && dayOf(a) <= to &&
                 (allDay || (B().toMin(String(a.dateTime).slice(11, 16)) < B().toMin(end) && B().toMin(String(a.dateTime).slice(11, 16)) + B().appointmentDuration(a, db) > B().toMin(start))));
             if (conflicts.length && !window.confirm(`Hay ${conflicts.length} cita(s) en ese periodo (${conflicts.map(a => `${a.client} ${fmtDateTime(a)}`).join('; ')}). El bloqueo no las cancela: reprográmalas o cancélalas desde Citas. ¿Bloquear de todos modos?`)) return;
             await ctx.commit(s => { s.timeBlocks.push({ id: window.GabyData.makeId('blk-time'), barberId: target, startDate: from, endDate: to, allDay, startTime: allDay ? '' : start, endTime: allDay ? '' : end, reason, createdBy: ctx.actorName, createdAt: new Date().toISOString() }); },
@@ -1314,7 +1338,7 @@
     function renderInventory(ctx) {
         const db = ctx.getDb();
         const admin = ctx.isAdmin();
-        const products = (admin ? db.products : db.products.filter(p => p.barberId === ctx.config.role))
+        const products = alive(admin ? db.products : db.products.filter(p => p.barberId === ctx.config.role))
             .slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
         const items = db.inventory.slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
         const providers = admin ? (db.providers || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name))) : [];
@@ -1360,10 +1384,10 @@
         `;
 
         const field = (id, label, value, extra = '') => `<div class="form-group"><label class="form-label" for="${id}">${label}</label><input class="form-input" id="${id}" value="${esc(value ?? '')}" ${extra}></div>`;
-        const actions = (isNew, hideLabel) => `<div class="form-group full"><div class="form-actions" style="flex-wrap:wrap;">
+        const actions = (isNew, hideLabel, deleteLabel) => `<div class="form-group full"><div class="form-actions" style="flex-wrap:wrap;">
             <button class="btn btn-primary" type="submit">${isNew ? 'Añadir' : 'Guardar'}</button>
             ${!isNew && hideLabel ? `<button class="btn btn-ghost" type="button" data-toggle>${hideLabel}</button>` : ''}
-            ${isNew ? '' : '<button class="btn btn-danger" type="button" data-delete>Eliminar</button>'}
+            ${isNew ? '' : `<button class="btn btn-danger" type="button" data-delete>${deleteLabel || 'Eliminar'}</button>`}
         </div></div>`;
 
         function editProduct(id) {
@@ -1378,7 +1402,7 @@
                     ${admin ? `<div class="form-group full"><label class="form-label" for="pf-owner">Barbero que lo vende</label><select class="form-input" id="pf-owner">${barberOptions(ctx, p?.barberId || ctx.config.role, false)}</select></div>` : ''}
                     <div class="form-group full"><label class="form-label" for="pf-desc">Descripción</label><textarea class="form-input" id="pf-desc" rows="3">${esc(p?.desc || '')}</textarea></div>
                     <div class="form-group full"><label class="form-label" for="pf-image">Foto (URL, opcional)</label><input class="form-input" id="pf-image" value="${esc(p?.image || '')}" placeholder="https://..."></div>
-                    ${actions(!p, p ? (p.active === false ? 'Mostrar en la tienda' : 'Ocultar de la tienda') : '')}
+                    ${actions(!p, p ? (p.active === false ? 'Mostrar en la tienda' : 'Ocultar de la tienda') : '', 'Papelera')}
                 </form>`, () => ctx.rerender());
             const el = modal.el;
             const v = sel => el.querySelector(sel).value.trim();
@@ -1395,8 +1419,13 @@
                 if (await ctx.commit(s => { const x = s.products.find(y => y.id === p.id); x.active = x.active === false; }, { success: 'Listo.', error: 'No se pudo cambiar.' })) modal.close();
             });
             el.querySelector('[data-delete]')?.addEventListener('click', async () => {
-                if (!window.confirm(`¿Eliminar "${p.name}"?`)) return;
-                if (await ctx.commit(s => { s.products = s.products.filter(x => x.id !== p.id); }, { success: 'Producto eliminado.', error: 'No se pudo eliminar.' })) modal.close();
+                // Papelera (Fase 1): motivo obligatorio antes de quitarlo;
+                // la sincronización lo manda a la Papelera con ese motivo.
+                if (typeof window.GabyTrashReason !== 'function') return;
+                const reason = await window.GabyTrashReason({ title: `Enviar «${p.name}» a la papelera` });
+                if (!reason) return;
+                if (window.GabyCloud) window.GabyCloud.trashReason('products', p.id, reason);
+                if (await ctx.commit(s => { s.products = s.products.filter(x => x.id !== p.id); }, { success: 'Producto enviado a la papelera.', error: 'No se pudo enviar a la papelera.' })) modal.close();
             });
         }
 
@@ -1622,7 +1651,7 @@
                 }
             }
         } catch (_) { /* sin RPC (migración sin aplicar): se cuenta en local */ }
-        const inRange = (db.appointments || []).filter(a => { const day = dayOf(a); return day >= range.from && day <= range.to; });
+        const inRange = alive(db.appointments || []).filter(a => { const day = dayOf(a); return day >= range.from && day <= range.to; });
         const agg = aggregateDrinks(inRange, (db.settings && db.settings.drinkCosts) || {});
         const barberName = id => { const b = (db.barbers || []).find(x => x.id === id); return b ? ctx.barberLabel(b) : (id || 'Sin barbero'); };
         return {

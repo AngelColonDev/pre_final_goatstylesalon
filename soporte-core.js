@@ -142,7 +142,20 @@
         if (res && res.error) throw new Error(res.error.message || ('Error actualizando ' + table));
         return res ? res.data : null;
     }
+    /* Papelera (Fase 1): estas 8 tablas NO se borran de verdad desde el
+       Centro. Todo pasa por la Papelera (softDelete / softDeleteV2) y solo
+       el super administrador puede eliminar para siempre, desde la propia
+       Papelera. remove() es la puerta que usan todas las secciones (y la
+       cola offline), así que la prohibición vive aquí. */
+    var TRASH_TABLES_V1 = ['support_memos', 'sync_queue_log'];
+    var TRASH_TABLES_V2 = ['appointments', 'clients', 'barbers', 'services', 'products', 'memos'];
+    function isTrashTable(table) {
+        return TRASH_TABLES_V1.indexOf(table) >= 0 || TRASH_TABLES_V2.indexOf(table) >= 0;
+    }
     async function remove(table, eq) {
+        if (isTrashTable(table)) {
+            throw new Error('«' + table + '» no se borra de verdad desde el Centro: usa «Enviar a la papelera». El registro queda en la Papelera y solo el super administrador puede eliminarlo para siempre.');
+        }
         var c = await client();
         if (!c) throw new Error('Sin conexión con el servidor.');
         var q = c.from(table).delete();
@@ -252,7 +265,14 @@
         });
     }
     async function softDelete(table, id, reason) {
+        // Las tablas del negocio usan ids de texto (la cita, su código GS):
+        // van por la Papelera v2. support_memos y sync_queue_log siguen con
+        // la v1 de siempre (ids uuid), que es la que ya está probada en vivo.
+        if (TRASH_TABLES_V2.indexOf(table) >= 0) return softDeleteV2(table, id, reason);
         return rpc('soft_delete_record', { p_table: table, p_id: id, p_reason: reason });
+    }
+    async function softDeleteV2(table, id, reason) {
+        return rpc('soft_delete_record_v2', { p_table: table, p_id: String(id), p_reason: reason });
     }
 
     function errorHtml(err, msgSencillo) {
@@ -916,6 +936,7 @@
         confirm: confirmModal,
         softDeleteReason: softDeleteReason,
         softDelete: softDelete,
+        softDeleteV2: softDeleteV2,
         audit: audit,
         session: sessionInfo,
         queue: queue,

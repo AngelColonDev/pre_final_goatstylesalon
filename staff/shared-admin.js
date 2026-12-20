@@ -121,6 +121,101 @@
         return getDb();
     }
 
+    // ------------------------------------------------------------------
+    // Papelera (Fase 1 del Centro de Soporte): popup de motivo obligatorio
+    // para los paneles, la misma regla que el Centro (motivo de la lista +
+    // detalles, mínimo 10 caracteres en el motivo final; la RPC
+    // soft_delete_record_v2 lo vuelve a exigir en el servidor). Resuelve
+    // con el motivo (string) o con null si se cancela. Quien llama registra
+    // el motivo en GabyCloud (trashReason) ANTES de quitar el registro del
+    // estado: sin motivo, la sincronización no lo manda a la papelera y el
+    // cambio se deshace solo. También lo usa admin-pro.js
+    // (window.GabyTrashReason).
+    // ------------------------------------------------------------------
+    const TRASH_REASONS = [
+        'Registro duplicado',
+        'Error de captura',
+        'Contenido incorrecto o desactualizado',
+        'Era una prueba del sistema',
+        'Ya no se necesita',
+        'Otro motivo'
+    ];
+    function ensureTrashStyles() {
+        if (document.getElementById('gt-trash-styles')) return;
+        const style = document.createElement('style');
+        style.id = 'gt-trash-styles';
+        style.textContent = `
+            .gt-trash-backdrop { position: fixed; inset: 0; z-index: 7000; background: rgba(0,0,0,.66); display: grid; place-items: center; padding: 1rem; }
+            .gt-trash-dialog { width: min(480px, 100%); background: #141414; color: #f5f1e8; border: 1px solid rgba(212,175,55,.35); border-radius: 18px; padding: 1.4rem; box-shadow: 0 24px 60px rgba(0,0,0,.55); font-family: 'Inter', system-ui, sans-serif; }
+            .gt-trash-dialog h3 { margin: 0 0 .5rem; font-size: 1.15rem; color: #fff; }
+            .gt-trash-dialog p { margin: 0 0 1rem; color: #b9b2a2; font-size: .92rem; line-height: 1.5; }
+            .gt-trash-dialog label { display: grid; gap: .4rem; margin-bottom: .9rem; font-size: .85rem; font-weight: 600; color: #e8e2d2; }
+            .gt-trash-dialog select, .gt-trash-dialog textarea { background: #0d0d0d; color: #f5f1e8; border: 1px solid rgba(255,255,255,.18); border-radius: 10px; padding: .65rem .75rem; font: inherit; font-weight: 400; width: 100%; box-sizing: border-box; }
+            .gt-trash-dialog select:focus, .gt-trash-dialog textarea:focus { outline: 2px solid rgba(212,175,55,.6); border-color: #d4af37; }
+            .gt-trash-count { font-size: .78rem !important; margin-top: -.4rem !important; }
+            .gt-trash-actions { display: flex; gap: .6rem; justify-content: flex-end; margin-top: 1.1rem; }
+            .gt-trash-actions button { border-radius: 10px; padding: .65rem 1.1rem; font: inherit; font-weight: 700; cursor: pointer; border: 1px solid transparent; }
+            .gt-trash-cancel { background: transparent; color: #e8e2d2; border-color: rgba(255,255,255,.25) !important; }
+            .gt-trash-ok { background: #b3261e; color: #fff; }
+            .gt-trash-ok:disabled { opacity: .45; cursor: not-allowed; }
+        `;
+        document.head.appendChild(style);
+    }
+    function askTrashReason(options) {
+        const opts = options || {};
+        ensureTrashStyles();
+        return new Promise(resolve => {
+            const backdrop = document.createElement('div');
+            backdrop.className = 'gt-trash-backdrop';
+            backdrop.innerHTML = `
+                <div class="gt-trash-dialog" role="dialog" aria-modal="true" aria-label="Enviar a la papelera">
+                    <h3></h3>
+                    <p class="gt-trash-body"></p>
+                    <label>Motivo
+                        <select class="gt-trash-select">${TRASH_REASONS.map(r => `<option value="${r}">${r}</option>`).join('')}</select>
+                    </label>
+                    <label>Detalles
+                        <textarea class="gt-trash-text" rows="3" placeholder="Detalles del motivo (obligatorio si eliges «Otro motivo»)…"></textarea>
+                    </label>
+                    <p class="gt-trash-count"></p>
+                    <div class="gt-trash-actions">
+                        <button type="button" class="gt-trash-cancel">Cancelar</button>
+                        <button type="button" class="gt-trash-ok" disabled>Enviar a la papelera</button>
+                    </div>
+                </div>`;
+            backdrop.querySelector('h3').textContent = opts.title || 'Enviar a la papelera';
+            backdrop.querySelector('.gt-trash-body').textContent = opts.body || 'No se borrará de verdad: quedará en la Papelera del Centro de Soporte con tu motivo registrado y el super administrador podrá restaurarlo.';
+            const select = backdrop.querySelector('.gt-trash-select');
+            const text = backdrop.querySelector('.gt-trash-text');
+            const count = backdrop.querySelector('.gt-trash-count');
+            const okBtn = backdrop.querySelector('.gt-trash-ok');
+            if (opts.confirmText) okBtn.textContent = opts.confirmText;
+            const done = value => { backdrop.remove(); resolve(value); };
+            const composed = () => {
+                const preset = select.value;
+                const extra = text.value.trim();
+                if (preset === 'Otro motivo') return extra;
+                return extra ? `${preset} — ${extra}` : preset;
+            };
+            const validate = () => {
+                const reason = composed();
+                const ok = reason.trim().length >= 10;
+                okBtn.disabled = !ok;
+                count.textContent = `${reason.trim().length} / 10 caracteres mínimo del motivo`;
+                return ok ? reason.trim() : null;
+            };
+            select.addEventListener('change', validate);
+            text.addEventListener('input', validate);
+            backdrop.querySelector('.gt-trash-cancel').addEventListener('click', () => done(null));
+            okBtn.addEventListener('click', () => { const r = validate(); if (r) done(r); });
+            backdrop.addEventListener('click', event => { if (event.target === backdrop) done(null); });
+            document.body.appendChild(backdrop);
+            validate();
+            try { select.focus(); } catch (_) { /* sin foco no pasa nada */ }
+        });
+    }
+    window.GabyTrashReason = askTrashReason;
+
     function isAdmin() {
         return config.mode === 'admin';
     }
@@ -1473,7 +1568,7 @@
                             <div class="form-actions">
                                 <button class="action-btn approve" data-service-edit="${item.id}">Editar</button>
                                 <button class="action-btn approve" data-service-toggle="${item.id}">${item.active ? 'Desactivar' : 'Activar'}</button>
-                                <button class="action-btn reject" data-service-delete="${item.id}">Eliminar</button>
+                                <button class="action-btn reject" data-service-delete="${item.id}">Papelera</button>
                             </div>
                         </div>
                     `).join('')}
@@ -1509,10 +1604,15 @@
             });
             renderSection();
         }));
-        document.querySelectorAll('[data-service-delete]').forEach(button => button.addEventListener('click', () => {
+        document.querySelectorAll('[data-service-delete]').forEach(button => button.addEventListener('click', async () => {
+            // Papelera (Fase 1): antes de quitarlo se pide el motivo; la
+            // sincronización lo manda a la Papelera, no lo borra de verdad.
+            const reason = await askTrashReason({ title: 'Enviar servicio a la papelera' });
+            if (!reason) return;
+            if (window.GabyCloud) window.GabyCloud.trashReason('services', button.dataset.serviceDelete, reason);
             updateDb(db => {
                 db.services = db.services.filter(item => item.id !== button.dataset.serviceDelete);
-            });
+            }, 'Servicio enviado a la papelera.');
             renderSection();
         }));
         const toggleNew = document.getElementById('toggle-new-service');
@@ -1722,7 +1822,9 @@
     }
 
     function renderProfileSection() {
-        const barbers = getBarbers();
+        // Papelera (Fase 1): un barbero en la papelera no se lista aquí;
+        // solo aparece en la Papelera del Centro de Soporte.
+        const barbers = getBarbers().filter(barber => !barber.deletedAt);
         const editing = barbers.find(item => item.id === editingBarberId);
         const formOpen = Boolean(editing) || showingNewBarber;
         document.getElementById('admin-section-content').innerHTML = `
@@ -1742,7 +1844,7 @@
                             <div class="item-meta" style="margin-top: 8px;">${barber.bio}</div>
                             <div class="form-actions">
                                 <button class="action-btn approve" data-barber-edit="${barber.id}">Editar</button>
-                                ${isAdmin() ? `<button class="action-btn reject" data-barber-delete="${barber.id}">Eliminar</button>` : ''}
+                                ${isAdmin() ? `<button class="action-btn reject" data-barber-delete="${barber.id}">Papelera</button>` : ''}
                             </div>
                         </div>
                     `).join('')}
@@ -1773,10 +1875,15 @@
             editingBarberId = button.dataset.barberEdit;
             renderSection();
         }));
-        document.querySelectorAll('[data-barber-delete]').forEach(button => button.addEventListener('click', () => {
+        document.querySelectorAll('[data-barber-delete]').forEach(button => button.addEventListener('click', async () => {
+            // Papelera (Fase 1): antes de quitarlo se pide el motivo; la
+            // sincronización lo manda a la Papelera, no lo borra de verdad.
+            const reason = await askTrashReason({ title: 'Enviar barbero a la papelera' });
+            if (!reason) return;
+            if (window.GabyCloud) window.GabyCloud.trashReason('barbers', button.dataset.barberDelete, reason);
             updateDb(db => {
                 db.barbers = db.barbers.filter(item => item.id !== button.dataset.barberDelete);
-            });
+            }, 'Barbero enviado a la papelera.');
             renderSection();
         }));
         const toggleNew = document.getElementById('toggle-new-barber');

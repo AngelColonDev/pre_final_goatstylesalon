@@ -77,19 +77,19 @@
 
     const tables = {
         barbers: {
-            table: 'barbers', key: 'id',
+            table: 'barbers', key: 'id', softDelete: true,
             toRow: b => ({ id: b.id, name: b.name, alias: b.alias || '', email: b.email || null, phone: b.phone || '', specialty: b.specialty || [], bio: b.bio || '', avatar_url: b.avatar || '', is_admin: Boolean(b.isAdmin), active: b.active !== false, years_experience: Number(b.yearsExperience || 0), vip_clients: Number(b.vipClients || 0), schedule: b.schedule || '', socials: b.socials || {}, certifications: b.certifications || [], before_after: b.beforeAfter || [], gallery: b.gallery || [], updated_at: new Date().toISOString() }),
-            fromRow: r => ({ id: r.id, name: r.name, alias: r.alias, email: r.email, phone: r.phone, specialty: r.specialty || [], bio: r.bio, avatar: r.avatar_url, isAdmin: r.is_admin, active: r.active, yearsExperience: r.years_experience, vipClients: r.vip_clients, schedule: r.schedule, socials: r.socials || {}, certifications: r.certifications || [], beforeAfter: r.before_after || [], gallery: r.gallery || [] })
+            fromRow: r => ({ id: r.id, name: r.name, alias: r.alias, email: r.email, phone: r.phone, specialty: r.specialty || [], bio: r.bio, avatar: r.avatar_url, isAdmin: r.is_admin, active: r.active, yearsExperience: r.years_experience, vipClients: r.vip_clients, schedule: r.schedule, socials: r.socials || {}, certifications: r.certifications || [], beforeAfter: r.before_after || [], gallery: r.gallery || [], deletedAt: r.deleted_at || null, deletedBy: r.deleted_by || null, deletedReason: r.deleted_reason || null })
         },
         services: {
-            table: 'services', key: 'id',
+            table: 'services', key: 'id', softDelete: true,
             toRow: s => ({ id: s.id, name: s.name, price: s.price || '', duration: s.duration || '', description: s.description || '', active: s.active !== false, requests: Number(s.requests || 0) }),
-            fromRow: r => ({ id: r.id, name: r.name, price: r.price, duration: r.duration, description: r.description, active: r.active, requests: r.requests })
+            fromRow: r => ({ id: r.id, name: r.name, price: r.price, duration: r.duration, description: r.description, active: r.active, requests: r.requests, deletedAt: r.deleted_at || null, deletedBy: r.deleted_by || null, deletedReason: r.deleted_reason || null })
         },
         products: {
-            table: 'products', key: 'id',
+            table: 'products', key: 'id', softDelete: true,
             toRow: p => ({ id: p.id, barber_id: p.barberId, name: p.name, description: p.desc || '', price: p.price || '', stock: Number(p.stock || 0), sold: Number(p.sold || 0), image_url: p.image || '', active: p.active !== false }),
-            fromRow: r => ({ id: r.id, barberId: r.barber_id, name: r.name, desc: r.description, price: r.price, stock: r.stock, sold: r.sold, image: r.image_url, active: r.active })
+            fromRow: r => ({ id: r.id, barberId: r.barber_id, name: r.name, desc: r.description, price: r.price, stock: r.stock, sold: r.sold, image: r.image_url, active: r.active, deletedAt: r.deleted_at || null, deletedBy: r.deleted_by || null, deletedReason: r.deleted_reason || null })
         },
         gallery: {
             table: 'gallery', key: 'id',
@@ -116,15 +116,22 @@
             // La ficha se registra después por RPC (registerClientForAppointment).
             // staffRole se lee en tiempo de llamada (diff/push), no en la definición,
             // así que no hay problema de TDZ aunque se declare después del mapa.
-            table: 'clients', key: 'id', staffOnly: true,
+            table: 'clients', key: 'id', staffOnly: true, softDelete: true,
             filter: () => Boolean(staffRole),
             toRow: c => ({ id: c.id, name: c.name, email: c.email || '', phone: c.phone || '', birth_date: c.birthDate || null, haircut: c.haircut || '', beard: c.beard || '', preferred_barber: c.preferredBarber || null, photo_url: c.photo || '', consent: c.consent || null, marketing_consent: c.marketingConsent || null, registered_at: toDate(c.registeredAt) || new Date().toISOString() }),
-            fromRow: r => ({ id: r.id, name: r.name, email: r.email, phone: r.phone, birthDate: r.birth_date || '', haircut: r.haircut, beard: r.beard, preferredBarber: r.preferred_barber, photo: r.photo_url, consent: r.consent, marketingConsent: r.marketing_consent, registeredAt: r.registered_at })
+            fromRow: r => ({ id: r.id, name: r.name, email: r.email, phone: r.phone, birthDate: r.birth_date || '', haircut: r.haircut, beard: r.beard, preferredBarber: r.preferred_barber, photo: r.photo_url, consent: r.consent, marketingConsent: r.marketing_consent, registeredAt: r.registered_at, deletedAt: r.deleted_at || null, deletedBy: r.deleted_by || null, deletedReason: r.deleted_reason || null })
         },
         appointments: {
-            table: 'appointments', key: 'code',
+            // softDelete (Fase 1, migración 20261220110000): una cita jamás se
+            // borra de verdad por sync; va a la Papelera por la RPC v2.
+            // price_total / service_prices SOLO se leen (fromRow): la foto del
+            // precio la escribe el trigger del servidor al crear la cita y
+            // toRow NUNCA los devuelve, para no pisar la foto con datos viejos.
+            // deleted_* tampoco viaja en toRow: la papelera se mueve solo por
+            // las RPC (soft_delete_record_v2 / restore_record_v2).
+            table: 'appointments', key: 'code', softDelete: true,
             toRow: a => ({ code: a.code, client_id: a.clientId || null, client_name: a.client || '', client_email: a.clientEmail || '', service: a.service, price: a.price || '', barber_id: a.barber || null, status: a.status || 'PENDIENTE', date_time: toDate(a.dateTime), vip_details: a.vipDetails || null, policy_acceptance: a.policyAcceptance || null, canceled_by_client: Boolean(a.canceledByClient), canceled_at: toDate(a.canceledAt), cancellation_alert_seen_by: a.cancellationAlertSeenBy || [], created_at: toDate(a.createdAt) || new Date().toISOString() }),
-            fromRow: r => ({ code: r.code, clientId: r.client_id, client: r.client_name, clientEmail: r.client_email, service: r.service, price: r.price, barber: r.barber_id, status: r.status, dateTime: toLocalDateTime(r.date_time), vipDetails: r.vip_details, policyAcceptance: r.policy_acceptance, canceledByClient: r.canceled_by_client, canceledAt: r.canceled_at, cancellationAlertSeenBy: r.cancellation_alert_seen_by || [], createdAt: r.created_at })
+            fromRow: r => ({ code: r.code, clientId: r.client_id, client: r.client_name, clientEmail: r.client_email, service: r.service, price: r.price, priceTotal: r.price_total ?? null, servicePrices: r.service_prices ?? null, barber: r.barber_id, status: r.status, dateTime: toLocalDateTime(r.date_time), vipDetails: r.vip_details, policyAcceptance: r.policy_acceptance, canceledByClient: r.canceled_by_client, canceledAt: r.canceled_at, cancellationAlertSeenBy: r.cancellation_alert_seen_by || [], createdAt: r.created_at, deletedAt: r.deleted_at || null, deletedBy: r.deleted_by || null, deletedReason: r.deleted_reason || null })
         },
         reviews: {
             table: 'reviews', key: 'id',
@@ -142,9 +149,9 @@
             fromRow: r => ({ ...(r.data || {}), id: r.id })
         },
         memos: {
-            table: 'memos', key: 'id', staffOnly: true,
+            table: 'memos', key: 'id', staffOnly: true, softDelete: true,
             toRow: m => ({ id: m.id, client_id: m.clientId || null, data: m, created_at: toDate(m.createdAt) || new Date().toISOString() }),
-            fromRow: r => ({ ...(r.data || {}), id: r.id })
+            fromRow: r => ({ ...(r.data || {}), id: r.id, deletedAt: r.deleted_at || null, deletedBy: r.deleted_by || null, deletedReason: r.deleted_reason || null })
         },
         payments: {
             table: 'payments', key: 'id', staffOnly: true,
@@ -344,6 +351,19 @@
                 .filter(n => Array.isArray(n.readBy) && n.readBy.length)
                 .map(n => [n.id, n.readBy]));
             Object.entries(results).forEach(([collection, rows]) => { state[collection] = rows; });
+            // Papelera (Fase 1): el estado PÚBLICO nunca incluye registros en
+            // la papelera — sin sesión del personal se descartan también aquí,
+            // además de lo que ya filtran la vista barbers_public y las
+            // políticas de lectura del servidor. El personal SÍ los recibe en
+            // su estado (con deletedAt) y cada lista del panel los filtra al
+            // pintar; la Papelera del Centro los lee del servidor (list_trash_v2).
+            if (!staffRole) {
+                Object.entries(tables).forEach(([collection, map]) => {
+                    if (map.softDelete && Array.isArray(state[collection])) {
+                        state[collection] = state[collection].filter(item => !item.deletedAt);
+                    }
+                });
+            }
             if (transferRows) state.transferRequests = transferRows.map(transferRequestFromRow);
             else if (!staffRole) state.transferRequests = [];
             if (myReadIds && staffRole && staffRole.barber_id) {
@@ -491,6 +511,43 @@
     const missingDrinkColumn = error => /drink/i.test(String((error && error.message) || '')) && /column|schema cache/i.test(String((error && error.message) || ''));
     const withoutDrink = rows => rows.map(row => { const copy = { ...row }; delete copy.drink; delete copy.drink_id_url; return copy; });
 
+    // -------------------------------------------------------------------------
+    // Papelera (Fase 1 del Centro de Soporte, migración 20261220110000)
+    // -------------------------------------------------------------------------
+    // Las 6 tablas del negocio (barbers, services, products, clients,
+    // appointments, memos) NUNCA se borran de verdad por sync: cuando un
+    // registro desaparece del estado local, push() lo manda a la Papelera con
+    // la RPC soft_delete_record_v2 en vez de emitir un DELETE. La RPC exige
+    // el motivo (10+ caracteres): el panel lo pide ANTES de quitar el registro
+    // del estado y lo registra aquí con trashReason(colección, id, motivo).
+    // Sin motivo registrado, push() NO borra nada: anota un fallo visible y
+    // commit() deshace el cambio local (el registro reaparece en el panel).
+    const pendingTrashReasons = new Map();
+    const trashKey = (collection, id) => `${collection}:${String(id)}`;
+    function trashReason(collection, id, reason) {
+        const clean = String(reason || '').trim();
+        if (!clean) return false;
+        pendingTrashReasons.set(trashKey(collection, id), clean);
+        return true;
+    }
+    function takeTrashReason(collection, id) {
+        const key = trashKey(collection, id);
+        const reason = pendingTrashReasons.get(key) || null;
+        if (reason) pendingTrashReasons.delete(key);
+        return reason;
+    }
+    // Envío directo a la Papelera (lo usa el panel para las citas, que no se
+    // quitan del estado por commit sino que se marcan deletedAt en el sitio).
+    async function softDeleteRecord(table, id, reason) {
+        const client = await getClient();
+        if (!client) return false;
+        const clean = String(reason || '').trim();
+        if (clean.length < 10) raise(new Error('El motivo es obligatorio y debe tener al menos 10 caracteres.'));
+        const { data, error } = await client.rpc('soft_delete_record_v2', { p_table: table, p_id: String(id), p_reason: clean });
+        if (error) raise(error);
+        return data || true;
+    }
+
     // Tipos de aviso que la app pública puede crear directo (los mismos que
     // acepta el guardián del servidor, migración 20261216120100). Los del
     // panel ('manual', 'masiva', 'alerta-noshow', 'bloqueo') nacen con
@@ -636,8 +693,25 @@
                 if (error) failures.push(error);
             }
             if (deletes.length) {
-                const { error } = await client.from(map.table).delete().in(map.key, deletes);
-                if (error) failures.push(error);
+                if (map.softDelete) {
+                    // Papelera (Fase 1): jamás un DELETE real en estas tablas.
+                    // Cada registro va a soft_delete_record_v2 con el motivo
+                    // que el panel registró antes de quitarlo del estado. Sin
+                    // motivo no se toca nada y el fallo deshace el cambio
+                    // local (commit devuelve el registro a la lista).
+                    for (const key of deletes) {
+                        const reason = takeTrashReason(collection, key);
+                        if (!reason) {
+                            failures.push(new Error('Ese registro no se envió a la papelera: para eliminar hay que indicar el motivo desde el botón de eliminar del panel. El cambio no se guardó.'));
+                            continue;
+                        }
+                        const { error } = await client.rpc('soft_delete_record_v2', { p_table: map.table, p_id: String(key), p_reason: reason });
+                        if (error) failures.push(error);
+                    }
+                } else {
+                    const { error } = await client.from(map.table).delete().in(map.key, deletes);
+                    if (error) failures.push(error);
+                }
             }
         }
         const settingsChanged = ['shopMode', 'closureNotice', 'business', 'booking', 'serviceCategories'].some(key => JSON.stringify(previous.settings[key]) !== JSON.stringify(next.settings[key]));
@@ -1652,6 +1726,8 @@
         requestTransfer,
         respondTransfer,
         deleteAppointment,
+        trashReason,
+        softDeleteRecord,
         sendPushForNotification,
         friendly
     };

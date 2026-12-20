@@ -276,7 +276,8 @@
     }
 
     function barbersForServices(services, state) {
-        return (state || db()).barbers.filter(barber => barber.active !== false && services.every(service => barberOffers(barber, service)));
+        // Papelera (Fase 1): un barbero en la papelera no se ofrece para reservar.
+        return (state || db()).barbers.filter(barber => barber.active !== false && !barber.deletedAt && services.every(service => barberOffers(barber, service)));
     }
 
     // ---------------------------------------------------------------------
@@ -427,7 +428,9 @@
     function clientAppointments(clientId, state) {
         const s = state || db();
         const client = s.clients.find(item => item.id === clientId);
-        return s.appointments.filter(item => item.clientId === clientId || (client && item.clientEmail && item.clientEmail === client.email));
+        // Papelera (Fase 1): una cita en la papelera no cuenta en el expediente
+        // ni en las estadísticas del cliente, como si no existiera.
+        return s.appointments.filter(item => !item.deletedAt && (item.clientId === clientId || (client && item.clientEmail && item.clientEmail === client.email)));
     }
 
     function mostCommon(values) {
@@ -685,7 +688,11 @@
         const key = String(code || '').trim().toUpperCase();
         if (!/^GS-\d{6}$/.test(key)) return null;
         if (window.GabyCloud && window.GabyCloud.enabled) return window.GabyCloud.appointmentStatus(key);
-        const found = db().appointments.find(item => item.code === key);
+        // Papelera (Fase 1): localmente, una cita en la papelera responde
+        // como «no encontrada». OJO: la RPC appointment_status en vivo
+        // TODAVÍA la resuelve — la migración 20261220110000 no la parcheó;
+        // queda como micro-arreglo pendiente (ver informe de la Fase 1).
+        const found = db().appointments.find(item => item.code === key && !item.deletedAt);
         return found ? { code: found.code, status: found.status, service: found.service, dateTime: found.dateTime, barberName: found.barberName || barberLabel(db(), found.barber) } : null;
     }
 
@@ -1392,6 +1399,16 @@
     // Estadisticas (datos reales del sistema; sin pagos en linea)
     // ---------------------------------------------------------------------
     function priceNumber(appointment, state) {
+        // Precio foto (Fase 1, migración 20261220110000): si la cita trae la
+        // foto del total tomada al reservar (price_total del servidor), los
+        // reportes leen ESA cifra: cambiar un precio del catálogo ya no
+        // mueve los ingresos de las citas viejas. Solo las citas anteriores
+        // a la migración (foto en blanco) caen al cálculo con precios
+        // actuales, como siempre.
+        if (appointment && appointment.priceTotal !== null && appointment.priceTotal !== undefined && appointment.priceTotal !== '') {
+            const snapshot = Number(appointment.priceTotal);
+            if (!Number.isNaN(snapshot)) return snapshot;
+        }
         const services = findServices(appointmentServiceNames(appointment), state);
         return services.reduce((sum, service) => {
             const match = String(service.price || '').replace(/,/g, '').match(/(\d+(?:\.\d+)?)/);
@@ -1401,7 +1418,7 @@
 
     function stats(state, { barberId, from, to } = {}) {
         const s = state || db();
-        const list = s.appointments.filter(item => (!barberId || item.barber === barberId) && item.dateTime &&
+        const list = s.appointments.filter(item => !item.deletedAt && (!barberId || item.barber === barberId) && item.dateTime &&
             (!from || String(item.dateTime).slice(0, 10) >= from) && (!to || String(item.dateTime).slice(0, 10) <= to));
         const byStatus = status => list.filter(item => item.status === status).length;
         const count = (keyFn, items) => {

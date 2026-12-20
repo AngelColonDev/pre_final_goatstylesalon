@@ -478,7 +478,9 @@
               await api.select('profiles', { columns: 'id', limit: 1 });
               var ins = await api.insert('sync_queue_log', { tipo: 'diagnostico', resultado: 'prueba' });
               var id = ins && ins[0] && ins[0].id;
-              if (id) await api.remove('sync_queue_log', [['id', id]]);
+              // Fase 1: ni la fila de prueba se borra de verdad; va a la
+              // Papelera con su motivo (api.remove ya lo prohíbe).
+              if (id) await api.softDelete('sync_queue_log', id, 'Era una prueba del sistema');
               return 'Lectura y escritura correctas';
             } },
           { id: 'auth', nombre: 'Sesión (Auth)', explicacion: 'No hay una sesión válida; vuelve a iniciar sesión.', solucion: null,
@@ -1601,21 +1603,31 @@
      Todo lo que se «borra» en el panel llega aquí con quién lo borró,
      cuándo y por qué. Restaurar lo devuelve a su sitio; eliminar para
      siempre es SOLO del super administrador y exige escribir ELIMINAR
-     (la RPC purge_record vuelve a exigir rol y palabra en el servidor).
+     (la RPC purge vuelve a exigir rol y palabra en el servidor).
+     La lista sale de list_trash_v2, que cubre las 8 tablas en UNA sola
+     Papelera. Restaurar y purgar se enrutan por tabla: las del negocio
+     (ids de texto) van por las RPC _v2 de la migración 20261220110000;
+     support_memos y sync_queue_log siguen con las v1 de siempre (ids
+     uuid), probadas en vivo desde el 16 dic.
      ================================================================ */
-  var TABLAS_PAPELERA = { support_memos: 'Memos', sync_queue_log: 'Registro de sincronización' };
+  var TABLAS_PAPELERA = {
+    appointments: 'Citas', clients: 'Clientes', barbers: 'Barberos',
+    services: 'Servicios', products: 'Productos', memos: 'Memos de clientes',
+    support_memos: 'Memos', sync_queue_log: 'Registro de sincronización'
+  };
+  var TABLAS_PAPELERA_V1 = { support_memos: true, sync_queue_log: true };
   function registrarPapelera() {
     REG.register({
       id: 'papelera', title: 'Papelera', icon: 'trash-2', color: '#d4af37',
       badge: async function (api) {
-        try { var filas = await api.rpc('list_trash'); return { count: filas.length, level: filas.length > 0 ? 'warn' : null }; }
+        try { var filas = await api.rpc('list_trash_v2'); return { count: filas.length, level: filas.length > 0 ? 'warn' : null }; }
         catch (e) { return { count: 0, level: null }; }
       },
       render: async function (el, api) {
         cargando(el);
         var E = function (s) { return api.esc ? api.esc(s) : escLocal(s); };
         try {
-          var filas = await api.rpc('list_trash');
+          var filas = await api.rpc('list_trash_v2');
           var grupos = {};
           (filas || []).forEach(function (f) { (grupos[f.tabla] = grupos[f.tabla] || []).push(f); });
           var orden = Object.keys(TABLAS_PAPELERA).filter(function (t) { return grupos[t]; })
@@ -1640,7 +1652,8 @@
             if (!ok) return;
             await conCarga(b, async function () {
               try {
-                await api.rpc('restore_record', { p_table: d.tabla, p_id: d.id });
+                if (TABLAS_PAPELERA_V1[d.tabla]) await api.rpc('restore_record', { p_table: d.tabla, p_id: d.id });
+                else await api.rpc('restore_record_v2', { p_table: d.tabla, p_id: String(d.id) });
                 await api.audit('trash.restore', { tabla: d.tabla, id: d.id });
                 api.toast('Registro restaurado ✅', 'success'); api.refreshBadges(); if (api.openSection) api.openSection('papelera');
               } catch (e) { api.toast('No se pudo restaurar.', 'error'); b.insertAdjacentHTML('afterend', detalles(e)); }
@@ -1662,7 +1675,8 @@
               if (input.value.trim() !== 'ELIMINAR') { api.toast('Debes escribir ELIMINAR exactamente.', 'warning'); return; }
               await conCarga(si, async function () {
                 try {
-                  await api.rpc('purge_record', { p_table: d.tabla, p_id: d.id, p_confirm: 'ELIMINAR' });
+                  if (TABLAS_PAPELERA_V1[d.tabla]) await api.rpc('purge_record', { p_table: d.tabla, p_id: d.id, p_confirm: 'ELIMINAR' });
+                  else await api.rpc('purge_record_v2', { p_table: d.tabla, p_id: String(d.id), p_confirm: 'ELIMINAR' });
                   await api.audit('trash.purge', { tabla: d.tabla, id: d.id });
                   api.toast('Registro eliminado para siempre.', 'info'); modal.innerHTML = ''; api.refreshBadges(); if (api.openSection) api.openSection('papelera');
                 } catch (e) { api.toast('No se pudo eliminar para siempre.', 'error'); }
@@ -1670,7 +1684,7 @@
             });
             try { input.focus(); } catch (e) {}
           }); });
-        } catch (e) { el.innerHTML = errBox(api, e, 'No se pudo cargar la papelera. Si la migración de la Fase 1 aún no se aplicó en Supabase, este error es esperado.'); }
+        } catch (e) { el.innerHTML = errBox(api, e, 'No se pudo cargar la papelera. Si la migración de la Fase 1 (papelera v2) aún no se aplicó en Supabase, este error es esperado.'); }
       }
     });
   }

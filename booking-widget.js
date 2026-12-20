@@ -619,7 +619,8 @@
         // ---------------- Paso 1: servicios
         function renderServices() {
             const db = Data().getState();
-            const services = db.services.filter(s => s.active);
+            // Papelera (Fase 1): un servicio en la papelera no se ofrece.
+            const services = db.services.filter(s => s.active && !s.deletedAt);
             const categories = [...new Set([...(db.settings.serviceCategories || []), ...services.map(s => s.category || 'Otros')])];
             const groups = categories.map(category => ({ category, items: services.filter(s => (s.category || 'Otros') === category) })).filter(g => g.items.length);
             const selected = selectedServices();
