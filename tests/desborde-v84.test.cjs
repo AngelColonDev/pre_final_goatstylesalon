@@ -305,6 +305,6 @@ test('v84 · DOM: una fecha VACÍA también queda contenida (Cumpleaños en Pers
 test('v84 · notificaciones intactas (md5) y SW en v84', () => {
     assert.equal(md5('notifications.js'), 'ec6b93fd701b68dbf7e91a66cddab14f', 'notifications.js cambió');
     assert.equal(md5('supabase/functions/send-push/index.ts'), '4bf25e52bada07912ec3a88e127d0c99', 'send-push cambió');
-    assert.ok(read('sw.js').includes("const CACHE = 'goat-style-v84'"), 'El SW es v84');
-    assert.ok(read('centro-soporte.html').includes('centro-soporte.css?v=20261220i'), 'El CSS del Centro lleva el bust de la v84');
+    assert.ok(read('sw.js').includes("const CACHE = 'goat-style-v85'"), 'El SW es v84');
+    assert.ok(read('centro-soporte.html').includes('centro-soporte.css?v=20261220j'), 'El CSS del Centro lleva el bust de la v85');
 });

@@ -62,7 +62,7 @@ test('v83 · código: Papelera con caída a la v1 y detalles() amables en seccio
 test('v83 · congelamiento de notificaciones intacto y SW en v83', () => {
     assert.equal(md5('notifications.js'), 'ec6b93fd701b68dbf7e91a66cddab14f');
     assert.equal(md5('supabase/functions/send-push/index.ts'), '4bf25e52bada07912ec3a88e127d0c99');
-    assert.ok(read('sw.js').includes("const CACHE = 'goat-style-v84'"), 'El SW es v84');
+    assert.ok(read('sw.js').includes("const CACHE = 'goat-style-v85'"), 'El SW es v84');
 });
 
 /* ---------- 2) El Centro en jsdom con Supabase falso ---------- */
