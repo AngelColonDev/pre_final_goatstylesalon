@@ -258,6 +258,25 @@
           var attempts = await api.select('login_attempts', { order: 'last_at', ascending: false, limit: 100 });
           var sesiones = await api.select('profiles', { columns: 'id,nombre,email,ultimo_login_at', order: 'ultimo_login_at', ascending: false, limit: 50 });
           var auditoria = await api.select('audit_log', { order: 'created_at', ascending: false, limit: 100 });
+          /* FASE 8 (v79): sesiones de personal registradas en el servidor,
+             roles actuales y reglas de actividad sospechosa. Todo con las
+             fuentes reales que ya existen; lo que falte se marca
+             «No conectado», nunca se inventa. */
+          var staffSes = null, staffSesErr = null;
+          try { staffSes = await api.select('staff_sessions', { order: 'signed_in_at', ascending: false, limit: 50 }); }
+          catch (eS) { staffSesErr = eS; }
+          var perfilesRol = [];
+          try { perfilesRol = await api.select('profiles', { columns: 'id,email,role,barber_id,estado', limit: 100 }); } catch (eR) {}
+          var alertasSos = [];
+          try {
+            if (window.GOATSupportFases && window.GOATSupportFases._test && window.GOATSupportFases._test.reglasSospechosas) {
+              alertasSos = window.GOATSupportFases._test.reglasSospechosas(attempts, locks);
+            }
+          } catch (eA) {}
+          var cambiosPermisos = auditoria.filter(function (a) { return /rol|permis|role|staff|desbloque|bloque/i.test(String(a.action || '')); });
+          var perfilPorId = {};
+          sesiones.forEach(function (p) { perfilPorId[p.id] = p; });
+          perfilesRol.forEach(function (p) { if (!perfilPorId[p.id]) perfilPorId[p.id] = p; });
           var sesionesActivas = sesiones.filter(function (p) { return p.ultimo_login_at; });
           var totalIntentos = attempts.reduce(function (n, a) { return n + (a.count || 0); }, 0);
           el.innerHTML =
@@ -296,7 +315,36 @@
             '</div>' +
             panel({ icon: 'scroll-text', title: 'Auditoría', sub: 'Últimas 100 acciones', flush: true, body:
               '<div class="cs-toolbar"><input type="search" id="cs-aud-q" placeholder="Filtrar por texto…"></div>' +
-              '<div id="cs-aud-list">' + tablaAuditoria(auditoria) + '</div>' });
+              '<div id="cs-aud-list">' + tablaAuditoria(auditoria) + '</div>' }) +
+            /* ===== FASE 8 (v79): actividad sospechosa, sesiones del
+               personal, roles y preparación de 2FA ===== */
+            panel({ icon: 'siren', title: 'Actividad sospechosa', sub: 'Reglas aplicadas ahora mismo a los intentos y bloqueos reales', flush: true, body:
+              alertasSos.length ? alertasSos.map(function (al) {
+                return filaUI({ cls: 'cs-row', lead: 'siren', leadTone: al.nivel === 'error' ? 'error' : 'warn', title: E(al.texto) });
+              }).join('') : vacio('shield-check', 'Ninguna regla se activó: sin cuentas con 3+ intentos, sin múltiples IP y sin bloqueos nuevos.') }) +
+            (staffSes ? panel({ icon: 'monitor-smartphone', title: 'Sesiones del personal (servidor)', sub: 'Registradas por el propio panel al entrar; «Cerrar sesión» marca la cuenta para re-entrar, no es un cierre instantáneo', flush: true, body:
+              staffSes.length ? staffSes.map(function (s) {
+                var dueno = perfilPorId[s.user_id];
+                return filaUI({ cls: 'cs-row', lead: 'monitor-smartphone', leadTone: 'gray',
+                  title: E(dueno ? (dueno.nombre || dueno.email || '') : (s.user_id || '')),
+                  meta: 'Entrada: ' + api.fmtFechaHora(s.signed_in_at) + (s.barber_id ? ' · Barbero: ' + E(s.barber_id) : ''),
+                  body: s.user_agent ? E(s.user_agent) : '',
+                  actions: s.user_id ? btn('Cerrar sesión', 'data-close-session="' + E(s.user_id) + '"', 'ghost') : '' });
+              }).join('') : vacio('monitor-smartphone', 'Sin sesiones de personal registradas.') })
+            : panel({ icon: 'monitor-smartphone', title: 'Sesiones del personal (servidor)', actions: chip('No conectado', 'nc'), body:
+              '<p>La tabla de sesiones del personal no se pudo leer desde el Centro con los permisos actuales.</p>' + (staffSesErr ? detalles(staffSesErr) : '') })) +
+            '<div class="cs-split cs-split-2">' +
+            panel({ icon: 'key-round', title: 'Roles y permisos', sub: 'Lo que cada cuenta es hoy; los cambios de rol se hacen en Usuarios y quedan en la auditoría', flush: true, body:
+              perfilesRol.length ? perfilesRol.map(function (p) {
+                return filaUI({ cls: 'cs-row', lead: 'key-round', leadTone: p.role === 'super_admin' ? 'gold' : 'gray',
+                  title: E(p.email || p.id),
+                  meta: 'Rol: ' + E(p.role || '—') + (p.barber_id ? ' · Barbero: ' + E(p.barber_id) : '') + ' · Estado: ' + E(p.estado || '—') });
+              }).join('') : vacio('key-round', 'No se pudieron leer los perfiles.') }) +
+            panel({ icon: 'history', title: 'Cambios de permisos (historial)', flush: true, body:
+              cambiosPermisos.length ? tablaAuditoria(cambiosPermisos) : vacio('history', 'Sin cambios de roles, permisos ni bloqueos en las últimas 100 acciones auditadas.') }) +
+            '</div>' +
+            panel({ icon: 'smartphone', title: 'Verificación en dos pasos (2FA) para admins', actions: chip('No conectado', 'nc'), body:
+              '<p>Preparación visual: el diseño de esta función queda listo, pero el 2FA <strong>no está activado</strong> en el servidor. Supabase Auth lo soporta; encenderlo cambia el inicio de sesión de todas las cuentas admin (hay que enrolar cada teléfono), así que se activa en una sesión con Ángel, no desde un interruptor. Queda anotado en el documento de pendientes.</p>' });
           function tablaIntentos(rows) {
             return rows.length ? rows.map(function (a) {
               return filaUI({ lead: 'shield-alert', leadTone: 'warn',
@@ -1712,6 +1760,7 @@
                     meta: 'Eliminado por ' + E(f.deleted_by || '—') + (f.deleted_role ? ' (' + E(f.deleted_role) + ')' : '') + ' · ' + api.fmtFechaHora(f.deleted_at),
                     body: 'Motivo: ' + E(f.deleted_reason || '—'),
                     actions: btn('Restaurar', 'data-trash-restore="' + E(f.tabla) + '|' + E(f.id) + '"', 'ghost', 'undo-2') +
+                      (f.tabla === 'barbers' ? btn('Restaurar con sus registros', 'data-trash-cascade="' + E(f.id) + '"', 'ghost', 'layers') : '') +
                       btn('Eliminar para siempre', 'data-trash-purge="' + E(f.tabla) + '|' + E(f.id) + '"', 'danger') });
                 }).join('') });
             }).join('') : vacio('trash-2', 'La papelera está vacía.')) +
@@ -1728,6 +1777,29 @@
                 await api.audit('trash.restore', { tabla: d.tabla, id: d.id });
                 api.toast('Registro restaurado ✅', 'success'); api.refreshBadges(); if (api.openSection) api.openSection('papelera');
               } catch (e) { api.toast('No se pudo restaurar.', 'error'); b.insertAdjacentHTML('afterend', detalles(e)); }
+            });
+          }); });
+          /* FASE 2 (v79): restaurar en cascada. Al devolver a un barbero se
+             ofrece recuperar también SUS registros que sigan en la papelera
+             (citas y productos llevan barber_id en el servidor). Servicios y
+             memos de CRM no tienen vínculo directo con el barbero en el
+             esquema actual: se restauran desde su propio grupo. */
+          el.querySelectorAll('[data-trash-cascade]').forEach(function (b) { b.addEventListener('click', async function () {
+            var bid = b.getAttribute('data-trash-cascade');
+            await conCarga(b, async function () {
+              try {
+                var relCitas = (await api.select('appointments', { columns: 'code,deleted_at', eq: [['barber_id', bid]], limit: 200 })).filter(function (r) { return r.deleted_at; });
+                var relProds = (await api.select('products', { columns: 'id,deleted_at', eq: [['barber_id', bid]], limit: 200 })).filter(function (r) { return r.deleted_at; });
+                var ok = await api.confirm({ title: 'Restaurar barbero con sus registros', confirmText: 'Restaurar todo',
+                  body: 'Además del barbero, volverán de la papelera: <strong>' + relCitas.length + ' cita(s)</strong> y <strong>' + relProds.length + ' producto(s)</strong> suyos que están en la papelera. Los servicios y los memos de CRM no guardan un vínculo directo con el barbero en el servidor: si alguno es suyo, se restaura desde su propio grupo de la papelera.' });
+                if (!ok) return;
+                await api.rpc('restore_record_v2', { p_table: 'barbers', p_id: String(bid) });
+                for (var i = 0; i < relCitas.length; i++) await api.rpc('restore_record_v2', { p_table: 'appointments', p_id: String(relCitas[i].code) });
+                for (var j = 0; j < relProds.length; j++) await api.rpc('restore_record_v2', { p_table: 'products', p_id: String(relProds[j].id) });
+                await api.audit('trash.restore_cascade', { barbero: bid, citas: relCitas.length, productos: relProds.length });
+                api.toast('Barbero restaurado con ' + relCitas.length + ' cita(s) y ' + relProds.length + ' producto(s). ✅', 'success');
+                api.refreshBadges(); if (api.openSection) api.openSection('papelera');
+              } catch (e) { api.toast('No se pudo restaurar en cascada.', 'error'); b.insertAdjacentHTML('afterend', detalles(e)); }
             });
           }); });
           el.querySelectorAll('[data-trash-purge]').forEach(function (b) { b.addEventListener('click', function () {

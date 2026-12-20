@@ -842,6 +842,9 @@
             email = email.email || '';
         }
         state.session = { email: email || '', userId: userId || '', nombre: nombre || '', lastActivity: Date.now() };
+        // Fase 7 (v79): el recolector de errores etiqueta los fallos con
+        // el correo de quien tiene la sesión abierta.
+        try { window.GOAT_ERROR_USER = state.session.email; } catch (_) {}
         var login = $('cs-login'); if (login) login.hidden = true;
         var app = $('cs-app'); if (app) app.hidden = false;
         var nameEl = $('cs-user-name'); if (nameEl) nameEl.textContent = state.session.nombre || 'Super Admin';
