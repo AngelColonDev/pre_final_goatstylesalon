@@ -115,11 +115,50 @@
   window.GOATSupportSections = { _test: {
     veredictoVelocidad: veredictoVelocidad, normalizarTexto: normalizarTexto,
     filtrarMemos: filtrarMemos, ordenarMemos: ordenarMemos, resaltar: resaltar,
-    resumenClienteMemos: resumenClienteMemos, TIPOS_MEMO: TIPOS_MEMO, ESTADOS_PAGO_MEMO: ESTADOS_PAGO_MEMO
+    resumenClienteMemos: resumenClienteMemos, TIPOS_MEMO: TIPOS_MEMO, ESTADOS_PAGO_MEMO: ESTADOS_PAGO_MEMO,
+    tabsHTMLLocal: tabsHTMLLocal, wireTabsLocal: wireTabsLocal, tabsDe: tabsDe, wireDe: wireDe
   } };
-
   if (!window.GOATSupport || typeof window.GOATSupport.register !== 'function') return;
   var REG = window.GOATSupport;
+
+  /* ================= v89 · Pestañas SIN depender del api recibido ======
+     CAUSA DEL FALLO QUE VIO ÁNGEL (21 dic 2026): Papelera y Sistema y
+     Seguridad morían con «TypeError: api.tabsHTML is not a function».
+     Las secciones llaman api.tabsHTML/api.wireTabs confiando en que el
+     núcleo cargado es el de la v80+, pero en su teléfono el Centro corrió
+     con una MEZCLA de versiones (la traza muestra soporte-secciones.js
+     pedido con la caché vieja ?v=20261216i: página/núcleo de otra ronda)
+     y el api que recibieron NO traía las pestañas. Defensa: las secciones
+     traen su PROPIA copia de las dos piezas (mismo HTML y mismo
+     comportamiento que las del núcleo) y la usan cuando el api recibido
+     no las expone. Así ninguna sección vuelve a morir por un ayudante
+     ausente, cargue la versión que cargue del núcleo. */
+  function tabsHTMLLocal(items, activa) {
+    return '<div class="cs-tabs" role="tablist">' + (items || []).map(function (t) {
+      var on = t.key === activa;
+      return '<button type="button" class="cs-tab' + (on ? ' is-active' : '') + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" data-cs-tab="' + escLocal(t.key) + '">' + escLocal(t.label) + '</button>';
+    }).join('') + '</div>';
+  }
+  function wireTabsLocal(scope, alMostrar) {
+    if (!scope || !scope.querySelectorAll) return;
+    var botones = scope.querySelectorAll('[data-cs-tab]');
+    botones.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var key = btn.getAttribute('data-cs-tab');
+        botones.forEach(function (b) {
+          var on = b === btn;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        scope.querySelectorAll('[data-cs-pane]').forEach(function (p) {
+          p.hidden = p.getAttribute('data-cs-pane') !== key;
+        });
+        if (typeof alMostrar === 'function') alMostrar(key);
+      });
+    });
+  }
+  function tabsDe(api) { return (api && typeof api.tabsHTML === 'function') ? api.tabsHTML : tabsHTMLLocal; }
+  function wireDe(api) { return (api && typeof api.wireTabs === 'function') ? api.wireTabs : wireTabsLocal; }
 
   /* ================= Piezas reutilizables de UI =================
      Todas devuelven HTML en texto. Los textos que vienen de datos se
@@ -294,7 +333,7 @@
           /* v80: el Estado del sistema (Fase 7) vive como pestaña de
              esta misma sección, que pasa a llamarse «Sistema y
              Seguridad»: un solo lugar para salud y seguridad. */
-          el.innerHTML = api.tabsHTML([
+          el.innerHTML = tabsDe(api)([
               { key: 'seguridad', label: 'Seguridad' },
               { key: 'estado', label: 'Estado del sistema' }
             ], 'seguridad') +
@@ -430,7 +469,7 @@
           /* v80: la pestaña Estado carga el pintor de la Fase 7
              (soporte-fases.js) la primera vez que se abre. */
           var estadoCargado = false;
-          api.wireTabs(el, function (key) {
+          wireDe(api)(el, function (key) {
             if (key !== 'estado' || estadoCargado) return;
             estadoCargado = true;
             var hostEstado = el.querySelector('[data-cs-estado]');
@@ -1243,7 +1282,7 @@
              pestaña de ESTA sección, por orden de Ángel. Solo se integra
              la VISTA: el sistema de envío no se toca (notifications.js,
              send-push y las tablas siguen congelados). */
-          el.innerHTML = api.tabsHTML([
+          el.innerHTML = tabsDe(api)([
               { key: 'enviar', label: 'Enviar y programar' },
               { key: 'consulta', label: 'Consulta de avisos' }
             ], 'enviar') +
@@ -1299,7 +1338,7 @@
           /* v80: la pestaña Consulta carga el pintor de solo lectura de
              la Fase 6 (soporte-fases.js) la primera vez que se abre. */
           var avisosCargados = false;
-          api.wireTabs(el, function (key) {
+          wireDe(api)(el, function (key) {
             if (key !== 'consulta' || avisosCargados) return;
             avisosCargados = true;
             var hostAvisos = el.querySelector('[data-cs-avisos]');
@@ -1848,7 +1887,7 @@
           /* v80: el Historial y Deshacer (Fase 2) vive como pestaña de
              esta misma sección, por orden de Ángel: una sola casa para
              lo borrado y para deshacer acciones. */
-          el.innerHTML = api.tabsHTML([
+          el.innerHTML = tabsDe(api)([
               { key: 'papelera', label: 'Papelera' },
               { key: 'historial', label: 'Historial y Deshacer' }
             ], 'papelera') +
@@ -1941,7 +1980,7 @@
           /* v80: la pestaña Historial carga el pintor de la Fase 2
              (soporte-fases.js) la primera vez que se abre. */
           var historialCargado = false;
-          api.wireTabs(el, function (key) {
+          wireDe(api)(el, function (key) {
             if (key !== 'historial' || historialCargado) return;
             historialCargado = true;
             var hostHist = el.querySelector('[data-cs-historial]');

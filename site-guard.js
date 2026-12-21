@@ -98,7 +98,7 @@
         const eta = emergency ? '' : formatEta(cfg.eta);
         overlay.innerHTML = `
             <div class="sm-card">
-                <img src="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png" alt="Logo de la barbería">
+                <img src="https://res.cloudinary.com/dtw3qx4qq/image/upload/f_auto,q_auto,w_630/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png" alt="Logo de la barbería">
                 <i class="fas ${emergency ? emergency.icon : 'fa-gear'} sm-icon" ${emergency && !emergency.spin ? 'style="animation:none"' : ''} aria-hidden="true"></i>
                 <h1 id="sm-title">${escapeHtml(emergency ? emergency.title : (cfg.title || 'Estamos en mantenimiento'))}</h1>
                 <p>${escapeHtml(emergency ? emergency.message : (cfg.message || 'Vuelve pronto.'))}</p>

@@ -552,11 +552,10 @@
     </div>
 
     <script src="supabase-config.js?v=20261124b"></script>
-    <script src="shared-data.js?v=20261220c"></script>
+    <script src="shared-data.js?v=20261221a"></script>
     <script src="supabase-sync.js?v=20261220c"></script>
-    <script src="site-guard.js?v=20261220c"></script>
+    <script src="site-guard.js?v=20261221a"></script>
     <script src="shared-preferences.js?v=20261124b"></script>
-    <script src="booksy-reviews.js?v=20261129a"></script>
     <script src="legal.js?v=20261202f"></script>
     <script src="site-chrome.js?v=20261201a"></script>
     <script>
@@ -671,12 +670,10 @@
         function barberReviewStats(db, barber) {
             const label = barber.alias && barber.alias !== barber.name ? `${barber.name} (${barber.alias})` : barber.name;
             const legacy = review => (review.publishConsent === undefined || review.publishConsent === null) && !review.appointmentCode;
+            // v88: solo reseñas enviadas desde la página (sistema propio).
             const systemReviews = (db.reviews || []).filter(review => (review.barberId === barber.id || review.barber === barber.id || review.barber === label) && review.status === 'APROBADA' && (review.publishConsent === true || legacy(review)));
-            const key = `${barber.name || ''} ${barber.alias || ''}`.toLowerCase();
-            const match = key.includes('gaby') || key.includes('gabriel') ? 'gaby' : key.includes('darialex') || key.includes('tazmania') ? 'darialex' : key.includes('wilo') ? 'wilo' : '';
-            const booksyReviews = match ? (window.BOOKSY_REVIEWS || []).filter(review => String(review.barber || '').toLowerCase().includes(match)) : [];
-            const total = systemReviews.length + booksyReviews.length;
-            const points = systemReviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) + booksyReviews.reduce((sum, review) => sum + Number(review.rating || 0), 0);
+            const total = systemReviews.length;
+            const points = systemReviews.reduce((sum, review) => sum + Number(review.rating || 0), 0);
             return { total, avg: total ? points / total : 0 };
         }
 

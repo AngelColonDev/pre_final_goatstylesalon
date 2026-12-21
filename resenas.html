@@ -19,11 +19,6 @@
         .reviews-back:hover { border-color: var(--theme-gold); color: var(--theme-gold); }
         body.light-mode .reviews-back::before { color: #8a6d1f; }
         body.light-mode .reviews-back:hover { color: #8a6d1f; border-color: #8a6d1f; }
-        .booksy-src-note { display: block; margin-top: 1rem; padding: 0.95rem 1.15rem; border: 1px solid var(--theme-line); border-radius: 14px; background: var(--theme-panel); color: var(--theme-muted); line-height: 1.6; font-size: 0.95rem; }
-        .booksy-src-note a { display: inline-block; margin-left: 0.4rem; padding: 0.28rem 0.8rem; border-radius: 999px; border: 1px solid var(--theme-gold); color: var(--theme-gold); text-decoration: none; font-weight: 700; white-space: nowrap; transition: background .2s ease, color .2s ease; }
-        .booksy-src-note a:hover { background: var(--theme-gold); color: #141414; }
-        body.light-mode .booksy-src-note a { color: #8a6d1f; border-color: #8a6d1f; }
-        body.light-mode .booksy-src-note a:hover { background: #8a6d1f; color: #fff; }
         .reviews-page h1 { font: 700 clamp(2rem, 6vw, 3.75rem)/1.1 Georgia, serif; margin: 1.25rem 0 .75rem; }
         .review-summary { display: grid; grid-template-columns: minmax(10rem, 1fr) 2fr; gap: 2rem; align-items: center; margin: 1.75rem 0 2.5rem; padding: clamp(1.25rem, 4vw, 2rem); border: 1px solid var(--theme-line); border-radius: 16px; background: var(--theme-panel); }
         .review-average { margin: 0; font-size: 1.125rem; }
@@ -42,20 +37,6 @@
         .review-list > p { grid-column: 1 / -1; margin: 0; color: var(--theme-muted); text-align: center; padding: 2.75rem 1.5rem; border: 1px dashed var(--theme-line); border-radius: 16px; background: var(--theme-panel); font-size: 1rem; line-height: 1.6; }
         .review-list > p::before { content: "★"; display: block; font-size: 1.75rem; line-height: 1; color: var(--theme-gold); margin-bottom: 0.6rem; }
         body.light-mode .review-list > p::before { color: #8a6d1f; }
-        .booksy-section { margin-top: 3rem; }
-        .booksy-intro { color: var(--theme-muted); line-height: 1.6; }
-        .booksy-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-        @media (max-width: 650px) { .booksy-list { grid-template-columns: 1fr; } }
-        .booksy-card { border: 1px solid var(--theme-line); border-radius: 16px; background: var(--theme-panel); padding: 1.25rem; }
-        .booksy-stars { color: var(--theme-gold); letter-spacing: .15em; }
-        body.light-mode .booksy-stars { color: #8a6d1f; }
-        .booksy-text { margin: .6rem 0; line-height: 1.6; }
-        .booksy-meta { color: var(--theme-muted); font-size: .9rem; margin: 0; }
-        .booksy-src { color: var(--theme-muted); font-size: .9rem; }
-        .review-source { margin-top: .9rem; }
-        .review-source-badge { display: inline-block; padding: .28rem .7rem; border-radius: 999px; border: 1px solid var(--theme-line); color: var(--theme-gold); font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; }
-        body.light-mode .review-source-badge { color: #8a6d1f; }
-        .booksy-src-note { color: var(--theme-muted); line-height: 1.6; margin: -.75rem 0 2rem; }
         @media (max-width: 650px) {
             .review-summary, .review-list { grid-template-columns: 1fr; }
             .review-summary { gap: 1rem; }
@@ -82,17 +63,15 @@
                 <div class="review-list" id="review-list"></div>
             </section>
         </div>
-            <p class="booksy-src-note">El conteo incluye las reseñas publicadas en esta aplicación y las 158 de nuestro perfil de Booksy; las de Booksy llevan la insignia «★ Booksy». <a href="https://booksy.com/en-us/557273_gaby-style-salon_barber-shop_107091_barranquitas" target="_blank" rel="noopener">Verlas en Booksy →</a></p>
     </main>
     <footer data-site-footer></footer>
 
     <script src="supabase-config.js?v=20261124b"></script>
-    <script src="shared-data.js?v=20261220c"></script>
+    <script src="shared-data.js?v=20261221a"></script>
     <script src="supabase-sync.js?v=20261220c"></script>
-    <script src="site-guard.js?v=20261220c"></script>
+    <script src="site-guard.js?v=20261221a"></script>
     <script src="shared-preferences.js?v=20261124b"></script>
     <script src="booking-engine.js?v=20261220c"></script>
-    <script src="booksy-reviews.js?v=20261129a"></script>
     <script src="public-reviews.js?v=20261124b"></script>
     <script src="legal.js?v=20261124b"></script>
     <script src="site-chrome.js?v=20261124f"></script>
@@ -123,19 +102,15 @@
                 });
                 clearFilter.hidden = !activeRating;
                 document.getElementById('reviews-heading').textContent = activeRating ? `Reseñas de ${ratingLabel(activeRating)}` : 'Todas las reseñas';
-                document.getElementById('review-list').innerHTML = visible.map(review => {
-                    const html = card(review, state);
-                    return review.source === 'booksy'
-                        ? html.replace('<dl class="vip-review-details">', '<p class="review-source"><span class="review-source-badge">★ Booksy</span></p><dl class="vip-review-details">')
-                        : html;
-                }).join('') ||
+                document.getElementById('review-list').innerHTML = visible.map(review => card(review, state)).join('') ||
                     `<p>${activeRating ? 'Todavía no hay reseñas con esa calificación.' : 'Todavía no hay reseñas publicadas.'}</p>`;
             }
 
             function refresh() {
                 state = window.GabyData.getState();
-                // Conteo y lista combinados: reseñas de la aplicación (de las de
-                // Ángel solo una, como pidió) más las 158 de Booksy, completas.
+                // v88: conteo y lista SOLO con las reseñas enviadas desde la
+                // página (de las de Ángel solo una, como pidió el dueño). Las
+                // importadas de Booksy se retiraron.
                 let angelShown = false;
                 const systemReviews = list(state).filter(review => {
                     const author = String(review.clientName || '').toLowerCase();
@@ -145,7 +120,7 @@
                     return true;
                 });
                 const when = review => Date.parse(review.publishedAt || review.createdAt || '') || 0;
-                reviews = systemReviews.concat(window.BOOKSY_REVIEWS || []).slice().sort((a, b) => when(b) - when(a));
+                reviews = systemReviews.slice().sort((a, b) => when(b) - when(a));
                 const counts = [0, 0, 0, 0, 0, 0];
                 reviews.forEach(review => {
                     const rating = Number(review.rating);

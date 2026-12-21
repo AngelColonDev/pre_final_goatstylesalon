@@ -170,11 +170,44 @@
     normTxt: normTxt, detectarDuplicadosCitas: detectarDuplicadosCitas,
     detectarChoquesCitas: detectarChoquesCitas, detectarHuerfanas: detectarHuerfanas,
     problemasDeCita: problemasDeCita, resumirAvisos: resumirAvisos,
-    reglasSospechosas: reglasSospechosas, precioNum: precioNum, esActiva: esActiva
+    reglasSospechosas: reglasSospechosas, precioNum: precioNum, esActiva: esActiva,
+    tabsHTMLLocal: tabsHTMLLocal, wireTabsLocal: wireTabsLocal, tabsDe: tabsDe, wireDe: wireDe
   } };
 
   if (!window.GOATSupport || typeof window.GOATSupport.register !== 'function') return;
   var REG = window.GOATSupport;
+
+  /* ================= v89 · Pestañas SIN depender del api recibido ======
+     Misma defensa que en soporte-secciones.js: la sección Personas pinta
+     sus pestañas con api.tabsHTML/api.wireTabs; si el api que llega no
+     los trae (mezcla de versiones del Centro, el fallo que vio Ángel el
+     21 dic 2026), se usa esta copia local, idéntica a la del núcleo. */
+  function tabsHTMLLocal(items, activa) {
+    return '<div class="cs-tabs" role="tablist">' + (items || []).map(function (t) {
+      var on = t.key === activa;
+      return '<button type="button" class="cs-tab' + (on ? ' is-active' : '') + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" data-cs-tab="' + escLocal(t.key) + '">' + escLocal(t.label) + '</button>';
+    }).join('') + '</div>';
+  }
+  function wireTabsLocal(scope, alMostrar) {
+    if (!scope || !scope.querySelectorAll) return;
+    var botones = scope.querySelectorAll('[data-cs-tab]');
+    botones.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var key = btn.getAttribute('data-cs-tab');
+        botones.forEach(function (b) {
+          var on = b === btn;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        scope.querySelectorAll('[data-cs-pane]').forEach(function (p) {
+          p.hidden = p.getAttribute('data-cs-pane') !== key;
+        });
+        if (typeof alMostrar === 'function') alMostrar(key);
+      });
+    });
+  }
+  function tabsDe(api) { return (api && typeof api.tabsHTML === 'function') ? api.tabsHTML : tabsHTMLLocal; }
+  function wireDe(api) { return (api && typeof api.wireTabs === 'function') ? api.wireTabs : wireTabsLocal; }
 
   /* ================= Piezas de UI (mismo patrón del Centro) ================= */
   function escLocal(s) {
@@ -1287,9 +1320,52 @@
   }
 
   /* ==================== FASE 4 · Barberos (gestión) ==================== */
+  /* ==================== v89 · Alta de barberos desde el Centro ========
+     Pedido de Ángel (21 dic 2026): desde el panel de Support debe poder
+     AÑADIR barberos y que todo lo demás nazca solo. Lo que nace solo al
+     insertar la fila en `barbers` (verificado en esta ronda): la tarjeta
+     en la portada, el selector de la reserva, barbers.html, su página
+     barber.html, los filtros y promedios de reseñas y esta misma lista —
+     TODAS las superficies leen la colección barbers, ninguna trae la
+     lista escrita a mano. Su panel también nace solo: staff/panel/ lee
+     su id de la URL (staffSignIn manda ahí a quien no tiene carpeta).
+     Lo ÚNICO que el Centro no puede crear es su USUARIO de acceso: las
+     cuentas viven en Supabase Auth y crearlas exige el panel de Supabase
+     (o una llave de servidor que el sitio no guarda). Por eso el alta
+     pide el correo y la fila muestra «Vincular cuenta» en cuanto el
+     perfil con ese correo exista: vincular SÍ lo hace el Centro
+     (profiles.barber_id + staff_roles, con su historial). */
+  function idSugeridoBarbero(nombre, alias) {
+    return String(alias || nombre || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  }
+  function filaNuevoBarbero(valores, existentes) {
+    valores = valores || {};
+    var nombre = String(valores.name || '').trim();
+    var email = String(valores.email || '').trim().toLowerCase();
+    var id = String(valores.id || '').trim().toLowerCase() || idSugeridoBarbero(nombre, valores.alias);
+    if (!nombre) return { ok: false, error: 'El nombre completo es obligatorio.' };
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: 'El correo no es válido: será su correo de acceso al panel.' };
+    if (!id || !/^[a-z0-9][a-z0-9-]*$/.test(id)) return { ok: false, error: 'El identificador solo puede llevar letras minúsculas, números y guiones.' };
+    var lista = existentes || [];
+    if (lista.some(function (b) { return String(b.id) === id; })) return { ok: false, error: 'Ya existe un barbero con el identificador «' + id + '».' };
+    if (lista.some(function (b) { return String(b.email || '').toLowerCase() === email; })) return { ok: false, error: 'Ya hay un barbero registrado con ese correo.' };
+    var anios = parseInt(valores.years_experience, 10);
+    if (isNaN(anios) || anios < 0) anios = 0;
+    var especialidades = String(valores.specialty || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    var foto = String(valores.avatar_url || '').trim();
+    return { ok: true, fila: {
+      id: id, name: nombre, alias: String(valores.alias || '').trim(), email: email,
+      phone: String(valores.phone || '').trim(), specialty: especialidades,
+      bio: String(valores.bio || '').trim(), avatar_url: foto, is_admin: false,
+      active: valores.active !== false && valores.active !== '0' && valores.active !== 0,
+      years_experience: anios, vip_clients: 0, schedule: String(valores.schedule || '').trim(),
+      socials: {}, certifications: [], before_after: [], gallery: foto ? [foto] : []
+    } };
+  }
+
   async function pintarBarberos(el, api) {
-      el.innerHTML = '<div id="cs-ba-main"></div><div id="cs-ba-trash"></div>';
-      var main = el.querySelector('#cs-ba-main'), trash = el.querySelector('#cs-ba-trash');
+      el.innerHTML = '<div id="cs-ba-main"></div><div id="cs-ba-form"></div><div id="cs-ba-trash"></div>';
+      var main = el.querySelector('#cs-ba-main'), trash = el.querySelector('#cs-ba-trash'), formSlot = el.querySelector('#cs-ba-form');
       cargando(main);
       var barberos, perfiles, citas, bloqueos;
       try {
@@ -1306,21 +1382,32 @@
         return citas.filter(function (a) { return String(a.barber_id) === String(bid) && esActiva(a) && a.date_time && new Date(a.date_time).getTime() >= ahora; });
       }
       function perfilDe(bid) { return perfiles.filter(function (p) { return String(p.barber_id) === String(bid); })[0]; }
+      function perfilPorCorreo(email) {
+        if (!email) return null;
+        return perfiles.filter(function (p) { return normTxt(p.email) === normTxt(email); })[0] || null;
+      }
       function bloqueoDe(email) { return bloqueos.filter(function (b) { return normTxt(b.email) === normTxt(email); })[0]; }
-      main.innerHTML = panel({ icon: 'scissors', title: 'Barberos del salón', flush: true, body:
+      main.innerHTML = panel({ icon: 'scissors', title: 'Barberos del salón', flush: true,
+        actions: btn('Añadir barbero', 'data-ba-add="1"', 'primary', 'user-plus'),
+        body:
         barberos.length ? barberos.map(function (b) {
           var pf = perfilDe(b.id);
+          var pfCorreo = !pf ? perfilPorCorreo(b.email) : null;
           var lock = pf ? bloqueoDe(pf.email) : null;
           var fut = futuras(b.id).length;
           return filaUI({
             lead: 'scissors', cls: 'cs-fila-persona', leadTone: b.active === false ? 'error' : 'ok',
             title: '<strong>' + escLocal(b.name || b.id) + '</strong> ' + (b.active === false ? chip('Desactivado', 'error') : chip('Activo', 'ok')),
-            meta: (pf ? escLocal(pf.email) + ' · rol ' + escLocal(pf.role || '') + ' · estado ' + escLocal(pf.estado || '') : 'Sin cuenta de acceso vinculada') +
+            meta: (pf ? escLocal(pf.email) + ' · rol ' + escLocal(pf.role || '') + ' · estado ' + escLocal(pf.estado || '')
+                : (b.email ? 'Sin cuenta de acceso vinculada · Acceso al panel: pendiente — crea su usuario en Supabase Auth con el correo ' + escLocal(b.email) + ' y después pulsa «Vincular cuenta»'
+                  : 'Sin correo registrado: con «Editar perfil» añade su correo para poder darle acceso a su panel')) +
               ' · ' + fut + ' cita(s) futuras' + (lock ? ' · ' + chip('Cuenta bloqueada', 'error') : ''),
             actions:
               (b.active === false
                 ? btn('Reactivar', 'data-ba-on="' + escLocal(b.id) + '"', 'primary', 'rotate-ccw')
                 : btn('Desactivar (sin borrar)', 'data-ba-off="' + escLocal(b.id) + '"', 'danger', 'ban')) +
+              btn('Editar perfil', 'data-ba-edit="' + escLocal(b.id) + '"', '', 'pencil') +
+              (pfCorreo ? btn('Vincular cuenta', 'data-ba-link="' + escLocal(b.id) + '"', 'primary', 'link') : '') +
               btn('Transferir citas futuras', 'data-ba-move="' + escLocal(b.id) + '"', '', 'arrow-right-left') +
               (lock ? btn('Desbloquear cuenta', 'data-ba-unlock="' + escLocal(pf.email) + '"', '', 'lock-open') : '') +
               (pf ? btn('Ver su panel', 'data-ba-ver="' + escLocal(b.id) + '"', '', 'eye') : ''),
@@ -1420,6 +1507,128 @@
           });
         });
       });
+      /* ---------- v89: alta, edición de perfil y vínculo de cuenta ----------
+         El alta crea la fila en `barbers` por la vía del Centro
+         (api.insert con la sesión del súper admin; la política
+         barbers_super_admin lo permite) y TODO lo demás se propaga solo
+         porque cada superficie lee la misma colección. La edición usa la
+         misma forma. El vínculo de cuenta conecta el perfil de Auth que
+         YA existe (creado por Ángel en Supabase) con esta ficha. */
+      function valorForm(clave) { var n = formSlot.querySelector('[data-baf="' + clave + '"]'); return n ? n.value : ''; }
+      function abrirFormBarbero(editar) {
+        var esNuevo = !editar;
+        var b = editar || {};
+        formSlot.innerHTML = '<div class="cs-edit-box"><p class="cs-subh">' + (esNuevo ? 'Añadir barbero' : 'Editar perfil de ' + escLocal(b.name || '')) + '</p>' +
+          '<div class="cs-filters">' +
+          campo('Nombre completo *', '<input class="cs-input" data-baf="name" value="' + escLocal(b.name || '') + '">') +
+          campo('Alias', '<input class="cs-input" data-baf="alias" value="' + escLocal(b.alias || '') + '">') +
+          (esNuevo ? campo('Identificador *', '<input class="cs-input" data-baf="id" value="" placeholder="Se sugiere del alias o el nombre">', { hint: 'Minúsculas y sin espacios. Es su llave en citas, reseñas y panel: no se cambia después.' }) : '') +
+          campo('Correo (su acceso al panel) *', '<input class="cs-input" data-baf="email" type="email" value="' + escLocal(b.email || '') + '">') +
+          campo('Teléfono', '<input class="cs-input" data-baf="phone" value="' + escLocal(b.phone || '') + '">') +
+          campo('Especialidades (separadas por comas)', '<input class="cs-input" data-baf="specialty" value="' + escLocal((b.specialty || []).join(', ')) + '">') +
+          campo('Años de experiencia', '<input class="cs-input" data-baf="years" type="number" min="0" value="' + escLocal(b.years_experience == null ? '' : b.years_experience) + '">') +
+          campo('URL de la foto de perfil', '<input class="cs-input" data-baf="avatar" value="' + escLocal(b.avatar_url || '') + '" placeholder="https://…">') +
+          campo('Horario (texto visible)', '<input class="cs-input" data-baf="schedule" value="' + escLocal(b.schedule || '') + '">') +
+          campo('¿Activo?', '<select class="cs-select" data-baf="active"><option value="1"' + (b.active === false ? '' : ' selected') + '>Activo — aparece y recibe citas</option><option value="0"' + (b.active === false ? ' selected' : '') + '>Desactivado — no aparece ni recibe citas</option></select>') +
+          '</div>' +
+          campo('Biografía', '<textarea class="cs-input" data-baf="bio" rows="3">' + escLocal(b.bio || '') + '</textarea>') +
+          (esNuevo ? '<p class="cs-muted">Al crearlo aparece AL MOMENTO en la portada, en la reserva, en barbers.html, en su página de perfil y en las reseñas: todo sale de esta misma lista, y su panel queda listo (panel genérico). Solo falta su USUARIO de acceso: créalo en Supabase Auth con este mismo correo y una contraseña inicial; cuando exista, su fila aquí te dará el botón «Vincular cuenta» y podrá entrar a su panel.</p>' : '') +
+          '<div class="cs-actions">' + btn(esNuevo ? 'Crear barbero' : 'Guardar el perfil', 'data-baf-save="1"', 'primary', 'save') + btn('Cancelar', 'data-baf-cancel="1"', '', 'x') + '</div></div>';
+        var idInput = formSlot.querySelector('[data-baf="id"]');
+        if (idInput) {
+          var sugerir = function () {
+            if (idInput.getAttribute('data-tocado')) return;
+            idInput.value = idSugeridoBarbero(valorForm('name'), valorForm('alias'));
+          };
+          ['name', 'alias'].forEach(function (k) {
+            var n = formSlot.querySelector('[data-baf="' + k + '"]');
+            if (n) n.addEventListener('input', sugerir);
+          });
+          idInput.addEventListener('input', function () { idInput.setAttribute('data-tocado', '1'); });
+        }
+        formSlot.querySelector('[data-baf-cancel]').addEventListener('click', function () { formSlot.innerHTML = ''; });
+        formSlot.querySelector('[data-baf-save]').addEventListener('click', function (ev) {
+          guardarFormBarbero(editar, ev.currentTarget).catch(function (e) { api.toast('No se pudo guardar: ' + (e.message || e), 'error', 8000); });
+        });
+        try { formSlot.scrollIntoView({ block: 'nearest' }); } catch (eS) {}
+      }
+      async function guardarFormBarbero(editar, boton) {
+        var valores = { name: valorForm('name'), alias: valorForm('alias'), email: valorForm('email'), phone: valorForm('phone'),
+          specialty: valorForm('specialty'), years_experience: valorForm('years'), avatar_url: valorForm('avatar'),
+          schedule: valorForm('schedule'), bio: valorForm('bio'), active: valorForm('active') === '1' };
+        if (!editar) {
+          valores.id = valorForm('id');
+          var r = filaNuevoBarbero(valores, barberos);
+          if (!r.ok) { api.toast(r.error, 'error', 8000); return; }
+          var okN = await api.confirm({ title: 'Crear a ' + r.fila.name, confirmText: 'Crear barbero',
+            body: 'Se crea su ficha con el identificador «' + r.fila.id + '» y el correo ' + r.fila.email + '. Aparece al momento en la página, la reserva y las reseñas, y su panel queda listo. Su acceso se activa al vincular su cuenta (paso aparte, explicado en su fila).' });
+          if (!okN) return;
+          await conCarga(boton, async function () {
+            await api.insert('barbers', r.fila);
+            await auditRico(api, 'barberos.crear', 'barbers', r.fila.id, null, { name: r.fila.name, email: r.fila.email, active: r.fila.active });
+            api.toast('Barbero creado: ' + r.fila.name + '. Ya aparece en la página. Falta crear su usuario en Supabase Auth con su correo y vincular su cuenta desde esta lista.', 'ok', 10000);
+            pintarBarberos(el, api);
+          });
+          return;
+        }
+        var aniosE = parseInt(valores.years_experience, 10);
+        if (isNaN(aniosE) || aniosE < 0) aniosE = 0;
+        var patch = { name: valores.name.trim(), alias: valores.alias.trim(), email: valores.email.trim().toLowerCase(),
+          phone: valores.phone.trim(), specialty: String(valores.specialty || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean),
+          bio: valores.bio.trim(), avatar_url: valores.avatar_url.trim(), years_experience: aniosE,
+          schedule: valores.schedule.trim(), active: valores.active };
+        if (!patch.name) { api.toast('El nombre completo es obligatorio.', 'error', 8000); return; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(patch.email)) { api.toast('El correo no es válido.', 'error', 8000); return; }
+        var okE = await api.confirm({ title: 'Guardar el perfil de ' + (editar.name || ''), confirmText: 'Guardar cambios',
+          body: 'Los cambios se ven al momento en la página, la reserva y las reseñas. El identificador («' + editar.id + '») no se cambia: es su llave en citas, reseñas y panel.' });
+        if (!okE) return;
+        await conCarga(boton, async function () {
+          var antes = { name: editar.name, alias: editar.alias, email: editar.email, phone: editar.phone, specialty: editar.specialty, years_experience: editar.years_experience, active: editar.active };
+          await api.update('barbers', patch, [['id', editar.id]]);
+          await auditRico(api, 'barberos.editar_perfil', 'barbers', editar.id, antes, patch);
+          api.toast('Perfil actualizado.', 'ok');
+          pintarBarberos(el, api);
+        });
+      }
+      var addBtn = main.querySelector('[data-ba-add]');
+      if (addBtn) addBtn.addEventListener('click', function () { abrirFormBarbero(null); });
+      main.querySelectorAll('[data-ba-edit]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var bb = barberos.filter(function (x) { return String(x.id) === String(b.getAttribute('data-ba-edit')); })[0];
+          if (bb) abrirFormBarbero(bb);
+        });
+      });
+      main.querySelectorAll('[data-ba-link]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var id = b.getAttribute('data-ba-link');
+          var bb = barberos.filter(function (x) { return String(x.id) === String(id); })[0];
+          if (!bb) return;
+          conCarga(b, async function () {
+            var pf = perfilPorCorreo(bb.email);
+            if (!pf) { api.toast('Todavía no existe un perfil con el correo ' + (bb.email || '') + '. Crea primero su usuario en Supabase Auth.', 'warn', 9000); return; }
+            var okL = await api.confirm({ title: 'Vincular la cuenta de ' + (bb.name || ''), confirmText: 'Vincular cuenta',
+              body: 'La cuenta ' + pf.email + ' queda como la de ' + (bb.name || '') + ' (rol barbero). Desde ese momento puede entrar a su panel con su correo y su contraseña. Queda registrado en el historial.' });
+            if (!okL) return;
+            var patchP = { barber_id: id };
+            if (!pf.role || pf.role === 'cliente') patchP.role = 'barbero';
+            await api.update('profiles', patchP, [['id', pf.id]]);
+            var avisoRol = '';
+            try {
+              var previos = await api.select('staff_roles', { columns: 'user_id,barber_id', eq: [['user_id', pf.id]], limit: 1 });
+              if (previos && previos.length) {
+                if (String(previos[0].barber_id) !== String(id)) await api.update('staff_roles', { barber_id: id }, [['user_id', pf.id]]);
+              } else {
+                await api.insert('staff_roles', { user_id: pf.id, barber_id: id, is_admin: false });
+              }
+            } catch (eR) {
+              avisoRol = ' OJO: el rol del panel (staff_roles) no se pudo escribir desde aquí (' + (eR.message || eR) + '); se completa con el SQL preparado del informe de esta ronda.';
+            }
+            await auditRico(api, 'barberos.vincular_cuenta', 'barbers', id, { barber_id: pf.barber_id || null }, { barber_id: id, profile_id: pf.id });
+            api.toast('Cuenta vinculada: ' + (bb.name || '') + ' ya puede entrar a su panel.' + avisoRol, avisoRol ? 'warn' : 'ok', 10000);
+            pintarBarberos(el, api);
+          }).catch(function (e) { api.toast('No se pudo vincular: ' + (e.message || e), 'error', 8000); });
+        });
+      });
       /* Restaurar barberos desde la papelera (vía Fase 1). */
       try {
         var enPapelera = (await api.select('barbers', { columns: 'id,name,deleted_at', limit: 100 })).filter(function (b) { return b.deleted_at; });
@@ -1452,7 +1661,7 @@
   REG.register({
     id: 'personas', icon: 'users', title: 'Personas', color: '#4fc3f7',
     async render(el, api) {
-      el.innerHTML = api.tabsHTML([
+      el.innerHTML = tabsDe(api)([
           { key: 'clientes', label: 'Clientes' },
           { key: 'barberos', label: 'Barberos' }
         ], 'clientes') +
@@ -1465,7 +1674,7 @@
         if (key === 'clientes') pintarClientes(el.querySelector('[data-cs-personas-clientes]'), api);
         else pintarBarberos(el.querySelector('[data-cs-personas-barberos]'), api);
       }
-      api.wireTabs(el, mostrar);
+      wireDe(api)(el, mostrar);
       mostrar('clientes');
     }
   });
@@ -1848,6 +2057,116 @@
       });
   }
 
+  /* ==================== v89 · Servicios y precios ====================
+     Brecha del súper admin cerrada en esta ronda: los servicios (precio
+     y DURACIÓN) solo se podían editar en el panel de los barberos y
+     Ángel pidió poder hacerlo TODO desde el Centro de Soporte. Esta
+     sección crea y edita servicios por la vía del Centro (api.insert /
+     api.update con su sesión; la política services_super_admin lo
+     permite) y cada cambio queda en el historial con antes y después.
+     La «Duración (min)» (entero 5–600, la misma regla de la v88) es la
+     que manda en la rejilla de horarios de la reserva. Borrar de verdad
+     sigue pasando por la Papelera, como en el resto del sistema: aquí
+     el servicio se desactiva (deja de ofrecerse) sin borrar nada. */
+  function filaNuevoServicio(valores, existentes) {
+    valores = valores || {};
+    var nombre = String(valores.name || '').trim();
+    if (!nombre) return { ok: false, error: 'El nombre del servicio es obligatorio.' };
+    var minutos = parseInt(valores.minutes, 10);
+    if (isNaN(minutos)) minutos = 40;
+    if (minutos < 5 || minutos > 600) return { ok: false, error: 'La duración debe estar entre 5 y 600 minutos.' };
+    var base = 'service-' + (idSugeridoBarbero(nombre, '') || 'nuevo');
+    var ids = (existentes || []).map(function (s) { return String(s.id); });
+    var id = base, n = 2;
+    while (ids.indexOf(id) !== -1) { id = base + '-' + n; n++; }
+    return { ok: true, fila: { id: id, name: nombre, price: String(valores.price || '').trim(),
+      duration: String(valores.duration || '').trim(), description: String(valores.description || '').trim(),
+      minutes: minutos, category: String(valores.category || 'Cortes').trim() || 'Cortes',
+      image_url: '', barber_ids: [], active: valores.active !== false && valores.active !== '0' && valores.active !== 0, requests: 0 } };
+  }
+  REG.register({
+    id: 'servicios', icon: 'scissors', title: 'Servicios', color: '#d4af37',
+    async render(el, api) {
+      el.innerHTML = '<div id="cs-sv-main"></div><div id="cs-sv-form"></div>';
+      var main = el.querySelector('#cs-sv-main'), formSlot = el.querySelector('#cs-sv-form');
+      cargando(main);
+      var servicios;
+      try { servicios = await api.select('services', { order: 'name', limit: 500 }); }
+      catch (e) { main.innerHTML = errBox(api, e, 'No se pudieron leer los servicios.'); return; }
+      servicios = (servicios || []).filter(function (s) { return !s.deleted_at; });
+      main.innerHTML = panel({ icon: 'scissors', title: 'Servicios y precios', sub: 'La duración de cada servicio manda en los espacios que ofrece la reserva', flush: true,
+        actions: btn('Añadir servicio', 'data-sv-add="1"', 'primary', 'plus'),
+        body: servicios.length ? servicios.map(function (s) {
+          return filaUI({ lead: 'scissors', leadTone: s.active === false ? 'error' : 'ok',
+            title: '<strong>' + escLocal(s.name || '') + '</strong> ' + (s.active === false ? chip('Oculto', 'error') : ''),
+            meta: escLocal(s.price || '—') + ' · Duración: ' + escLocal(s.minutes == null ? 40 : s.minutes) + ' min · ' + escLocal(s.category || 'Cortes') + (s.duration ? ' · ' + escLocal(s.duration) : ''),
+            actions: btn('Editar', 'data-sv-edit="' + escLocal(s.id) + '"', '', 'pencil') });
+        }).join('') : vacio('scissors', 'Sin servicios registrados.') });
+      function valorSv(clave) { var n = formSlot.querySelector('[data-svf="' + clave + '"]'); return n ? n.value : ''; }
+      function abrirFormSv(editar) {
+        var esNuevo = !editar;
+        var s = editar || {};
+        formSlot.innerHTML = '<div class="cs-edit-box"><p class="cs-subh">' + (esNuevo ? 'Añadir servicio' : 'Editar ' + escLocal(s.name || '')) + '</p>' +
+          '<div class="cs-filters">' +
+          campo('Nombre *', '<input class="cs-input" data-svf="name" value="' + escLocal(s.name || '') + '">') +
+          campo('Precio', '<input class="cs-input" data-svf="price" value="' + escLocal(s.price || '') + '" placeholder="$35">') +
+          campo('Duración (min) *', '<input class="cs-input" data-svf="minutes" type="number" min="5" max="600" value="' + escLocal(s.minutes == null ? 40 : s.minutes) + '">', { hint: 'Entre 5 y 600. Es el paso de la rejilla de horarios al reservar este servicio.' }) +
+          campo('Categoría', '<input class="cs-input" data-svf="category" value="' + escLocal(s.category || 'Cortes') + '">') +
+          campo('Subtítulo (duración escrita)', '<input class="cs-input" data-svf="duration" value="' + escLocal(s.duration || '') + '" placeholder="Incluye bebida y lavado">') +
+          campo('¿Se ofrece?', '<select class="cs-select" data-svf="active"><option value="1"' + (s.active === false ? '' : ' selected') + '>Se ofrece en la reserva</option><option value="0"' + (s.active === false ? ' selected' : '') + '>Oculto — no se ofrece</option></select>') +
+          '</div>' +
+          campo('Descripción', '<textarea class="cs-input" data-svf="description" rows="2">' + escLocal(s.description || '') + '</textarea>') +
+          '<div class="cs-actions">' + btn(esNuevo ? 'Crear servicio' : 'Guardar el servicio', 'data-svf-save="1"', 'primary', 'save') + btn('Cancelar', 'data-svf-cancel="1"', '', 'x') + '</div></div>';
+        formSlot.querySelector('[data-svf-cancel]').addEventListener('click', function () { formSlot.innerHTML = ''; });
+        formSlot.querySelector('[data-svf-save]').addEventListener('click', function (ev) {
+          guardarFormSv(editar, ev.currentTarget).catch(function (e) { api.toast('No se pudo guardar: ' + (e.message || e), 'error', 8000); });
+        });
+        try { formSlot.scrollIntoView({ block: 'nearest' }); } catch (eS) {}
+      }
+      async function guardarFormSv(editar, boton) {
+        var valores = { name: valorSv('name'), price: valorSv('price'), minutes: valorSv('minutes'), category: valorSv('category'),
+          duration: valorSv('duration'), description: valorSv('description'), active: valorSv('active') === '1' };
+        if (!editar) {
+          var r = filaNuevoServicio(valores, servicios);
+          if (!r.ok) { api.toast(r.error, 'error', 8000); return; }
+          var okN = await api.confirm({ title: 'Crear el servicio ' + r.fila.name, confirmText: 'Crear servicio',
+            body: r.fila.name + ' · ' + (r.fila.price || '—') + ' · ' + r.fila.minutes + ' min. Se ofrece en la reserva desde que se crea.' });
+          if (!okN) return;
+          await conCarga(boton, async function () {
+            await api.insert('services', r.fila);
+            await auditRico(api, 'servicios.crear', 'services', r.fila.id, null, { name: r.fila.name, price: r.fila.price, minutes: r.fila.minutes });
+            api.toast('Servicio creado: ' + r.fila.name + '.', 'ok');
+            api.openSection('servicios');
+          });
+          return;
+        }
+        var minutosE = parseInt(valores.minutes, 10);
+        if (isNaN(minutosE) || minutosE < 5 || minutosE > 600) { api.toast('La duración debe ser un entero entre 5 y 600 minutos.', 'error', 8000); return; }
+        if (!valores.name.trim()) { api.toast('El nombre del servicio es obligatorio.', 'error', 8000); return; }
+        var patch = { name: valores.name.trim(), price: valores.price.trim(), minutes: minutosE, category: valores.category.trim() || 'Cortes',
+          duration: valores.duration.trim(), description: valores.description.trim(), active: valores.active };
+        var okE = await api.confirm({ title: 'Guardar ' + (editar.name || ''), confirmText: 'Guardar cambios',
+          body: 'Precio ' + (patch.price || '—') + ' · Duración ' + patch.minutes + ' min' + (patch.active ? '' : ' · queda OCULTO en la reserva') + '. La nueva duración cambia los espacios que la reserva ofrece para este servicio.' });
+        if (!okE) return;
+        await conCarga(boton, async function () {
+          var antes = { name: editar.name, price: editar.price, minutes: editar.minutes, category: editar.category, active: editar.active };
+          await api.update('services', patch, [['id', editar.id]]);
+          await auditRico(api, 'servicios.editar', 'services', editar.id, antes, patch);
+          api.toast('Servicio actualizado.', 'ok');
+          api.openSection('servicios');
+        });
+      }
+      var addSv = main.querySelector('[data-sv-add]');
+      if (addSv) addSv.addEventListener('click', function () { abrirFormSv(null); });
+      main.querySelectorAll('[data-sv-edit]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var ss = servicios.filter(function (x) { return String(x.id) === String(b.getAttribute('data-sv-edit')); })[0];
+          if (ss) abrirFormSv(ss);
+        });
+      });
+    }
+  });
+
   /* ==================== FASE 7 · Estado del sistema ====================
      Pruebas REALES desde el cliente: cada fila corre su comprobación y
      muestra el resultado medido (ms) o el error. Lo que no se puede
@@ -1862,7 +2181,13 @@
         { id: 'lectura', nombre: 'Lectura de datos', detalle: 'Leer una fila real de perfiles con los permisos del panel.' },
         { id: 'reservas', nombre: 'Sistema de reservas', detalle: 'La función de horarios ocupados responde (booking_busy_slots).' },
         { id: 'storage', nombre: 'Almacenamiento (Storage)', detalle: 'Listar el contenedor de archivos de soporte.' },
-        { id: 'realtime', nombre: 'Tiempo real (Realtime)', detalle: 'Suscripción temporal de prueba al canal en vivo.' }
+        { id: 'realtime', nombre: 'Tiempo real (Realtime)', detalle: 'Suscripción temporal de prueba al canal en vivo.' },
+        /* v89: la prueba que faltaba — las de arriba son de CONEXIÓN y
+           pasaban aunque una sección muriera al dibujarse (así el Estado
+           decía «todo bien» con Papelera y Seguridad rotas). Esta lee el
+           registro de fallos de dibujo de la sesión (soporte-core) y
+           reprueba si cualquier sección falló al abrirse. */
+        { id: 'secciones', nombre: 'Secciones del Centro', detalle: 'Ninguna sección del panel ha fallado al dibujarse en esta sesión.' }
       ];
       function filaPrueba(p, estado, dato) {
         var lead = estado === 'ok' ? 'circle-check' : (estado === 'error' ? 'circle-x' : (estado === 'nc' ? 'unplug' : 'loader-circle'));
@@ -1898,6 +2223,16 @@
           ? '<p>El <strong>recolector de errores</strong> está activo en esta página: ha guardado ' + col.enviados + ' error(es)' +
             (col.degradado ? ' y quedó en pausa porque la tabla rechazó un guardado (revisa el SQL pendiente).' : '.') + '</p>'
           : '<p>' + chipNC() + ' El recolector de errores no está cargado en esta página.</p>';
+        /* v89: los fallos de dibujo DE ESTA SESIÓN se listan siempre,
+           aunque la tabla de errores no responda: viven en el registro
+           del núcleo (api.fallosRender) y son la prueba directa de que
+           una sección se rompió al abrirla. */
+        var fallosSesion = [];
+        try { if (api && typeof api.fallosRender === 'function') fallosSesion = api.fallosRender() || []; } catch (eF) {}
+        var sesionHtml = fallosSesion.length ? '<p class="cs-subh">Fallos de dibujo en esta sesión: ' + fallosSesion.length + '</p>' + fallosSesion.map(function (f) {
+            return filaUI({ lead: 'bug', leadTone: 'error', title: '<strong>Sección «' + escLocal(f.section) + '»</strong>',
+              meta: escLocal(f.mensaje) + ' · ' + api.fmtFechaHora(f.at) });
+          }).join('') : '<p class="cs-muted">Sin fallos de dibujo en esta sesión.</p>';
         var recientes = '';
         try {
           var errs = await api.select('error_logs', { order: 'created_at', ascending: false, limit: 8 });
@@ -1911,7 +2246,7 @@
         } catch (e) {
           recientes = '<p>No se pudo leer la tabla de errores desde aquí.</p>' + detalles(e);
         }
-        box.innerHTML = panel({ icon: 'bug', title: 'Registro de errores de la página', body: colHtml + recientes +
+        box.innerHTML = panel({ icon: 'bug', title: 'Registro de errores de la página', body: colHtml + sesionHtml + recientes +
           '<p class="cs-muted">El recolector (error-collector.js) ya viene incluido en el Centro. Para que también guarde los errores de las páginas públicas hace falta añadir la misma línea de script en ellas al subir la próxima versión (queda anotado en el informe; no cambia ninguna lógica).</p>' });
         var ge = box.querySelector('#cs-es-goerr');
         if (ge) ge.addEventListener('click', function () { api.openSection('errores'); });
@@ -1977,6 +2312,18 @@
                 });
               } catch (e3) { clearTimeout(to); reject(e3); }
             });
+          },
+          /* v89: reprueba si alguna sección del Centro falló al
+             dibujarse en esta sesión (registro del núcleo). Sin el
+             registro disponible se marca «No conectado», nunca ok. */
+          secciones: async function () {
+            var fallos = (api && typeof api.fallosRender === 'function') ? api.fallosRender() : null;
+            if (!fallos) { var eNc = new Error('El registro de fallos de dibujo no está disponible'); eNc.nc = true; throw eNc; }
+            if (fallos.length) {
+              var nombres = fallos.map(function (f) { return f.section; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+              throw new Error(fallos.length + ' fallo(s) al dibujar: ' + nombres.join(', '));
+            }
+            return 'Sin fallos de dibujo en esta sesión';
           }
         };
         var ids = Object.keys(jobs);
@@ -2191,4 +2538,7 @@
   window.GOATSupportFases.pintarClientes = pintarClientes;
   window.GOATSupportFases.pintarBarberos = pintarBarberos;
   window.GOATSupportFases.abrirSesionSoporte = abrirSesionSoporte;
+  window.GOATSupportFases._test.filaNuevoBarbero = filaNuevoBarbero;
+  window.GOATSupportFases._test.idSugeridoBarbero = idSugeridoBarbero;
+  window.GOATSupportFases._test.filaNuevoServicio = filaNuevoServicio;
 })();

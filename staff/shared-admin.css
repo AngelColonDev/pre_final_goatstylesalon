@@ -1081,6 +1081,14 @@ select.form-input:focus {
 .ap-more-menu .danger, .ap-more-menu .danger i { color: #ff7b7b; }
 .ap-more-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 .ap-ref-photo { max-width: 100%; max-height: 360px; border-radius: 14px; border: 1px solid var(--line); display: block; }
+/* v88: visor de fotos en grande del panel (identificación, referencia y
+   foto de reseña). La miniatura avisa que se puede tocar; el visor cubre la
+   pantalla completa y la foto se ve entera (contain) para poder leerla. */
+.ap-photo-zoom { cursor: zoom-in; }
+.ap-photo-viewer { position: fixed; inset: 0; z-index: 20000; background: rgba(0, 0, 0, .92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 18px; box-sizing: border-box; cursor: zoom-out; }
+.ap-photo-viewer img { max-width: 100%; max-height: calc(100dvh - 110px); object-fit: contain; border-radius: 10px; box-shadow: 0 18px 50px rgba(0, 0, 0, .6); }
+.ap-photo-viewer-caption { color: #f5e9c8; font-size: .95rem; text-align: center; }
+.ap-photo-viewer-close { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35); background: rgba(20, 20, 20, .85); color: #fff; font-size: 1.1rem; cursor: pointer; display: grid; place-items: center; }
 @media (max-width: 640px) {
     .ap-request { grid-template-columns: 1fr; }
     .ap-request-actions { justify-content: flex-start; }

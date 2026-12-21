@@ -73,3 +73,30 @@
 <FilesMatch "\.(md|sql|cjs)$">
   Require all denied
 </FilesMatch>
+
+# ============================================================
+# Caché de activos estáticos — 30 días (ronda v86, 2026-12-21).
+# Lighthouse medía 7 días (el valor por defecto del hosting).
+# Seguro a 30 días porque los JS/CSS se versionan con ?v= y el
+# Service Worker controla su propia caché; las fotos locales
+# (historia-*.jpg, app-instalar.jpg) se reemplazan con bust del
+# SW en cada ronda. El HTML NO se cachea aquí a propósito: la
+# portada debe llegar siempre fresca (red primero en el SW).
+# ============================================================
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType image/jpeg "access plus 30 days"
+  ExpiresByType image/png "access plus 30 days"
+  ExpiresByType image/gif "access plus 30 days"
+  ExpiresByType image/webp "access plus 30 days"
+  ExpiresByType image/svg+xml "access plus 30 days"
+  ExpiresByType image/x-icon "access plus 30 days"
+  ExpiresByType text/css "access plus 30 days"
+  ExpiresByType application/javascript "access plus 30 days"
+  ExpiresByType text/javascript "access plus 30 days"
+</IfModule>
+<IfModule mod_headers.c>
+  <FilesMatch "\.(jpg|jpeg|png|gif|webp|svg|ico|css|js)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+</IfModule>

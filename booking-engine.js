@@ -358,35 +358,61 @@
             item.barber === barberId && ACTIVE.includes(item.status) && item.code !== excludeCode && String(item.dateTime || '').slice(0, 10) === key);
     }
 
-    // Horas disponibles (HH:MM) para un barbero, fecha y duracion.
-    function getSlots(barberId, key, duration, options) {
-        const state = (options && options.state) || db();
+    // Intervalos ocupados de un barbero en una fecha: descansos y bloqueos de
+    // su horario, sus citas activas (cada una con SU duración) y la ocupación
+    // que reporta el servidor sin datos de otros clientes. Devuelve también la
+    // ventana de trabajo, o null si ese día no trabaja / no existe el barbero.
+    function busyIntervals(barberId, key, state, excludeCode) {
         const barber = state.barbers.find(item => item.id === barberId);
-        if (!barber || barber.active === false) return [];
-        const rules = settings(state).booking;
+        if (!barber || barber.active === false) return null;
         const win = dayWindow(barber, key, state);
-        if (!win) return [];
-        const step = Number(rules.slotStep) || 15;
-        const minutes = Number(duration) || DEFAULT_MINUTES;
+        if (!win) return null;
         const busy = win.busy.slice();
-        appointmentsFor(barberId, key, state, options && options.excludeCode).forEach(item => {
+        appointmentsFor(barberId, key, state, excludeCode).forEach(item => {
             const start = toMin(String(item.dateTime).slice(11, 16));
             busy.push({ start, end: start + appointmentDuration(item, state) });
         });
         // Ocupación del servidor sin nombres, teléfonos ni datos de otros clientes.
-        (state.busySlots || []).filter(item => item.barber === barberId && item.code !== (options && options.excludeCode) && String(item.dateTime).slice(0, 10) === key).forEach(item => {
+        (state.busySlots || []).filter(item => item.barber === barberId && item.code !== excludeCode && String(item.dateTime).slice(0, 10) === key).forEach(item => {
             const start = toMin(String(item.dateTime).slice(11, 16));
             busy.push({ start, end: start + Number(item.duration || DEFAULT_MINUTES) });
         });
+        return { win, busy };
+    }
+
+    // ¿Cabe el intervalo [start, start+minutes) dentro del horario del barbero
+    // sin chocar con nada ocupado? Lo usa la validación del personal, que puede
+    // colocar una cita a cualquier hora libre (no solo en la rejilla pública).
+    function intervalFree(barberId, key, start, minutes, state, excludeCode) {
+        const found = busyIntervals(barberId, key, state, excludeCode);
+        if (!found) return false;
+        const end = start + minutes;
+        if (start < found.win.start || end > found.win.end) return false;
+        return !found.busy.some(b => start < b.end && end > b.start);
+    }
+
+    // Horas disponibles (HH:MM) para un barbero, fecha y duracion.
+    function getSlots(barberId, key, duration, options) {
+        const state = (options && options.state) || db();
+        const found = busyIntervals(barberId, key, state, options && options.excludeCode);
+        if (!found) return [];
+        const { win, busy } = found;
+        const rules = settings(state).booking;
+        // Regla del dueño (v88, 2026-12-21): los espacios avanzan según la
+        // duración TOTAL de los servicios escogidos, anclados a la apertura.
+        // Si el recorte dura 40 minutos: 8:00, 8:40, 9:20… Si dura 1:20:
+        // 8:00, 9:20, 10:40… Sin servicio escogido manda el default (40).
+        const minutes = Number(duration) || DEFAULT_MINUTES;
         const now = new Date();
         const ignoreRules = options && options.staff;
         const earliest = ignoreRules ? null : new Date(now.getTime() + (Number(rules.minNoticeHours) || 0) * 3600000);
         const lastDay = ignoreRules ? null : addDays(new Date(now.getFullYear(), now.getMonth(), now.getDate()), Number(rules.maxAdvanceDays) || 30);
         if (lastDay && parseKey(key) > lastDay) return [];
-        // Candidatos: cada "step" minutos y, ademas, justo cuando termina otra cita o descanso
-        // (ej. si una cita termina 2:40 PM, se ofrece 2:40 PM y no se pierde tiempo).
+        // Candidatos: la rejilla por duración desde la apertura y, ademas, justo
+        // cuando termina otra cita o descanso (ej. si una cita termina 2:40 PM,
+        // se ofrece 2:40 PM y no se pierde tiempo).
         const candidates = new Set();
-        for (let start = win.start; start + minutes <= win.end; start += step) candidates.add(start);
+        for (let start = win.start; start + minutes <= win.end; start += minutes) candidates.add(start);
         busy.forEach(b => { if (b.end >= win.start && b.end + minutes <= win.end) candidates.add(b.end); });
         const slots = [];
         for (const start of [...candidates].sort((a, b) => a - b)) {
@@ -575,8 +601,22 @@
                 return `Ya hay ${future} cita${future === 1 ? '' : 's'} próxima${future === 1 ? '' : 's'} a este nombre. Se permiten hasta ${rules.maxFutureAppointments} a la vez. Comunícate con la barbería.`;
             }
         }
-        const slots = getSlots(barberId, date, totalMinutes(services), { state: s, excludeCode, staff });
-        if (!slots.includes(time)) return 'Ese horario ya no está disponible. Escoge otra hora.';
+        const total = totalMinutes(services);
+        if (staff) {
+            // El personal puede colocar la cita a cualquier hora libre (la
+            // rejilla por duración es la oferta para el cliente en línea):
+            // basta que el intervalo completo [hora, hora+duración) quepa sin
+            // chocar con otra cita, un descanso o un bloqueo, y que no sea en
+            // el pasado. La doble reserva sigue imposible: el mismo choque
+            // que saca un espacio de la rejilla rechaza aquí la cita.
+            const at = parseLocal(`${date}T${time}`);
+            if (!at || at < new Date() || !intervalFree(barberId, date, toMin(time), total, s, excludeCode)) {
+                return 'Ese horario ya no está disponible. Escoge otra hora.';
+            }
+        } else {
+            const slots = getSlots(barberId, date, total, { state: s, excludeCode, staff });
+            if (!slots.includes(time)) return 'Ese horario ya no está disponible. Escoge otra hora.';
+        }
         return null;
     }
 
@@ -1554,7 +1594,7 @@
         formatTime, formatDate, formatDuration, relativeDay, statusLabel,
         serviceMinutes, totalMinutes, priceLabel, findServices, appointmentServiceNames, appointmentDuration,
         barberOffers, barbersForServices, weeklySchedule, scheduleSummary, blocksFor, dayWindow,
-        getSlots, nextAvailable, availableDates,
+        getSlots, intervalFree, nextAvailable, availableDates,
         clientAppointments, clientStats, noShowLevel, activeBlock, blockClient, unblockClient, transferClient, transferAppointment,
         requestTransfer, respondTransfer, pendingTransferRequest, acceptedTransferRequest, transferStatusFor, incomingTransferRequests, outgoingTransferRequests,
         validateBooking, createAppointment, cancelAppointment, rescheduleAppointment, setStatus, hoursUntil, matchClientByName, lookupByCode,

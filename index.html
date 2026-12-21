@@ -32,10 +32,15 @@
     </script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://res.cloudinary.com">
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com">
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- v86: hojas no críticas fuera del camino de renderizado (preload + intercambio al cargar; <noscript> mantiene el estilo sin JS) -->
+    <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
 
-    <link rel="stylesheet" href="public-reviews.css">
+    <link rel="preload" href="public-reviews.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="public-reviews.css"></noscript>
     <style>
         /* =========================================
            1. DESIGN TOKENS & RESET
@@ -407,10 +412,13 @@
            con un fundido lento: son archivos del propio sitio, cargan en
            iPhone, Android y escritorio y no dependen de ningún CDN externo. */
         .video-media { position: absolute; inset: 0; z-index: 0; overflow: hidden; background: #0a0a0a; }
-        .video-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; filter: brightness(0.45) contrast(1.15); animation: video-photo-fade 24s ease-in-out infinite; }
+        .video-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; filter: brightness(0.45) contrast(1.15); animation: video-photo-fade 40s ease-in-out infinite; }
+        .video-photo:nth-child(1) { animation-delay: 0s; }
         .video-photo:nth-child(2) { animation-delay: 8s; }
         .video-photo:nth-child(3) { animation-delay: 16s; }
-        @keyframes video-photo-fade { 0% { opacity: 0; transform: scale(1); } 6% { opacity: 1; } 33% { opacity: 1; } 42% { opacity: 0; transform: scale(1.06); } 100% { opacity: 0; transform: scale(1.06); } }
+        .video-photo:nth-child(4) { animation-delay: 24s; }
+        .video-photo:nth-child(5) { animation-delay: 32s; }
+        @keyframes video-photo-fade { 0% { opacity: 0; transform: scale(1); } 4% { opacity: 1; } 20% { opacity: 1; } 27% { opacity: 0; transform: scale(1.06); } 100% { opacity: 0; transform: scale(1.06); } }
         @media (prefers-reduced-motion: reduce) { .video-photo { animation: none; } .video-photo:first-child { opacity: 1; } }
         .video-overlay { position: absolute; inset: 0; z-index: 1; background: linear-gradient(to bottom, var(--black-1), transparent 50%, var(--black-1)); }
         .video-content { z-index: 2; text-align: center; padding: 2rem; }
@@ -659,16 +667,8 @@
         body.light-mode .stat-pill p { color: #555; }
         body.light-mode .barber-alias { color: #8a6d1f; }
         body.light-mode .bw-price { color: #8a6d1f; }
-        /* PR #43: las reseñas de Booksy rotan en la misma marquesina que las
-           del sistema (insignia Booksy en su tarjeta) y queda una nota breve
-           con el promedio real del perfil. */
-        .review-source { margin-top: .9rem; }
-        .review-source-badge { display: inline-block; padding: .28rem .7rem; border-radius: 999px; border: 1px solid rgba(212,175,55,.4); color: var(--gold-2); font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; }
-        body.light-mode .review-source-badge { color: #8a6d1f; border-color: rgba(138,109,31,.45); }
-        .booksy-note { text-align: center; color: #999; margin-top: 1.5rem; font-size: .92rem; line-height: 1.6; }
-        .booksy-note a { color: var(--gold-2); }
-        body.light-mode .booksy-note { color: #666; }
-        body.light-mode .booksy-note a { color: #8a6d1f; }
+        /* v88: fuera las reseñas importadas de Booksy — la marquesina muestra
+           SOLO las reseñas enviadas desde esta página (sistema propio). */
         body.light-mode .barber-view-btn { color: #8a6d1f; border-color: rgba(138,109,31,.5); }
         body.light-mode .product-price, body.light-mode .product-seller { color: #8a6d1f; }
         body.light-mode .stock-badge { color: #666; }
@@ -946,9 +946,8 @@
         }
     </style>
     <style>
-        /* Ronda 2 (PR #46): la tarjeta de instalar nunca se sale de su caja, el
-           título de «Reseñas y Actualizaciones» respira en pantallas pequeñas y
-           la nota de Booksy se presenta como aviso profesional. */
+        /* Ronda 2 (PR #46): la tarjeta de instalar nunca se sale de su caja y el
+           título de «Reseñas y Actualizaciones» respira en pantallas pequeñas. */
         .app-install-card { max-width: min(880px, 100%); box-sizing: border-box; }
         .app-install-card > div { min-width: 0; }
         .app-install-card h2, .app-install-card p { overflow-wrap: break-word; }
@@ -960,9 +959,6 @@
         #resenas .section-split > * { min-width: 0; }
         #resenas .panel-card { overflow-wrap: break-word; }
         #news-feed * { max-width: 100%; }
-        .booksy-note { max-width: 880px; margin: 1.2rem auto 0; padding: 0.95rem 1.15rem; border: 1px solid rgba(212,175,55,0.35); border-radius: 14px; background: rgba(212,175,55,0.07); line-height: 1.6; }
-        .booksy-note a { font-weight: 700; white-space: nowrap; }
-        body.light-mode .booksy-note { background: rgba(138,109,31,0.07); border-color: rgba(138,109,31,0.4); }
     </style>
 </head>
 <body data-site-header="off">
@@ -973,10 +969,10 @@
     <nav>
         <div class="nav-logo text-gold" onclick="window.location.href='#hero'">GOAT STYLE SALÓN</div>
         <ul class="nav-links">
-            <li><a onclick="document.getElementById('servicios').scrollIntoView({behavior:'smooth'})" data-i18n="navServices">Servicios</a></li>
-            <li><a onclick="document.getElementById('reserva').scrollIntoView({behavior:'smooth'})" data-i18n="navBook">Reservar</a></li>
-            <li><a onclick="document.getElementById('barberos').scrollIntoView({behavior:'smooth'})" data-i18n="navBarbers">Barberos</a></li>
-            <li><a onclick="document.getElementById('quick-links').scrollIntoView({behavior:'smooth'})" data-i18n="navExplore">Explorar</a></li>
+            <li><a href="#servicios" onclick="document.getElementById('servicios').scrollIntoView({behavior:'smooth'})" data-i18n="navServices">Servicios</a></li>
+            <li><a href="#reserva" onclick="document.getElementById('reserva').scrollIntoView({behavior:'smooth'})" data-i18n="navBook">Reservar</a></li>
+            <li><a href="#barberos" onclick="document.getElementById('barberos').scrollIntoView({behavior:'smooth'})" data-i18n="navBarbers">Barberos</a></li>
+            <li><a href="#quick-links" onclick="document.getElementById('quick-links').scrollIntoView({behavior:'smooth'})" data-i18n="navExplore">Explorar</a></li>
         </ul>
         <div class="nav-actions">
             <a class="icon-btn site-header-bell" href="notificaciones.html" title="Avisos" aria-label="Avisos" data-i18n-title="notices"><i class="fas fa-bell"></i><span class="site-bell-badge" data-bell-badge hidden></span></a>
@@ -1018,7 +1014,7 @@
             <div class="hero-content">
                 <!-- LOGO IMAGE IMPLEMENTADO -->
                 <div class="hero-logo-wrapper">
-                    <img src="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png" alt="Goat Style Salón Logo" class="hero-logo-img">
+                    <img src="https://res.cloudinary.com/dtw3qx4qq/image/upload/f_auto,q_auto,w_630/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png" alt="Goat Style Salón Logo" class="hero-logo-img" width="630" height="630">
                 </div>
                 
                 <div class="hero-tagline" data-i18n="tagline">SALÓN & BARBERÍA</div>
@@ -1027,8 +1023,8 @@
                 <p class="hero-subtitle" data-i18n="heroSubtitle">Classic Cut, Premium Fade, Signature Cut, color, tratamientos y una experiencia VIP completa.</p>
                 
                 <div class="hero-btns">
-                    <a class="btn btn-primary" onclick="document.getElementById('reserva').scrollIntoView({behavior:'smooth'})" data-i18n="bookNow">Reservar Cita</a>
-                    <a class="btn btn-ghost" onclick="document.getElementById('servicios').scrollIntoView({behavior:'smooth'})" data-i18n="viewServices">Ver Servicios</a>
+                    <a class="btn btn-primary" href="#reserva" onclick="document.getElementById('reserva').scrollIntoView({behavior:'smooth'})" data-i18n="bookNow">Reservar Cita</a>
+                    <a class="btn btn-ghost" href="#servicios" onclick="document.getElementById('servicios').scrollIntoView({behavior:'smooth'})" data-i18n="viewServices">Ver Servicios</a>
                 </div>
                 
                 <div class="hero-badges">
@@ -1057,9 +1053,11 @@
         <!-- VIDEO SECTION -->
         <section id="video-section" aria-label="Experiencia visual de la barbería">
             <div class="video-media" aria-hidden="true">
-                <img class="video-photo" src="historia-2.jpg" alt="" loading="lazy">
-                <img class="video-photo" src="historia-4.jpg" alt="" loading="lazy">
-                <img class="video-photo" src="historia-3.jpg" alt="" loading="lazy">
+                <img class="video-photo" src="https://res.cloudinary.com/dtw3qx4qq/image/upload/f_auto,q_auto,w_900/v1797878734/salon-interior_isrjle.jpg" alt="" loading="lazy" width="900" height="1200">
+                <img class="video-photo" src="https://res.cloudinary.com/dtw3qx4qq/image/upload/f_auto,q_auto,w_900/v1797878733/equipo-los-tres_slhckl.jpg" alt="" loading="lazy" width="900" height="1200">
+                <img class="video-photo" src="https://res.cloudinary.com/dtw3qx4qq/image/upload/f_auto,q_auto,w_900/v1797878734/gaby-brindis_skzmy6.jpg" alt="" loading="lazy" width="900" height="1200">
+                <img class="video-photo" src="https://res.cloudinary.com/dtw3qx4qq/image/upload/f_auto,q_auto,w_900/v1797878734/gaby-recepcion_eqtfo1.jpg" alt="" loading="lazy" width="900" height="1200">
+                <img class="video-photo" src="https://res.cloudinary.com/dtw3qx4qq/image/upload/f_auto,q_auto,w_900/v1797878734/cafe-goat_kpynbs.jpg" alt="" loading="lazy" width="900" height="1200">
             </div>
             <div class="video-overlay"></div>
             <div class="video-content reveal">
@@ -1175,11 +1173,11 @@
                         <button class="btn btn-primary" style="margin-top: 1rem;" onclick="document.getElementById('reserva').scrollIntoView({behavior:'smooth'})" data-i18n="aboutBtn">Vive la Experiencia</button>
                     </div>
                     <div class="about-fade reveal" role="img" aria-label="Fotos de los barberos de GOAT Style Salón tomadas de sus redes sociales">
-                        <img src="historia-1.jpg" alt="Gaby Ortiz dando un seminario de barbería" style="object-position: center 22%;">
-                        <img src="historia-2.jpg" alt="Wilo cortando el cabello a un cliente en la silla dorada de la barbería" style="object-position: center 30%;">
-                        <img src="historia-3.jpg" alt="Darialex «Tazmania» Rivera en el seminario de barbería" style="object-position: center 20%;">
-                        <img src="historia-4.jpg" alt="Corte fade terminado, trabajo de Wilo" style="object-position: center 35%;">
-                        <img src="historia-5.jpg" alt="Gaby Ortiz en un evento de barbería" style="object-position: center 15%;">
+                        <img src="historia-1.jpg" alt="Gaby Ortiz dando un seminario de barbería" style="object-position: center 22%;" width="900" height="1200">
+                        <img src="historia-2.jpg" alt="Wilo cortando el cabello a un cliente en la silla dorada de la barbería" style="object-position: center 30%;" width="900" height="1200">
+                        <img src="historia-3.jpg" alt="Darialex «Tazmania» Rivera en el seminario de barbería" style="object-position: center 20%;" width="900" height="1200">
+                        <img src="historia-4.jpg" alt="Corte fade terminado, trabajo de Wilo" style="object-position: center 35%;" width="900" height="900">
+                        <img src="historia-5.jpg" alt="Gaby Ortiz en un evento de barbería" style="object-position: center 15%;" width="900" height="1125">
                     </div>
                 </div>
             </div>
@@ -1208,7 +1206,6 @@
                 <div class="marquee-track" id="track-1"></div>
                 <div class="marquee-track" id="track-2" aria-hidden="true"></div>
             </div>
-            <p class="booksy-note"><span data-i18n="booksyNote">Las reseñas marcadas «Booksy» vienen de nuestro perfil de Booksy: 4.9 ★ · 158 reseñas. Todas están en la página de Reseñas.</span> <a href="https://booksy.com/en-us/557273_gaby-style-salon_barber-shop_107091_barranquitas" target="_blank" rel="noopener" data-i18n="booksyLink">Verlas en Booksy</a></p>
         </section>
 
         <section id="resenas">
@@ -1321,7 +1318,7 @@
 
         <section class="app-install">
             <div class="app-install-card reveal">
-                <img class="app-photo" src="app-instalar.jpg" alt="GOAT Style Salón">
+                <img class="app-photo" src="app-instalar.jpg" alt="GOAT Style Salón" width="900" height="507">
                 <div>
                     <h2><span data-i18n="appCardTitle">Instala nuestra app</span></h2>
                     <p data-i18n="appCardText">Reserva, reprograma o cancela tus citas directo desde tu teléfono y recibe los avisos al momento.</p>
@@ -1417,14 +1414,13 @@
     </div>
 
     <script src="supabase-config.js?v=20261203a"></script>
-    <script src="shared-data.js?v=20261220c"></script>
+    <script src="shared-data.js?v=20261221a"></script>
     <script src="supabase-sync.js?v=20261220c"></script>
-    <script src="site-guard.js?v=20261220c"></script>
+    <script src="site-guard.js?v=20261221a"></script>
     <script src="password-policy.js?v=20261124b"></script>
     <script src="security.js?v=20261202c"></script>
     <script src="shared-forms.js?v=20261216a"></script>
     <script src="booking-engine.js?v=20261220c"></script>
-    <script src="booksy-reviews.js?v=20261129a"></script>
     <script src="public-reviews.js?v=20261201a"></script>
     <script src="booking-widget.js?v=20261220c"></script>
     <script src="legal.js?v=20261202f"></script>
@@ -1446,7 +1442,7 @@
             faqTitleA: "Preguntas", faqTitleB: "Frecuentes", faqQ1: "¿Necesito cita previa?", faqA1: "Sí, trabajamos exclusivamente con citas para garantizar la experiencia VIP de cada cliente.", faqQ2: "¿Manejan productos premium?", faqA2: "Vendemos productos seleccionados de la más alta calidad para el cuidado de tu cabello y barba.", faqQ3: "¿Dónde están ubicados?", faqA3: "Estamos ubicados en PR-156, Barranquitas, Puerto Rico.", faqNav: "Cómo llegar", faqQ4: "¿Puedo cancelar mi cita?", faqA4: "Sí. Comunícate con la barbería por teléfono o WhatsApp y te ayudamos a cancelarla o cambiarla.", faqQ5: "¿Cuánto tiempo dura un servicio VIP?", faqA5: "Depende de la opción elegida, pero los servicios VIP pueden durar desde 30 minutos hasta 2 horas y 45 minutos.", faqQ6: "¿Puedo elegir mi barbero favorito?", faqA6: "Claro, escoges tu barbero al reservar tu cita.", faqQ7: "¿Publican avisos importantes?", faqA7: "Sí, contamos con una página de noticias para cierres, horarios especiales y anuncios del equipo.", visitTitleA: "Visítanos en",
             allBarbersTitleA: "Todos Nuestros", allBarbersTitleB: "Barberos", allBarbersSub: "Conoce al equipo completo sin sobrecargar la portada.", dashTitleA: "Panel de", dashTitleB: "Control", dashSub: "Acceso administrativo de GOAT Style Salón", backToWeb: "Volver a la Web", logout: "Cerrar Sesión", dashTabGeneral: "General (Admin)", dashTabAdmin: "Admin General",
             includesLabel: "Incluye", priceLabel: "Precio:", durationLabel: "Duración:", reserveServiceBtn: "Reservar este Servicio", staffAccess: "Acceso Staff", staffLoginNote: "Ingrese su correo y contraseña para entrar al panel del staff.", staffEmailLabel: "Correo electrónico", staffPasswordLabel: "Contraseña", staffPasswordPh: "Tu contraseña", enterPortal: "Entrar al Portal", enteringPortal: "Entrando...",
-            reserve: "Reservar", barberActive: "Activo", barberDeactivated: "Desactivado", yearsExp: "Años Exp.", vipClientsLabel: "Clientes VIP", viewProfile: "Ver Perfil", viewProfileOf: "Ver perfil de", soldBy: "Vendido por", allFilter: "Todos", inStock: "en stock", soldOut: "Agotado", noProducts: "No hay productos disponibles por ahora.", chooseService: "Escoge el servicio", chooseBarber: "Escoge tu barbero", reviewPublishChoice: "Indica si permites que publiquemos tu reseña en la página.", reviewSentPublic: "Reseña enviada. Se publicará cuando la barbería la apruebe.", reviewSentPrivate: "Reseña enviada. Solo la verá la barbería.", reviewThanksPublic: "Gracias. Tu reseña se envió y se publicará cuando la barbería la apruebe.", reviewThanksPrivate: "Gracias. Tu reseña se envió a la barbería y no se publicará en la página.", reviewSendError: "No se pudo enviar tu reseña.", reviewsEmpty: "Pronto verás aquí las reseñas de nuestros clientes.", booksyNote: "Las reseñas marcadas «Booksy» vienen de nuestro perfil de Booksy: 4.9 ★ · 158 reseñas. Todas están en la página de Reseñas.", booksyLink: "Verlas en Booksy", reviewsStatWord: "reseñas",
+            reserve: "Reservar", barberActive: "Activo", barberDeactivated: "Desactivado", yearsExp: "Años Exp.", vipClientsLabel: "Clientes VIP", viewProfile: "Ver Perfil", viewProfileOf: "Ver perfil de", ariaInstagram: "Instagram de", ariaFacebook: "Facebook de", soldBy: "Vendido por", allFilter: "Todos", inStock: "en stock", soldOut: "Agotado", noProducts: "No hay productos disponibles por ahora.", chooseService: "Escoge el servicio", chooseBarber: "Escoge tu barbero", reviewPublishChoice: "Indica si permites que publiquemos tu reseña en la página.", reviewSentPublic: "Reseña enviada. Se publicará cuando la barbería la apruebe.", reviewSentPrivate: "Reseña enviada. Solo la verá la barbería.", reviewThanksPublic: "Gracias. Tu reseña se envió y se publicará cuando la barbería la apruebe.", reviewThanksPrivate: "Gracias. Tu reseña se envió a la barbería y no se publicará en la página.", reviewSendError: "No se pudo enviar tu reseña.", reviewsEmpty: "Pronto verás aquí las reseñas de nuestros clientes.", reviewsStatWord: "reseñas",
             shopOpen: "Abiertos en línea", shopOffline: "Fuera de línea", noNotices: "Sin avisos especiales por el momento.", statusError: "No se pudo consultar ahora. Intenta de nuevo.", statusTooMany: "Demasiados intentos con códigos incorrectos. Espera 15 minutos e inténtalo de nuevo.", statusNotFound: "Código no encontrado.", statusLabelText: "Estado", loginSuccess: "Sesión iniciada. Entrando al panel...", pwdChangeTitle: "Crea tu contraseña personal", pwdChangeMsg: "Por seguridad, antes de entrar al panel debes crear una contraseña nueva que solo tú conozcas.", directionsGoogle: "Cómo llegar (Google Maps)", directionsWaze: "Abrir en Waze", directionsApple: "Apple Maps",
             dashRevenue: "Ingresos del Día", dashNewClients: "Clientes Nuevos (Mes)", dashVipClients: "Clientes VIP", dashCompleted: "Citas Completadas", dashWeekly: "Rendimiento Semanal (Ingresos)", appointmentsMgmt: "Gestión de Citas", colCode: "Código", colClient: "Cliente", colService: "Servicio", colStatus: "Estado", colActions: "Acciones", dayMon: "Lun", dayTue: "Mar", dayWed: "Mié", dayThu: "Jue", dayFri: "Vie", daySat: "Sáb", daySun: "Dom" },
             en: { staffPortal: "Staff Portal", appCardTitle: "Get our app", appCardText: "Book, reschedule or cancel your appointments straight from your phone, and get notices right away.", appCardBtn: "Install the app", brand: "GOAT STYLE SALÓN", tagline: "SALÓN & BARBERSHOP", heroTitle: "Where celebrities trust their image", heroSubtitle: "Premium cuts, VIP experience and impeccable results in Barranquitas, Puerto Rico.", bookNow: "Book Appointment", viewServices: "View Services", badge1: "Premium Barbershop", badge2: "VIP Service", badge3: "Certified Specialists", badge4: "Recognized Clients", servicesTitle: "Premium Services", servicesSub: "Experiences designed for demanding gentlemen", bookingTitle: "Booking System", service: "Services", firstName: "First Name", lastName: "Last Name", email: "Email", phone: "Phone", dob: "Date of Birth", barber: "Barber", dateTime: "Date and Time", confirmBooking: "Confirm appointment request", bookingSuccess: "✓ Request Sent Successfully", bookingCodeMsg: "Your booking code is:", bookingCodeWarning: "Save this code to check your appointment status.", checkStatus: "Check Appointment Status", search: "Search", notices: "Notices", settings: "Settings", settingsShort: "Settings", changeLanguage: "Change language", changeTheme: "Change theme", navHome: "Home", navServices: "Services", navBook: "Book", navBookShort: "Appt.", navBarbers: "Barbers", navExplore: "Explore", mobileNews: "News", quickAccess: "Quick site links", teamBarbers: "Team barbers", filterByBarber: "Filter products by barber", recentReviews: "Recent reviews",
@@ -1460,7 +1456,7 @@
             faqTitleA: "Frequently Asked", faqTitleB: "Questions", faqQ1: "Do I need an appointment?", faqA1: "Yes, we work by appointment only to guarantee every client's VIP experience.", faqQ2: "Do you carry premium products?", faqA2: "We sell selected top-quality products for the care of your hair and beard.", faqQ3: "Where are you located?", faqA3: "We are located at PR-156, Barranquitas, Puerto Rico.", faqNav: "Get directions", faqQ4: "Can I cancel my appointment?", faqA4: "Yes. Contact the barbershop by phone or WhatsApp and we will help you cancel or reschedule it.", faqQ5: "How long does a VIP service take?", faqA5: "It depends on the option you choose, but VIP services can last from 30 minutes to 2 hours and 45 minutes.", faqQ6: "Can I choose my favorite barber?", faqA6: "Of course, you pick your barber when you book your appointment.", faqQ7: "Do you post important notices?", faqA7: "Yes, we have a news page for closures, special hours and team announcements.", visitTitleA: "Visit us in",
             allBarbersTitleA: "All Our", allBarbersTitleB: "Barbers", allBarbersSub: "Meet the full team without overloading the home page.", dashTitleA: "Control", dashTitleB: "Panel", dashSub: "GOAT Style Salón administrative access", backToWeb: "Back to Website", logout: "Log Out", dashTabGeneral: "General (Admin)", dashTabAdmin: "General Admin",
             includesLabel: "Includes", priceLabel: "Price:", durationLabel: "Duration:", reserveServiceBtn: "Book this Service", staffAccess: "Staff Access", staffLoginNote: "Enter your email and password to access the staff portal.", staffEmailLabel: "Email", staffPasswordLabel: "Password", staffPasswordPh: "Your password", enterPortal: "Enter the Portal", enteringPortal: "Signing in...",
-            reserve: "Book", barberActive: "Active", barberDeactivated: "Deactivated", yearsExp: "Years Exp.", vipClientsLabel: "VIP Clients", viewProfile: "View Profile", viewProfileOf: "View profile of", soldBy: "Sold by", allFilter: "All", inStock: "in stock", soldOut: "Sold out", noProducts: "No products available right now.", chooseService: "Choose the service", chooseBarber: "Choose your barber", reviewPublishChoice: "Please indicate whether we may publish your review on the page.", reviewSentPublic: "Review sent. It will be published once the barbershop approves it.", reviewSentPrivate: "Review sent. Only the barbershop will see it.", reviewThanksPublic: "Thank you. Your review was sent and will be published once the barbershop approves it.", reviewThanksPrivate: "Thank you. Your review was sent to the barbershop and will not be published on the page.", reviewSendError: "Your review could not be sent.", reviewsEmpty: "You will soon see our clients' reviews here.", booksyNote: "Reviews marked “Booksy” come from our Booksy profile: 4.9 ★ · 158 reviews. All of them are on the Reviews page.", booksyLink: "See them on Booksy", reviewsStatWord: "reviews",
+            reserve: "Book", barberActive: "Active", barberDeactivated: "Deactivated", yearsExp: "Years Exp.", vipClientsLabel: "VIP Clients", viewProfile: "View Profile", viewProfileOf: "View profile of", ariaInstagram: "Instagram of", ariaFacebook: "Facebook of", soldBy: "Sold by", allFilter: "All", inStock: "in stock", soldOut: "Sold out", noProducts: "No products available right now.", chooseService: "Choose the service", chooseBarber: "Choose your barber", reviewPublishChoice: "Please indicate whether we may publish your review on the page.", reviewSentPublic: "Review sent. It will be published once the barbershop approves it.", reviewSentPrivate: "Review sent. Only the barbershop will see it.", reviewThanksPublic: "Thank you. Your review was sent and will be published once the barbershop approves it.", reviewThanksPrivate: "Thank you. Your review was sent to the barbershop and will not be published on the page.", reviewSendError: "Your review could not be sent.", reviewsEmpty: "You will soon see our clients' reviews here.", reviewsStatWord: "reviews",
             shopOpen: "Open online", shopOffline: "Offline", noNotices: "No special notices at the moment.", statusError: "Could not check right now. Please try again.", statusTooMany: "Too many tries with wrong codes. Wait 15 minutes and try again.", statusNotFound: "Code not found.", statusLabelText: "Status", loginSuccess: "Signed in. Opening the portal...", pwdChangeTitle: "Create your personal password", pwdChangeMsg: "For security, before entering the panel you must create a new password that only you know.", directionsGoogle: "Get directions (Google Maps)", directionsWaze: "Open in Waze", directionsApple: "Apple Maps",
             dashRevenue: "Today's Income", dashNewClients: "New Clients (Month)", dashVipClients: "VIP Clients", dashCompleted: "Completed Appointments", dashWeekly: "Weekly Performance (Income)", appointmentsMgmt: "Appointment Management", colCode: "Code", colClient: "Client", colService: "Service", colStatus: "Status", colActions: "Actions", dayMon: "Mon", dayTue: "Tue", dayWed: "Wed", dayThu: "Thu", dayFri: "Fri", daySat: "Sat", daySun: "Sun" }
         };
@@ -1718,12 +1714,10 @@
             return barbers.slice(start).concat(barbers.slice(0, start)).slice(0, count);
         }
         function barberReviewStats(db, barber) {
+            // v88: solo reseñas del sistema propio (las de Booksy se retiraron).
             const sys = window.GabyBooking.barberRating(barber.id, db);
-            const key = `${barber.name || ''} ${barber.alias || ''}`.toLowerCase();
-            const match = key.includes('gaby') || key.includes('gabriel') ? 'gaby' : key.includes('darialex') || key.includes('tazmania') ? 'darialex' : key.includes('wilo') ? 'wilo' : '';
-            const books = match ? (window.BOOKSY_REVIEWS || []).filter(review => String(review.barber || '').toLowerCase().includes(match)) : [];
-            const total = sys.count + books.length;
-            const avg = total ? (sys.avg * sys.count + books.reduce((sum, review) => sum + Number(review.rating || 0), 0)) / total : 0;
+            const total = sys.count;
+            const avg = total ? sys.avg : 0;
             return { total, avg };
         }
 
@@ -1753,8 +1747,8 @@
                         </div>
                         <div class="barber-socials" style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
                             <div style="display: flex; gap: 1rem;">
-                                ${barber.socials?.instagram ? `<a href="${barber.socials.instagram}" target="_blank" class="icon-btn"><i class="fab fa-instagram"></i></a>` : ''}
-                                ${barber.socials?.facebook ? `<a href="${barber.socials.facebook}" target="_blank" class="icon-btn"><i class="fab fa-facebook-f"></i></a>` : ''}
+                                ${barber.socials?.instagram ? `<a href="${barber.socials.instagram}" target="_blank" rel="noopener noreferrer" class="icon-btn" aria-label="${tr('ariaInstagram')} ${barber.name}"><i class="fab fa-instagram"></i></a>` : ''}
+                                ${barber.socials?.facebook ? `<a href="${barber.socials.facebook}" target="_blank" rel="noopener noreferrer" class="icon-btn" aria-label="${tr('ariaFacebook')} ${barber.name}"><i class="fab fa-facebook-f"></i></a>` : ''}
                             </div>
                             <a class="barber-view-btn" href="barber.html?id=${barber.id}">${tr('viewProfile')} <i class="fas fa-arrow-right"></i></a>
                         </div>
@@ -2178,13 +2172,13 @@
             return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
         }
 
-        // Las reseñas de Booksy viven en booksy-reviews.js (window.BOOKSY_REVIEWS).
+        // v88: SOLO reseñas enviadas desde la página (sistema propio). Las
+        // importadas de Booksy se retiraron por orden del dueño.
         function renderReviews() {
             const state = getDb();
             const { list, card } = window.GabyPublicReviews;
             const when = review => Date.parse(review.publishedAt || review.createdAt || '') || 0;
-            // De las reseñas del sistema a nombre de Ángel solo se muestra una en la
-            // rotación; las de Booksy van completas, sean del cliente que sean.
+            // De las reseñas a nombre de Ángel solo se muestra una en la rotación.
             let angelShown = false;
             const systemReviews = list(state).filter(review => {
                 const author = String(review.clientName || '').toLowerCase();
@@ -2193,16 +2187,11 @@
                 angelShown = true;
                 return true;
             });
-            const byDate = systemReviews.concat(window.BOOKSY_REVIEWS || []).sort((a, b) => when(b) - when(a));
+            const byDate = systemReviews.sort((a, b) => when(b) - when(a));
             // La rotación muestra primero las reseñas que traen lo que escribió el
             // cliente; las de solo estrellas quedan para la página de Reseñas.
             const reviews = byDate.filter(review => review.text).concat(byDate.filter(review => !review.text)).slice(0, 10);
-            const cards = reviews.map(review => {
-                const html = card(review, state);
-                return review.source === 'booksy'
-                    ? html.replace('<dl class="vip-review-details">', '<p class="review-source"><span class="review-source-badge">★ Booksy</span></p><dl class="vip-review-details">')
-                    : html;
-            }).join('');
+            const cards = reviews.map(review => card(review, state)).join('');
             const firstTrack = document.getElementById('track-1');
             const secondTrack = document.getElementById('track-2');
             const copies = cards ? '<div class="review-set" aria-hidden="true">' + cards + '</div>' : '';

@@ -17,6 +17,11 @@
     var VERSION = '1.0.0';
     var QUEUE_DB = 'goat-support-queue';
     var QUEUE_STORE = 'pending';
+    /* v89: la cuenta de soporte del dueño. Su nombre completo se usa como
+       nombre visible de la sesión cuando el perfil (profiles.nombre) aún
+       no lo trae — el nombre «de fábrica» de la cuenta support@. */
+    var SOPORTE_EMAIL = 'support@goatstylesalon.com';
+    var SOPORTE_NOMBRE = 'Ángel A. Colón Negrón';
 
     var state = {
         session: null, // {email, userId, nombre, lastActivity}
@@ -25,7 +30,8 @@
         currentSection: null,
         sectionQueries: {}, // id -> query pendiente de la búsqueda global
         badges: {}, // id -> badge|null
-        queueToastShown: false
+        queueToastShown: false,
+        fallosRender: [] // v89: fallos de dibujo de secciones en ESTA sesión
     };
 
     var $ = function (id) { return document.getElementById(id); };
@@ -744,6 +750,50 @@
         var btn = $('cs-menu-btn');
         if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
+    /* ----------------- v89: registro de fallos de dibujo -----------------
+       HONESTIDAD (reporte de Ángel, 21 dic 2026): dos secciones murieron al
+       abrirse (api.tabsHTML no existía en el api recibido) y el Estado del
+       sistema decía que todo funcionaba, porque openSection ATRAPABA el
+       error y lo pintaba como caja amable sin registrarlo en ninguna parte:
+       las pruebas del Estado son de conexión y jamás miraban los dibujos.
+       Ahora TODO fallo de dibujo queda registrado aquí (sección, mensaje y
+       hora, sin trazas crudas para el usuario) y se reenvía al recolector
+       de errores (error-collector.js) para que también llegue a
+       error_logs. La pestaña Estado del sistema lee este registro con
+       api.fallosRender() y NO declara «todo bien» si hay fallos. */
+    function registrarFalloRender(sectionId, err) {
+        try {
+            var mensaje = String((err && err.message) || err || 'Error sin mensaje').slice(0, 300);
+            var sid = String(sectionId || state.currentSection || 'centro');
+            var ya = state.fallosRender.some(function (f) { return f.section === sid && f.mensaje === mensaje; });
+            if (!ya) state.fallosRender.push({ section: sid, mensaje: mensaje, at: new Date().toISOString() });
+            try {
+                var col = (typeof window !== 'undefined') ? window.GOATErrorCollector : null;
+                if (col && typeof col.capture === 'function') col.capture('Fallo al dibujar la sección «' + sid + '» del Centro de Soporte: ' + mensaje, (err && err.stack) || '');
+            } catch (_) {}
+        } catch (_) {}
+    }
+    function fallosRender() {
+        return state.fallosRender.map(function (f) { return { section: f.section, mensaje: f.mensaje, at: f.at }; });
+    }
+    /* Los errores que NO pasan por openSection (pintores enganchados,
+       promesas sueltas) también cuentan: se anotan contra la sección
+       abierta en ese momento. El recolector sigue haciendo su parte
+       (guardarlos en error_logs); esto es el registro EN SESIÓN que el
+       Estado consulta. Solo vive en el Centro: este archivo no se carga
+       en ninguna otra página. */
+    try {
+        if (typeof window !== 'undefined' && window.addEventListener && !window.__csFallosHook) {
+            window.__csFallosHook = true;
+            window.addEventListener('error', function (ev) {
+                try { if (ev && ev.message) registrarFalloRender(state.currentSection || 'centro', ev.error || new Error(ev.message)); } catch (_) {}
+            });
+            window.addEventListener('unhandledrejection', function (ev) {
+                try { var r = ev ? ev.reason : null; if (r) registrarFalloRender(state.currentSection || 'centro', r instanceof Error ? r : new Error(String(r))); } catch (_) {}
+            });
+        }
+    } catch (_) {}
+
     function openSection(id) {
         var def = GOATSupport.sections[id];
         if (!def) { toast('Esa sección no está disponible.', 'error'); return; }
@@ -768,12 +818,14 @@
                 var result = def.render(body, api);
                 if (result && typeof result.catch === 'function') {
                     result.catch(function (err) {
+                        registrarFalloRender(id, err);
                         body.innerHTML = '';
                         body.appendChild(errorHtml(err, 'No se pudo abrir esta sección.'));
                         toast('No se pudo abrir la sección.', 'error');
                     });
                 }
             } catch (err) {
+                registrarFalloRender(id, err);
                 body.innerHTML = '';
                 body.appendChild(errorHtml(err, 'No se pudo abrir esta sección.'));
                 toast('No se pudo abrir la sección.', 'error');
@@ -904,6 +956,10 @@
             userId = email.userId || email.id || '';
             email = email.email || '';
         }
+        /* v89: la cuenta de soporte es la del dueño; si su perfil aún no
+           trae nombre, la sesión se presenta con su nombre completo en
+           vez del genérico «Super Admin». */
+        if (!nombre && String(email || '').toLowerCase() === SOPORTE_EMAIL) nombre = SOPORTE_NOMBRE;
         state.session = { email: email || '', userId: userId || '', nombre: nombre || '', lastActivity: Date.now() };
         // Fase 7 (v79): el recolector de errores etiqueta los fallos con
         // el correo de quien tiene la sesión abierta.
@@ -1015,6 +1071,9 @@
         goHome: goHome,
         tabsHTML: tabsHTML,
         wireTabs: wireTabs,
+        sessionInfo: sessionInfo,
+        fallosRender: fallosRender,
+        registrarFallo: registrarFalloRender,
         setSectionQuery: setSectionQuery,
         takeSectionQuery: takeSectionQuery,
         refreshBadges: refreshBadges,
@@ -1040,7 +1099,9 @@
             handleLoginSubmit: handleLoginSubmit,
             computeStatus: computeStatus,
             logout: logout,
-            isSessionExpired: isSessionExpired
+            isSessionExpired: isSessionExpired,
+            fallosRender: fallosRender,
+            registrarFallo: registrarFalloRender
         },
         version: VERSION
     };

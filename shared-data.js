@@ -24,11 +24,16 @@
             // Datos del negocio (Configuracion general del panel).
             business: {
                 name: 'Goat Style Salón',
-                logo: 'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png',
+                logo: 'https://res.cloudinary.com/dtw3qx4qq/image/upload/f_auto,q_auto,w_630/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png',
                 phone: '787-218-1068',
                 email: '',
                 address: 'Barranquitas, Puerto Rico',
-                socials: { instagram: 'https://www.instagram.com/gabystylee_', facebook: 'https://www.facebook.com/share/1F6o7gHn9A/' },
+                // v89: el Instagram OFICIAL de la barbería es @goat_stylesalon
+                // (el @gabystylee_ es el personal de Gaby y vive solo en su
+                // ficha de barbero). El valor en vivo sale de shop_settings
+                // (lo edita el panel en Configuración → Negocio); esta es la
+                // semilla por defecto y el respaldo.
+                socials: { instagram: 'https://www.instagram.com/goat_stylesalon/', facebook: 'https://www.facebook.com/share/1F6o7gHn9A/' },
                 // Horario de apertura de la barberia (0 = domingo). null = cerrado.
                 hours: SHOP_HOURS.map(hours => hours && { ...hours })
             },
@@ -87,7 +92,7 @@
                 phone: '787-218-1068',
                 specialty: ['Fade Premium', 'Diseño', 'Celebridades'],
                 bio: 'Administrador general y fundador de la barbería.',
-                avatar: 'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783942400/320ed6b8-6ea7-4309-9f6a-e6ecf33bb939_sop8ao.jpg',
+                avatar: 'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1797878734/perfil-gaby_cmvt7y.jpg',
                 isAdmin: true,
                 active: true,
                 yearsExperience: 14,
@@ -108,7 +113,7 @@
                     facebook: 'https://www.facebook.com/share/1F6o7gHn9A/'
                 },
                 gallery: [
-                    'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783942400/320ed6b8-6ea7-4309-9f6a-e6ecf33bb939_sop8ao.jpg',
+                    'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1797878734/perfil-gaby_cmvt7y.jpg',
                     'https://images.unsplash.com/photo-1521590832167-7bcbfaa6381f?auto=format&fit=crop&w=200&q=80',
                     'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=200&q=80'
                 ],
@@ -130,7 +135,7 @@
                 phone: '787-228-5878',
                 specialty: ['Corte para caballeros', 'Colorimetría', 'Barbas largas'],
                 bio: 'Barbero y cosmetólogo especialista en cortes para caballeros, colorimetría y barbas largas.',
-                avatar: 'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783942759/449dcd8d-1026-4eef-b360-20464ed96cd6_l5ccyi.jpg',
+                avatar: 'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1797878733/perfil-darialex-tazmania_rf4otb.jpg',
                 isAdmin: false,
                 active: true,
                 yearsExperience: 8,
@@ -149,7 +154,7 @@
                     instagram: 'https://www.instagram.com/darialexthebarber'
                 },
                 gallery: [
-                    'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783942759/449dcd8d-1026-4eef-b360-20464ed96cd6_l5ccyi.jpg',
+                    'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1797878733/perfil-darialex-tazmania_rf4otb.jpg',
                     'https://images.unsplash.com/photo-1521590832167-7bcbfaa6381f?auto=format&fit=crop&w=200&q=80',
                     'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=200&q=80'
                 ],
@@ -170,7 +175,7 @@
                 phone: '939-324-2271',
                 specialty: [],
                 bio: '',
-                avatar: 'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1785203892/ddd23b62-7c16-46d3-bffd-fe2750215649_najb0v.jpg',
+                avatar: 'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1797878733/perfil-wilo_g6bszi.jpg',
                 isAdmin: false,
                 active: true,
                 yearsExperience: 1,
@@ -189,7 +194,7 @@
                     instagram: 'https://www.instagram.com/wilostudio6'
                 },
                 gallery: [
-                    'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1785203892/ddd23b62-7c16-46d3-bffd-fe2750215649_najb0v.jpg'
+                    'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1797878733/perfil-wilo_g6bszi.jpg'
                 ],
                 certifications: [],
                 beforeAfter: []

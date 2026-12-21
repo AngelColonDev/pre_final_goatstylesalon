@@ -132,6 +132,41 @@
         return { el: overlay.querySelector('.admin-modal-card'), close };
     }
 
+    // ---------------------------------------------------------------------
+    // Visor de fotos en grande (v88, orden del dueño): la identificación del
+    // cliente (bebida alcohólica), su foto de referencia y la foto que trae
+    // una reseña se ven como miniaturas en el panel; al tocarlas se abren a
+    // pantalla completa para poder leerlas/verlas bien. Un solo listener
+    // delegado cubre todas las miniaturas con [data-photo-view], presentes o
+    // futuras. Cierra con la X, tocando fuera de la foto o con Escape.
+    // ---------------------------------------------------------------------
+    function openPhotoViewer(src, caption) {
+        if (!src) return;
+        document.querySelectorAll('.ap-photo-viewer').forEach(node => node.remove());
+        const overlay = document.createElement('div');
+        overlay.className = 'ap-photo-viewer';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.innerHTML = `<button class="ap-photo-viewer-close" type="button" aria-label="Cerrar"><i class="fas fa-times"></i></button><img src="${esc(src)}" alt="${esc(caption || 'Foto del cliente')}">${caption ? `<div class="ap-photo-viewer-caption">${esc(caption)}</div>` : ''}`;
+        document.body.appendChild(overlay);
+        const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+        const onKey = event => { if (event.key === 'Escape') close(); };
+        overlay.addEventListener('click', close);
+        document.addEventListener('keydown', onKey);
+    }
+    let photoViewBound = false;
+    function bindPhotoViewer() {
+        if (photoViewBound) return;
+        photoViewBound = true;
+        document.addEventListener('click', event => {
+            const trigger = event.target && event.target.closest ? event.target.closest('[data-photo-view]') : null;
+            if (!trigger) return;
+            const src = trigger.getAttribute('data-photo-view') || trigger.getAttribute('src');
+            if (src) openPhotoViewer(src, trigger.getAttribute('data-photo-caption') || trigger.getAttribute('alt') || '');
+        });
+    }
+    bindPhotoViewer();
+
     function contactButtons(phone, email) {
         const digits = String(phone || '').replace(/\D/g, '');
         const intl = digits.length === 10 ? `1${digits}` : digits;
@@ -175,12 +210,12 @@
                 <div class="wide"><small>Origen</small>${a.source === 'manual' ? 'Creada por el personal' : 'Reserva en línea'}</div>
                 ${a.notes ? `<div class="wide"><small>Nota del cliente</small>${esc(a.notes)}</div>` : ''}
                 ${a.drink ? `<div><small>Bebida</small><span><i class="fas ${esc(B().drinkIcon(a.drink))}" aria-hidden="true"></i> ${esc(a.drink)}</span><br><span class="item-meta">Tenerla lista cuando llegue</span>${B().isAlcoholDrink(a.drink) ? '<br><span class="ap-badge red" style="margin-top:6px;">Verificar ID al llegar</span>' : ''}</div>` : ''}
-                ${a.drinkIdPhoto && (/^data:image\/(jpeg|png|webp);base64,/.test(a.drinkIdPhoto) || /^https:\/\//.test(a.drinkIdPhoto)) ? `<div class="wide"><small>Identificación · Bebida alcohólica (18+)</small><img class="ap-request-photo" src="${a.drinkIdPhoto}" alt="Identificación del cliente"><br><span class="item-meta">Verifica la edad cuando el cliente llegue</span></div>` : ''}
+                ${a.drinkIdPhoto && (/^data:image\/(jpeg|png|webp);base64,/.test(a.drinkIdPhoto) || /^https:\/\//.test(a.drinkIdPhoto)) ? `<div class="wide"><small>Identificación · Bebida alcohólica (18+)</small><img class="ap-request-photo ap-photo-zoom" src="${a.drinkIdPhoto}" alt="Identificación del cliente" data-photo-view data-photo-caption="Identificación del cliente — verifica la edad" role="button" tabindex="0" title="Toca para verla en grande"><br><span class="item-meta">Toca la foto para verla en grande. Verifica la edad cuando el cliente llegue</span></div>` : ''}
                 ${a.unknownCut ? '<div class="wide"><small>Recorte</small><span class="ap-badge amber" style="margin-left:0;">El cliente no sabe el nombre</span> Defínelo con el cliente o con la foto.</div>' : ''}
                 ${a.vipDetails ? `<div class="wide"><small>VIP a domicilio</small>${esc([a.vipDetails.town, a.vipDetails.address, a.vipDetails.guests ? `${a.vipDetails.guests} persona(s)` : ''].filter(Boolean).join(' · '))}</div>` : ''}
                 ${a.status === 'CANCELADA' ? `<div class="wide ap-kv-cancel"><small>Cancelación</small>Por ${esc(a.canceledBy || (a.canceledByClient ? 'cliente' : 'barbería'))} · ${fmtStamp(a.canceledAt)}${a.cancelReason ? ` · ${esc(a.cancelReason)}` : ''}${a.lateCancellation ? ' · <span class="ap-badge red">Tardía</span>' : ''}</div>` : ''}
             </div>
-            ${a.referencePhoto && /^data:image\/(jpeg|png|webp);base64,/.test(a.referencePhoto) ? `<div><div class="item-meta" style="margin-bottom:6px;">Foto de referencia del cliente</div><a href="${a.referencePhoto}" target="_blank" rel="noopener"><img class="ap-ref-photo" src="${a.referencePhoto}" alt="Foto de referencia del cliente"></a></div>` : ''}
+            ${a.referencePhoto && /^data:image\/(jpeg|png|webp);base64,/.test(a.referencePhoto) ? `<div><div class="item-meta" style="margin-bottom:6px;">Foto de referencia del cliente · Toca para verla en grande</div><img class="ap-ref-photo ap-photo-zoom" src="${a.referencePhoto}" alt="Foto de referencia del cliente" data-photo-view data-photo-caption="Foto de referencia del cliente" role="button" tabindex="0" title="Toca para verla en grande"></div>` : ''}
             <div class="ap-modal-actions">
                 <div class="form-actions" style="justify-content:flex-start; flex-wrap:wrap; align-items:center;">
                     ${a.status === 'PENDIENTE' ? '<button class="action-btn approve" data-decide="APROBADA"><i class="fas fa-check"></i> Aprobar</button><button class="action-btn reject" data-decide="RECHAZADA"><i class="fas fa-xmark"></i> Rechazar</button>' : ''}
@@ -471,7 +506,7 @@
 
     // Fila de una solicitud pendiente: Aprobar y Rechazar a la vista, lo demas en los tres puntos.
     function requestRow(ctx, a) {
-        const photo = a.referencePhoto && /^data:image\/(jpeg|png|webp);base64,/.test(a.referencePhoto) ? `<img class="ap-request-photo" src="${a.referencePhoto}" alt="Foto de referencia">` : '';
+        const photo = a.referencePhoto && /^data:image\/(jpeg|png|webp);base64,/.test(a.referencePhoto) ? `<img class="ap-request-photo ap-photo-zoom" src="${a.referencePhoto}" alt="Foto de referencia" data-photo-view data-photo-caption="Foto de referencia del cliente" role="button" tabindex="0" title="Toca para verla en grande">` : '';
         return `
             <div class="ap-request">
                 <div>
@@ -1120,7 +1155,7 @@
                     return `<div class="section-title" style="margin-top:16px; font-size:1rem;">${esc(cat)}</div><div class="grid-cards">${items.map(s => `
                         <div class="mini-card">
                             <strong>${esc(s.name)}</strong> ${s.active ? '' : '<span class="ap-badge red">Inactivo</span>'}
-                            <div class="item-meta" style="margin-top:6px;">${esc(s.price)} · ${B().formatDuration(B().serviceMinutes(s))}</div>
+                            <div class="item-meta" style="margin-top:6px;">${esc(s.price)} · Duración: ${B().serviceMinutes(s)} min (${esc(B().formatDuration(B().serviceMinutes(s)))})</div>
                             <div class="item-meta" style="margin-top:4px;">Con: ${esc(s.barbers && s.barbers.length ? s.barbers.map(id => ctx.barberName(id)).join(', ') : 'Todos los barberos')}</div>
                             ${ctx.isAdmin() ? `<div class="form-actions"><button class="action-btn approve" data-svc-edit="${s.id}">Editar</button><button class="action-btn pending" data-svc-toggle="${s.id}">${s.active ? 'Desactivar' : 'Activar'}</button><button class="action-btn reject" data-svc-del="${s.id}">Papelera</button></div>` : ''}
                         </div>`).join('')}</div>`;
@@ -1168,7 +1203,7 @@
                 <div class="form-group"><label class="form-label">Nombre</label><input class="form-input" id="sv-name" value="${esc(service?.name || '')}" required maxlength="60"></div>
                 <div class="form-group"><label class="form-label">Categoría</label><select class="form-input" id="sv-cat" required>${db.settings.serviceCategories.map(c => `<option ${service?.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
                 <div class="form-group"><label class="form-label">Precio (informativo)</label><input class="form-input" id="sv-price" value="${esc(service?.price || '')}" placeholder="$30, Desde $45 o Consultar" required></div>
-                <div class="form-group"><label class="form-label">Duración (minutos)</label><input class="form-input" id="sv-min" type="number" min="5" max="600" step="5" value="${esc(service?.minutes || 40)}" required></div>
+                <div class="form-group"><label class="form-label">Duración (min)</label><input class="form-input" id="sv-min" type="number" min="5" max="600" step="5" value="${esc(service?.minutes || 40)}" required></div>
                 <div class="form-group full"><label class="form-label">Subtítulo corto</label><input class="form-input" id="sv-sub" value="${esc(service?.duration || '')}" maxlength="60" placeholder="Ej. Incluye lavado"></div>
                 <div class="form-group full"><label class="form-label">Descripción</label><textarea class="form-input" id="sv-desc" rows="3">${esc(service?.description || '')}</textarea></div>
                 <div class="form-group full"><label class="form-label">Barberos que lo ofrecen (ninguno marcado = todos)</label><div class="ap-checks">${alive(db.barbers).map(b => `<label><input type="checkbox" data-sv-barber="${b.id}" ${service?.barbers?.includes(b.id) ? 'checked' : ''}>${esc(ctx.barberLabel(b))}</label>`).join('')}</div></div>
@@ -1185,7 +1220,9 @@
                 image: '', barbers: [...el.querySelectorAll('[data-sv-barber]:checked')].map(c => c.dataset.svBarber),
                 active: el.querySelector('#sv-active').checked, editedAt: new Date().toISOString()
             };
-            if (!payload.minutes || payload.minutes < 5) return window.GabyData.toast('Escribe la duración en minutos.', 'warning');
+            // v88: la duración manda en los espacios de la reserva (la rejilla
+            // avanza por la duración total escogida): se valida entera, 5–600.
+            if (!Number.isInteger(payload.minutes) || payload.minutes < 5 || payload.minutes > 600) return window.GabyData.toast('Escribe la duración en minutos (un número entero entre 5 y 600).', 'warning');
             const ok = await ctx.commit(s => {
                 if (s.services.some(x => x.name.toLowerCase() === payload.name.toLowerCase() && (!service || x.id !== service.id))) throw Object.assign(new Error('dup'), { userMessage: 'Ya existe un servicio con ese nombre.' });
                 if (service) Object.assign(s.services.find(x => x.id === service.id), payload);
@@ -1315,6 +1352,7 @@
                             <div>${r.status === 'OCULTA' ? '<span class="ap-badge red">Oculta</span>' : r.status === 'APROBADA' && B().isLegacyReview(r) ? '<span class="ap-badge gold">Publicada (reseña anterior)</span>' : r.publishConsent !== true && !B().isLegacyReview(r) ? '<span class="ap-badge amber">Sin permiso de publicar</span>' : r.status === 'APROBADA' ? '<span class="ap-badge gold">Publicada</span>' : `<span class="ap-badge amber">${esc(r.status)}</span>`}</div>
                         </div>
                         <p>${esc(r.text) || '<em>Sin comentario.</em>'}</p>
+                        ${r.clientPhoto && (/^data:image\/(jpeg|png|webp);base64,/.test(r.clientPhoto) || /^https:\/\//.test(r.clientPhoto)) ? `<div style="margin:4px 0 8px;"><img class="ap-request-photo ap-photo-zoom" src="${esc(r.clientPhoto)}" alt="Foto de ${esc(r.clientName || 'cliente')}" data-photo-view data-photo-caption="Foto enviada con la reseña de ${esc(r.clientName || 'cliente')}" role="button" tabindex="0" title="Toca para verla en grande"> <span class="item-meta">Foto del cliente · toca para verla en grande</span></div>` : ''}
                         ${r.hiddenReason ? `<div class="item-meta">Oculta por: ${esc(r.hiddenReason)} (${esc(r.hiddenBy || '')})</div>` : ''}
                         <div class="form-actions">${r.status === 'OCULTA' ? `<button class="action-btn approve" data-rv-show="${r.id}">Volver a mostrar</button>` : `<button class="action-btn reject" data-rv-hide="${r.id}">Ocultar (viola normas)</button>`}${r.status === 'PENDIENTE' ? `<button class="action-btn approve" data-rv-show="${r.id}">Publicar</button>` : ''}</div>
                     </article>`).join('') || '<div class="empty">No hay reseñas con este filtro.</div>'}</div>

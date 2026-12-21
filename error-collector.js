@@ -32,7 +32,12 @@
         enviados: 0,
         fallidos: 0,
         degradado: false,
-        ultimoError: null
+        ultimoError: null,
+        /* v89: el núcleo del Centro (soporte-core.js) reenvía por aquí los
+           fallos de dibujo que ÉL atrapa en openSection — esos nunca
+           llegan a window.onerror porque ya fueron capturados, y por eso
+           antes el recolector «no detectaba» las secciones rotas. */
+        capture: function (mensaje, stack) { capturar(mensaje, stack); }
     };
     var vistos = {}; // firma -> timestamp (anti-repetición)
 

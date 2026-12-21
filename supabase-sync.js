@@ -839,8 +839,13 @@
             await signOut();
             throw withMessage(new Error('not staff'), 'Esta cuenta no pertenece al personal.');
         }
-        const folder = { gabriel: 'gaby', darialex: 'darialex', wilo: 'wilo' }[result.staffRole.barber_id] || result.staffRole.barber_id;
-        return { portal: `staff/${folder}/index.html`, role: result.staffRole };
+        const carpeta = { gabriel: 'gaby', darialex: 'darialex', wilo: 'wilo' }[result.staffRole.barber_id];
+        // v89: un barbero SIN carpeta propia (los que el súper admin añada
+        // desde el Centro de Soporte) entra por el panel genérico, que
+        // lee su id de la URL y valida la sesión contra ese id. Antes el
+        // respaldo apuntaba a staff/<id>/index.html — una carpeta que no
+        // existe — y el barbero nuevo se quedaba sin panel.
+        return { portal: carpeta ? `staff/${carpeta}/index.html` : `staff/panel/index.html?b=${encodeURIComponent(result.staffRole.barber_id)}`, role: result.staffRole };
     }
 
     // Verifica que la persona del panel tenga sesión de personal con el rol correcto.

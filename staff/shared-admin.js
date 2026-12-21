@@ -1563,7 +1563,7 @@
                     ${services.map(item => `
                         <div class="mini-card">
                             <strong>${item.name}</strong>
-                            <div class="item-meta" style="margin-top: 8px;">${item.price} · ${item.duration}</div>
+                            <div class="item-meta" style="margin-top: 8px;">${item.price} · ${item.duration} · Duración: ${Number(item.minutes) || 40} min</div>
                             <div class="item-meta" style="margin-top: 8px;">Solicitudes ${item.requests || 0}</div>
                             <div class="form-actions">
                                 <button class="action-btn approve" data-service-edit="${item.id}">Editar</button>
@@ -1582,6 +1582,7 @@
                         <div class="form-group"><label class="form-label">Nombre</label><input class="form-input" id="service-name" value="${escapeAttr(editing?.name || '')}" required></div>
                         <div class="form-group"><label class="form-label">Precio</label><input class="form-input" id="service-price" value="${escapeAttr(editing?.price || '')}" required></div>
                         <div class="form-group"><label class="form-label">Duración</label><input class="form-input" id="service-duration" value="${escapeAttr(editing?.duration || '')}" required></div>
+                        <div class="form-group"><label class="form-label">Duración (min)</label><input class="form-input" id="service-minutes" type="number" min="5" max="600" step="5" value="${escapeAttr(editing?.minutes || 40)}" required></div>
                         <div class="form-group"><label class="form-label">Solicitudes</label><input class="form-input" id="service-requests" type="number" value="${escapeAttr(editing?.requests || 0)}"></div>
                         <div class="form-group full"><label class="form-label">Descripción</label><textarea class="form-input" id="service-description" rows="4">${editing?.description || ''}</textarea></div>
                         <div class="form-group full"><div class="form-actions"><button class="btn btn-primary" type="submit">${editing ? 'Guardar servicio' : 'Crear servicio'}</button><button class="btn btn-ghost" type="button" id="cancel-service-edit">Cancelar</button></div></div>
@@ -1641,6 +1642,9 @@
                     duration: document.getElementById('service-duration').value.trim(),
                     description: document.getElementById('service-description').value.trim(),
                     requests: Number(document.getElementById('service-requests').value || 0),
+                    // v88: duración en minutos (entero 5–600); si el valor no
+                    // es válido se conserva la del servicio (o el default 40).
+                    minutes: (() => { const m = Number(document.getElementById('service-minutes')?.value); const prev = editingServiceId ? db.services.find(item => item.id === editingServiceId)?.minutes : null; return Number.isInteger(m) && m >= 5 && m <= 600 ? m : (Number(prev) || 40); })(),
                     active: editingServiceId ? db.services.find(item => item.id === editingServiceId)?.active !== false : true
                 };
                 if (editingServiceId) {
