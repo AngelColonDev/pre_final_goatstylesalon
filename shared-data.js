@@ -463,12 +463,17 @@
         merged.clients = state?.clients || [];
         if (cloudMode()) {
             merged.appointments = state?.appointments || [];
-            merged.reviews = state?.reviews || [];
+            // v90: las reseñas importadas de Booksy (source: 'booksy') se
+            // retiraron por orden del dueño; los dispositivos que corrieron
+            // versiones viejas las guardaron en su estado local y las seguían
+            // enseñando aunque el archivo ya no existe. Se filtran SIEMPRE
+            // al normalizar: solo quedan las reseñas enviadas desde la página.
+            merged.reviews = (state?.reviews || []).filter(item => item.source !== 'booksy');
             merged.activity = state?.activity || [];
         } else {
             // Se quitan las citas y resenas de demostracion que existian en versiones anteriores.
             merged.appointments = (state?.appointments || []).filter(item => !DEMO_APPOINTMENT_CODES.includes(item.code));
-            merged.reviews = (state?.reviews || []).filter(item => !DEMO_REVIEW_IDS.includes(item.id));
+            merged.reviews = (state?.reviews || []).filter(item => !DEMO_REVIEW_IDS.includes(item.id) && item.source !== 'booksy');
             if (!merged.settings.firstReviewSeeded) {
                 if (!merged.reviews.some(item => item.id === FIRST_REVIEW.id)) merged.reviews.push(clone(FIRST_REVIEW));
                 merged.settings.firstReviewSeeded = true;
