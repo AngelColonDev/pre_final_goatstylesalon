@@ -213,18 +213,26 @@
             { id: 'gal-2', title: 'Barba Detallada', barber: 'darialex', image: 'https://images.unsplash.com/photo-1521590832167-7bcbfaa6381f?auto=format&fit=crop&w=800&q=80' },
             { id: 'gal-3', title: 'Servicio VIP', barber: 'gabriel', image: 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=800&q=80' }
         ],
+        // v91: cada servicio lleva el nombre en inglés (`name`, el valor
+        // canónico que se guarda en citas y se usa como valor interno) y en
+        // español (`nameEs`). Lo que se PINTA sale siempre del resolvedor
+        // serviceDisplayName según el idioma activo (orden de Ángel: los
+        // nombres de los recortes en español si la app está en español y en
+        // inglés si está en inglés). Antes la semilla mezclaba idiomas en
+        // `name` (Platinado, Hidratación Capilar…): esos textos quedan como
+        // `nameEs` y su `name` pasa a ser el inglés de la pareja.
         services: [
-            { id: 'service-1', minutes: 40, category: 'Cortes', barbers: [], image: '', name: 'Classic Cut', price: '$35', duration: 'Incluye bebida y lavado', active: true, description: 'Todo corte incluye una bebida de preferencia y lavado de cabello.', requests: 31 },
-            { id: 'service-2', minutes: 45, category: 'Cortes', barbers: [], image: '', name: 'Premium Fade', price: '$40', duration: 'Corte premium', active: true, description: 'Premium Fade con acabado limpio y profesional.', requests: 42 },
-            { id: 'service-3', minutes: 60, category: 'Combos', barbers: [], image: '', name: 'Signature Cut', price: '$45', duration: 'Afeitado tradicional con toalla caliente', active: true, description: 'Signature Cut con afeitado tradicional de toalla caliente.', requests: 18 },
-            { id: 'service-4', minutes: 30, category: 'Cortes', barbers: [], image: '', name: 'Kids Premium', price: '$35', duration: 'Hasta 12 años', active: true, description: 'Kids Premium para niños de hasta 12 años.', requests: 14 },
-            { id: 'service-5', minutes: 30, category: 'Cortes', barbers: [], image: '', name: 'Baby Cut', price: 'Consultar', duration: 'Consulta previa', active: true, description: 'Baby Cut sujeto a consulta previa.', requests: 5 },
-            { id: 'service-6', minutes: 90, category: 'Color', barbers: [], image: '', name: 'Hair Light', price: '$65', duration: 'Color', active: true, description: 'Hair Light para un look más definido y moderno.', requests: 11 },
-            { id: 'service-7', minutes: 180, category: 'Color', barbers: [], image: '', name: 'Platinado', price: '$120', duration: 'No incluye corte', active: true, description: 'Platinado completo. No incluye corte.', requests: 7 },
-            { id: 'service-8', minutes: 30, category: 'Tratamientos', barbers: [], image: '', name: 'Hidratación Capilar', price: 'Desde $30', duration: 'Tratamiento', active: true, description: 'Tratamiento de hidratación capilar.', requests: 10 },
-            { id: 'service-9', minutes: 90, category: 'Tratamientos', barbers: [], image: '', name: 'Keratina', price: 'Desde $45', duration: 'Tratamiento', active: true, description: 'Keratina para mejorar la textura y controlar el frizz.', requests: 8 },
-            { id: 'service-10', minutes: 45, category: 'Faciales', barbers: [], image: '', name: 'Limpieza Facial Profunda', price: '$50', duration: 'Facial', active: true, description: 'Limpieza facial profunda.', requests: 9 },
-            { id: 'service-11', minutes: 120, category: 'VIP', barbers: [], image: '', name: 'GOAT VIP Experience', price: '$100', duration: 'Experiencia completa', active: true, description: 'Incluye Signature Cut, diseño de barba, lavado, toallas calientes, masaje capilar, limpieza facial express, una bebida de tu elección y productos premium para finalizar.', requests: 16 }
+            { id: 'service-1', minutes: 40, category: 'Cortes', barbers: [], image: '', name: 'Classic Cut', nameEs: 'Corte Clásico', price: '$35', duration: 'Incluye bebida y lavado', active: true, description: 'Todo corte incluye una bebida de preferencia y lavado de cabello.', requests: 31 },
+            { id: 'service-2', minutes: 45, category: 'Cortes', barbers: [], image: '', name: 'Premium Fade', nameEs: 'Fade Premium', price: '$40', duration: 'Corte premium', active: true, description: 'Premium Fade con acabado limpio y profesional.', requests: 42 },
+            { id: 'service-3', minutes: 60, category: 'Combos', barbers: [], image: '', name: 'Signature Cut', nameEs: 'Corte Insignia', price: '$45', duration: 'Afeitado tradicional con toalla caliente', active: true, description: 'Signature Cut con afeitado tradicional de toalla caliente.', requests: 18 },
+            { id: 'service-4', minutes: 30, category: 'Cortes', barbers: [], image: '', name: 'Kids Premium', nameEs: 'Niños Premium', price: '$35', duration: 'Hasta 12 años', active: true, description: 'Kids Premium para niños de hasta 12 años.', requests: 14 },
+            { id: 'service-5', minutes: 30, category: 'Cortes', barbers: [], image: '', name: 'Baby Cut', nameEs: 'Corte de Bebé', price: 'Consultar', duration: 'Consulta previa', active: true, description: 'Baby Cut sujeto a consulta previa.', requests: 5 },
+            { id: 'service-6', minutes: 90, category: 'Color', barbers: [], image: '', name: 'Hair Light', nameEs: 'Iluminación Capilar', price: '$65', duration: 'Color', active: true, description: 'Hair Light para un look más definido y moderno.', requests: 11 },
+            { id: 'service-7', minutes: 180, category: 'Color', barbers: [], image: '', name: 'Platinum', nameEs: 'Platinado', price: '$120', duration: 'No incluye corte', active: true, description: 'Platinado completo. No incluye corte.', requests: 7 },
+            { id: 'service-8', minutes: 30, category: 'Tratamientos', barbers: [], image: '', name: 'Deep Hydration', nameEs: 'Hidratación Capilar', price: 'Desde $30', duration: 'Tratamiento', active: true, description: 'Tratamiento de hidratación capilar.', requests: 10 },
+            { id: 'service-9', minutes: 90, category: 'Tratamientos', barbers: [], image: '', name: 'Keratin Treatment', nameEs: 'Keratina', price: 'Desde $45', duration: 'Tratamiento', active: true, description: 'Keratina para mejorar la textura y controlar el frizz.', requests: 8 },
+            { id: 'service-10', minutes: 45, category: 'Faciales', barbers: [], image: '', name: 'Deep Facial Cleansing', nameEs: 'Limpieza Facial Profunda', price: '$50', duration: 'Facial', active: true, description: 'Limpieza facial profunda.', requests: 9 },
+            { id: 'service-11', minutes: 120, category: 'VIP', barbers: [], image: '', name: 'GOAT VIP Experience', nameEs: 'Experiencia GOAT VIP', price: '$100', duration: 'Experiencia completa', active: true, description: 'Incluye Signature Cut, diseño de barba, lavado, toallas calientes, masaje capilar, limpieza facial express, una bebida de tu elección y productos premium para finalizar.', requests: 16 }
         ],
         products: [
             { id: 'prod-1', barberId: 'gabriel', name: 'Pomada Premium Mate', desc: 'Fijación fuerte, acabado mate.', price: '$20', stock: 15, sold: 48, image: 'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=600&q=80', active: true },
@@ -291,16 +299,22 @@
         const saved = Array.isArray(services) ? services : [];
 
         const mergedDefaults = defaults.map(defaultService => {
-            const savedService = saved.find(service => service.id === defaultService.id || service.name === defaultService.name);
+            // v91: también casa por el nombre en español — las filas guardadas
+            // antes de la v91 traen en `name` el texto español de los servicios
+            // 7–10 (Platinado, Hidratación Capilar…) y no deben duplicarse.
+            const savedService = saved.find(service => service.id === defaultService.id || service.name === defaultService.name || (defaultService.nameEs && service.name === defaultService.nameEs));
             // Si el administrador edito el servicio en el panel (editedAt), se respeta lo guardado.
             if (savedService && savedService.editedAt) {
-                return { ...defaultService, ...savedService, id: defaultService.id, image: '' };
+                // v91: el nombre en español guardado manda; si la fila es de
+                // antes de la v91 (sin nameEs), se rellena con el de la semilla.
+                return { ...defaultService, ...savedService, id: defaultService.id, nameEs: savedService.nameEs || defaultService.nameEs, image: '' };
             }
             return {
                 ...defaultService,
                 ...(savedService || {}),
                 id: defaultService.id,
                 name: defaultService.name,
+                nameEs: defaultService.nameEs,
                 price: defaultService.price,
                 duration: defaultService.duration,
                 description: defaultService.description,
@@ -313,9 +327,57 @@
         });
 
         const extraServices = saved
-            .filter(service => !defaults.some(defaultService => defaultService.id === service.id || defaultService.name === service.name))
+            .filter(service => !defaults.some(defaultService => defaultService.id === service.id || defaultService.name === service.name || (defaultService.nameEs && service.name === defaultService.nameEs)))
             .map(service => ({ minutes: 40, category: 'Cortes', barbers: [], ...service, image: '' }));
         return [...mergedDefaults, ...extraServices];
+    }
+
+    // ---------------------------------------------------------------------
+    // v91 · Nombres de servicios según el idioma activo.
+    // `name` es el nombre canónico (inglés) y `nameEs` el español; lo que se
+    // muestra sale SIEMPRE de aquí. Los servicios ya guardados en Supabase
+    // ganan su `nameEs` en normalizeServices (desde la semilla, por id), sin
+    // migración. La opción «No sé cómo se llama el recorte» no es un servicio
+    // del catálogo: su texto guardado es español y aquí solo se traduce al
+    // mostrarlo en inglés, sin tocar el valor guardado.
+    // ---------------------------------------------------------------------
+    const UNKNOWN_CUT_TEXT = 'No sé cómo se llama el recorte';
+    const UNKNOWN_CUT_TEXT_EN = "I don't know the name of the cut";
+
+    function activeLanguage() {
+        try { return getState().settings.defaultLanguage === 'en' ? 'en' : 'es'; } catch (_) { return 'es'; }
+    }
+
+    function resolveLang(lang) {
+        return lang === 'en' || lang === 'es' ? lang : activeLanguage();
+    }
+
+    function serviceDisplayName(service, lang) {
+        if (!service) return '';
+        const l = resolveLang(lang);
+        if (service.id === 'unknown-cut' || service.name === UNKNOWN_CUT_TEXT) {
+            return l === 'en' ? UNKNOWN_CUT_TEXT_EN : UNKNOWN_CUT_TEXT;
+        }
+        return l === 'es' ? (service.nameEs || service.name || '') : (service.name || service.nameEs || '');
+    }
+
+    // Traduce SOLO para mostrar un texto de servicios ya guardado (el de una
+    // cita o una reseña, «A + B»): cada parte se busca en el catálogo por su
+    // nombre en cualquiera de los dos idiomas y se pinta en el idioma pedido.
+    // Lo que no casa con el catálogo (recortes escritos a mano, servicios
+    // borrados) se deja tal cual: el dato guardado nunca se reescribe.
+    function displayServiceString(text, lang, services) {
+        const raw = String(text || '');
+        if (!raw) return raw;
+        const l = resolveLang(lang);
+        const catalog = Array.isArray(services) ? services : getState().services;
+        return raw.split(' + ').map(part => {
+            const name = part.trim();
+            if (!name) return part;
+            if (name === UNKNOWN_CUT_TEXT) return l === 'en' ? UNKNOWN_CUT_TEXT_EN : name;
+            const svc = catalog.find(s => s.name === name || (s.nameEs && s.nameEs === name));
+            return svc ? serviceDisplayName(svc, l) : part;
+        }).join(' + ');
     }
 
     const PROFILE_VERSION = 2;
@@ -675,7 +737,9 @@
         commit,
         addCommitHook,
         toast,
-        makeId
+        makeId,
+        serviceDisplayName,
+        displayServiceString
     };
 })();
 

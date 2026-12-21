@@ -471,6 +471,12 @@
         return getDb().services;
     }
 
+    // v91: nombre de los servicios de una cita tal como se MUESTRA (idioma
+    // activo de la app); el texto guardado en la cita no se toca.
+    function svcLabel(text) {
+        return (window.GabyBooking && window.GabyBooking.displayServiceNames) ? window.GabyBooking.displayServiceNames(text, getDb()) : (text || '');
+    }
+
     function getNews() {
         const db = getDb();
         return isAdmin() ? db.news : db.news.filter(item => item.authorId === config.role);
@@ -512,7 +518,7 @@
     function buildAppointmentNotification(appointment, client) {
         const firstName = (appointment.client || 'cliente').split(' ')[0];
         const status = appointment.status || 'PENDIENTE';
-        const service = appointment.service || 'tu servicio';
+        const service = appointment.service ? svcLabel(appointment.service) : 'tu servicio';
         const barber = barberName(appointment.barber);
         const dateTime = formatDateTime(appointment.dateTime);
         const messages = {
@@ -549,7 +555,7 @@
 
     function buildCancellationChargeMessage(appointment, client) {
         const firstName = (appointment.client || 'cliente').split(' ')[0];
-        const service = appointment.service || 'tu servicio';
+        const service = appointment.service ? svcLabel(appointment.service) : 'tu servicio';
         return `Hola ${firstName}, registramos la cancelación de tu cita para ${service}. Según nuestras políticas, esta cancelación puede generar cargos por cancelación tardía. Si deseas revisar el balance o reprogramar, comunícate con nosotros a la mayor brevedad.`;
     }
 
@@ -624,7 +630,7 @@
                     <div>
                         <strong>${appointment.client || 'Cliente'}</strong>
                         <p>El cliente ha cancelado su cita.</p>
-                        <div class="item-meta">${appointment.service} · ${formatDateTime(appointment.canceledAt || appointment.dateTime)}</div>
+                        <div class="item-meta">${svcLabel(appointment.service)} · ${formatDateTime(appointment.canceledAt || appointment.dateTime)}</div>
                         <div class="item-meta">${client?.phone || client?.email || 'Sin contacto registrado'}</div>
                     </div>
                 </div>
@@ -674,7 +680,7 @@
         const client = getClientFromAppointment(appointment.code);
         document.getElementById('cancellation-alert-name').innerText = appointment.client || 'Cliente';
         document.getElementById('cancellation-alert-copy').innerText = 'El cliente ha cancelado su cita.';
-        document.getElementById('cancellation-alert-details').innerText = `${appointment.service} · ${formatDateTime(appointment.canceledAt || appointment.dateTime)}`;
+        document.getElementById('cancellation-alert-details').innerText = `${svcLabel(appointment.service)} · ${formatDateTime(appointment.canceledAt || appointment.dateTime)}`;
         document.getElementById('cancellation-alert-contact').innerText = client?.phone || client?.email || 'Sin contacto registrado';
         overlay.dataset.code = appointment.code;
         overlay.removeAttribute('hidden');
@@ -698,7 +704,7 @@
                     <div>
                         <strong>${appointment.client || 'Cliente'}</strong>
                         <p>El cliente ha cancelado su cita.</p>
-                        <div class="item-meta">${appointment.service} · ${formatDateTime(appointment.canceledAt || appointment.dateTime)}</div>
+                        <div class="item-meta">${svcLabel(appointment.service)} · ${formatDateTime(appointment.canceledAt || appointment.dateTime)}</div>
                         <div class="item-meta">${client?.phone || client?.email || 'Sin contacto registrado'}</div>
                     </div>
                 </div>
@@ -998,7 +1004,7 @@
         const activeServices = getServices().filter(service => service.active).length;
         const approvedRevenue = appointments
             .filter(item => item.status === 'APROBADA')
-            .reduce((sum, item) => sum + (item.services || [item.service]).reduce((subtotal, name) => subtotal + toNumber(getServices().find(service => service.name === name)?.price || 0), 0), 0);
+            .reduce((sum, item) => sum + (item.services || [item.service]).reduce((subtotal, name) => subtotal + toNumber(getServices().find(service => service.name === name || service.nameEs === name)?.price || 0), 0), 0);
         const monthlyTrend = [22, 28, 31, 36, 30, 40, 44];
         const serviceMix = getServices().slice(0, 4);
         const peakPoints = topRequestedClients.map((client, index) => ({
@@ -1030,7 +1036,7 @@
                         ${cancellationAlerts.length ? cancellationAlerts.map(item => `
                             <div class="mini-card">
                                 <strong>${item.client}</strong>
-                                <div class="item-meta" style="margin-top: 8px;">Canceló ${item.service}</div>
+                                <div class="item-meta" style="margin-top: 8px;">Canceló ${svcLabel(item.service)}</div>
                                 <div class="item-meta" style="margin-top: 8px;">${barberName(item.barber)} · ${formatDateTime(item.canceledAt || item.dateTime)}</div>
                                 <div class="item-meta" style="margin-top: 8px;">Código ${item.code}</div>
                             </div>
@@ -1107,7 +1113,7 @@
                 <section class="card">
                     <div class="section-title">Barras de servicios más pedidos</div>
                     <div class="bars compact-bars">
-                        ${serviceMix.map(service => `<div class="bar compact-bar" style="height: ${Math.max(56, service.requests * 3)}px;"><span>${service.name.split(' ')[0]}</span></div>`).join('')}
+                        ${serviceMix.map(service => `<div class="bar compact-bar" style="height: ${Math.max(56, service.requests * 3)}px;"><span>${window.GabyData.serviceDisplayName(service).split(' ')[0]}</span></div>`).join('')}
                     </div>
                 </section>
                 <section class="card">
@@ -1216,7 +1222,7 @@
                     ${minor ? '<div class="status-pill offline" style="margin-top: 10px; display: block;">Aviso: cliente menor de edad. Evita lenguaje fuerte y temas delicados frente a esta persona.</div>' : ''}
                 </div>
                 <div class="mini-card"><strong>Perfil</strong><div class="item-meta" style="margin-top: 8px;">Recorte ${client.haircut || '-'}</div><div class="item-meta" style="margin-top: 8px;">Barba ${client.beard || '-'}</div><div class="item-meta" style="margin-top: 8px;">Miembro desde hace ${formatMembershipDuration(daysWithBarbershop(client))} (${daysWithBarbershop(client)} días)</div></div>
-                <div class="mini-card"><strong>Historial</strong>${appointments.length ? appointments.map(item => `<div class="item-meta" style="margin-top: 8px;">${item.service} · ${item.status} · ${formatDateTime(item.dateTime)}</div>`).join('') : '<div class="item-meta" style="margin-top: 8px;">Sin citas registradas.</div>'}</div>
+                <div class="mini-card"><strong>Historial</strong>${appointments.length ? appointments.map(item => `<div class="item-meta" style="margin-top: 8px;">${svcLabel(item.service)} · ${item.status} · ${formatDateTime(item.dateTime)}</div>`).join('') : '<div class="item-meta" style="margin-top: 8px;">Sin citas registradas.</div>'}</div>
             </div>
         `;
     }
@@ -1406,7 +1412,7 @@
                                     <tr>
                                         <td>${item.code}</td>
                                         <td>${item.client}</td>
-                                        <td>${item.service}</td>
+                                        <td>${svcLabel(item.service)}</td>
                                         <td>${formatDateTime(item.dateTime)}</td>
                                         <td><span class="status-pill ${makeStatus(item.status)}">${item.status}</span></td>
                                         <td>
@@ -1457,7 +1463,7 @@
             return `
                 <div class="list-grid">
                     <div class="mini-card"><strong>${appointmentForClient.client}</strong><div class="item-meta" style="margin-top: 8px;">Teléfono: ${client?.phone || 'No registrado'}</div><div class="item-meta" style="margin-top: 8px;">Barbero: ${barberName(appointmentForClient.barber)}</div></div>
-                    <div class="mini-card"><strong>Cita seleccionada</strong><div class="item-meta" style="margin-top: 8px;">${appointmentForClient.service}</div><div class="item-meta" style="margin-top: 8px;">${formatDateTime(appointmentForClient.dateTime)}</div><div class="item-meta" style="margin-top: 8px;">Estado ${appointmentForClient.status}</div></div>
+                    <div class="mini-card"><strong>Cita seleccionada</strong><div class="item-meta" style="margin-top: 8px;">${svcLabel(appointmentForClient.service)}</div><div class="item-meta" style="margin-top: 8px;">${formatDateTime(appointmentForClient.dateTime)}</div><div class="item-meta" style="margin-top: 8px;">Estado ${appointmentForClient.status}</div></div>
                     <div class="mini-card"><strong>Código</strong><div class="item-meta" style="margin-top: 8px;">${appointmentForClient.code}</div><div class="item-meta" style="margin-top: 8px;">Cliente sin perfil completo, pero la cita sigue visible.</div></div>
                 </div>
             `;
@@ -1540,7 +1546,7 @@
                     ${appointments.length ? appointments.map(item => `
                         <div class="mini-card">
                             <strong>${formatDateTime(item.dateTime)}</strong>
-                            <div class="item-meta" style="margin-top: 8px;">${item.client} · ${item.service}</div>
+                            <div class="item-meta" style="margin-top: 8px;">${item.client} · ${svcLabel(item.service)}</div>
                             <div class="item-meta" style="margin-top: 8px;">${barberName(item.barber)} · ${item.status}</div>
                         </div>
                     `).join('') : '<div class="empty">No hay eventos en calendario.</div>'}
@@ -1562,7 +1568,7 @@
                 <div class="grid-cards">
                     ${services.map(item => `
                         <div class="mini-card">
-                            <strong>${item.name}</strong>
+                            <strong>${window.GabyData.serviceDisplayName(item)}</strong>
                             <div class="item-meta" style="margin-top: 8px;">${item.price} · ${item.duration} · Duración: ${Number(item.minutes) || 40} min</div>
                             <div class="item-meta" style="margin-top: 8px;">Solicitudes ${item.requests || 0}</div>
                             <div class="form-actions">
@@ -1580,6 +1586,7 @@
                     <div class="section-title">${editing ? 'Editar servicio' : 'Añadir servicio'}</div>
                     <form id="service-form" class="form-grid">
                         <div class="form-group"><label class="form-label">Nombre</label><input class="form-input" id="service-name" value="${escapeAttr(editing?.name || '')}" required></div>
+                        <div class="form-group"><label class="form-label">Nombre en español</label><input class="form-input" id="service-name-es" value="${escapeAttr(editing?.nameEs || '')}"></div>
                         <div class="form-group"><label class="form-label">Precio</label><input class="form-input" id="service-price" value="${escapeAttr(editing?.price || '')}" required></div>
                         <div class="form-group"><label class="form-label">Duración</label><input class="form-input" id="service-duration" value="${escapeAttr(editing?.duration || '')}" required></div>
                         <div class="form-group"><label class="form-label">Duración (min)</label><input class="form-input" id="service-minutes" type="number" min="5" max="600" step="5" value="${escapeAttr(editing?.minutes || 40)}" required></div>
@@ -1638,6 +1645,7 @@
             updateDb(db => {
                 const payload = {
                     name: document.getElementById('service-name').value.trim(),
+                    nameEs: document.getElementById('service-name-es').value.trim(),
                     price: document.getElementById('service-price').value.trim(),
                     duration: document.getElementById('service-duration').value.trim(),
                     description: document.getElementById('service-description').value.trim(),

@@ -10,8 +10,11 @@
 
     // ---------------------------------------------------------------------
     // i18n del widget: diccionario propio + mapas EN por id del catálogo
-    // sembrado (shared-data.js). Los valores internos (estados, nombres de
-    // servicios de la casa, ids) NO se traducen: solo los textos mostrados.
+    // sembrado (shared-data.js). Los valores internos (estados, ids) NO se
+    // traducen: solo los textos mostrados. v91: el nombre MOSTRADO de cada
+    // servicio sí sigue el idioma activo (nameEs en español, name en
+    // inglés, vía GabyBooking.serviceDisplayName); el valor seleccionado y
+    // guardado en la cita sigue siendo el `name` canónico.
     // ---------------------------------------------------------------------
     const translations = {
         es: {
@@ -39,6 +42,7 @@
             ariaClosed: 'barbería cerrada', ariaSlots: 'horarios', ariaNoSlots: 'sin horarios',
             closedWord: 'Cerrado', freeWord: 'libres', fullWord: 'Lleno',
             morning: 'Mañana', afternoon: 'Tarde', evening: 'Noche',
+            recommendedTimes: 'Horarios recomendados', moreTimes: 'Más horarios',
             closedDayTitle: 'La barbería está cerrada ese día.',
             closedDayText: 'Los domingos y lunes la barbería está cerrada. Escoge un día de martes a sábado.',
             noSlotsDayTitle: 'No hay espacios disponibles este día.',
@@ -144,6 +148,7 @@
             ariaClosed: 'barbershop closed', ariaSlots: 'time slots', ariaNoSlots: 'no time slots',
             closedWord: 'Closed', freeWord: 'open', fullWord: 'Full',
             morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening',
+            recommendedTimes: 'Recommended times', moreTimes: 'More times',
             closedDayTitle: 'The barbershop is closed that day.',
             closedDayText: 'The barbershop is closed on Sundays and Mondays. Choose a day from Tuesday to Saturday.',
             noSlotsDayTitle: 'There are no openings available this day.',
@@ -259,6 +264,16 @@
     function serviceText(service, field) {
         if (currentLang() === 'en' && SERVICE_EN[service.id] && SERVICE_EN[service.id][field]) return SERVICE_EN[service.id][field];
         return service[field] || '';
+    }
+
+    // v91: el nombre VISIBLE de un servicio sale del resolvedor único según
+    // el idioma activo (name en inglés / nameEs en español). El valor que se
+    // selecciona y se guarda sigue siendo el `name` canónico.
+    function svcName(service) {
+        return (B() && B().serviceDisplayName) ? B().serviceDisplayName(service) : (service ? service.name : '');
+    }
+    function svcNames(services) {
+        return (services || []).map(svcName).join(' + ');
     }
 
     function categoryLabel(category) {
@@ -449,6 +464,7 @@
             .bw-date.selected { border-color: var(--bw-gold); background: rgba(212,175,55,.14); }
             .bw-period { font-size: .78rem; color: var(--bw-muted); margin: .4rem 0 .3rem; font-weight: 700; }
             .bw-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: .45rem; }
+            .bw-times[hidden] { display: none; }
             .bw-time { padding: .65rem .3rem; border-radius: 12px; border: 1px solid var(--bw-line); background: var(--bw-card); color: inherit; cursor: pointer; font: inherit; font-weight: 700; font-size: .88rem; }
             .bw-time:hover { border-color: var(--bw-gold); }
             .bw-time.selected { background: linear-gradient(135deg, #f6dfa0 0%, #d4af37 62%, #87640f 100%); color: #111; border-color: transparent; }
@@ -587,7 +603,8 @@
             notes: '',
             referencePhoto: '',
             result: null,
-            moreOpen: false
+            moreOpen: false,
+            timesMoreOpen: false
         };
 
         // Precarga: ?service=...&barber=... ("Reservar con ...", "Reservar este servicio").
@@ -677,7 +694,7 @@
                 <div class="bw-list">
                     <label class="bw-option bw-unknown">
                         <input type="checkbox" data-service="${escapeHtml(unknown.name)}" ${view.services.includes(unknown.name) ? 'checked' : ''}>
-                        <span><strong>${escapeHtml(unknown.name)}</strong><small>${t('unknownHelp')}</small></span>
+                        <span><strong>${escapeHtml(svcName(unknown))}</strong><small>${t('unknownHelp')}</small></span>
                         <span class="bw-q" aria-hidden="true"><i class="fas fa-question"></i></span>
                     </label>
                 </div>
@@ -687,7 +704,7 @@
                         ${group.items.map(service => `
                             <label class="bw-option">
                                 <input type="checkbox" data-service="${escapeHtml(service.name)}" ${view.services.includes(service.name) ? 'checked' : ''}>
-                                <span><strong>${escapeHtml(service.name)}</strong><small>${B().formatDuration(B().serviceMinutes(service))}${serviceText(service, 'duration') ? ` · ${escapeHtml(serviceText(service, 'duration'))}` : ''}</small></span>
+                                <span><strong>${escapeHtml(svcName(service))}</strong><small>${B().formatDuration(B().serviceMinutes(service))}${serviceText(service, 'duration') ? ` · ${escapeHtml(serviceText(service, 'duration'))}` : ''}</small></span>
                                 <span class="bw-price">${escapeHtml(service.price)}</span>
                             </label>
                         `).join('')}
@@ -746,7 +763,7 @@
             root.innerHTML = `
                 ${stepsBar()}
                 <h3 class="bw-title">${t('barbersTitle')}</h3>
-                <p class="bw-sub">${escapeHtml(services.map(s => s.name).join(' + '))} · ${B().formatDuration(duration())}</p>
+                <p class="bw-sub">${escapeHtml(svcNames(services))} · ${B().formatDuration(duration())}</p>
                 ${barbers.length ? `<div class="bw-barbers">${barbers.map(barber => {
                     const next = B().nextAvailable(barber.id, duration());
                     const rating = B().barberRating(barber.id);
@@ -781,15 +798,28 @@
             if (!view.date) view.date = (days.find(d => d.count) || days[0]).key;
             const closedDay = !B().isShopOpen(view.date);
             const slots = closedDay ? [] : B().getSlots(view.barberId, view.date, duration());
-            const groups = [
-                [t('morning'), slots.filter(t => B().toMin(t) < 720)],
-                [t('afternoon'), slots.filter(t => B().toMin(t) >= 720 && B().toMin(t) < 1020)],
-                [t('evening'), slots.filter(t => B().toMin(t) >= 1020)]
-            ].filter(g => g[1].length);
+            // v91 (orden de Ángel): ya no se enseña toda la rejilla de golpe.
+            // Visibles primero, los «Horarios recomendados»: los espacios
+            // libres que caen en punto o y media (:00/:30). El resto — los
+            // desplazados :20/:40 que crea el paso por duración de la v88 —
+            // va a la lista desplegable «Más horarios». Si un día no tuviera
+            // ningún espacio en :00/:30, se enseñan visibles los primeros 4
+            // libres, para que la sección nunca quede vacía. Solo cambia la
+            // PRESENTACIÓN: la disponibilidad es la de siempre (getSlots ya
+            // devuelve únicamente espacios libres).
+            const onTheHalf = time => B().toMin(time) % 30 === 0;
+            let recommended = slots.filter(onTheHalf);
+            let moreSlots = slots.filter(time => !onTheHalf(time));
+            if (!recommended.length && slots.length) {
+                recommended = slots.slice(0, 4);
+                moreSlots = slots.slice(4);
+            }
+            const moreOpen = Boolean(view.timesMoreOpen) || Boolean(view.time && moreSlots.includes(view.time));
+            const timeButton = time => `<button type="button" class="bw-time ${view.time === time ? 'selected' : ''}" data-time="${time}">${B().formatTime(time)}</button>`;
             root.innerHTML = `
                 ${stepsBar()}
                 <h3 class="bw-title">${t('dateTimeTitle')}</h3>
-                <p class="bw-sub">${escapeHtml(barber ? barber.alias || barber.name : '')} · ${escapeHtml(selectedServices().map(s => s.name).join(' + '))} · ${B().formatDuration(duration())}</p>
+                <p class="bw-sub">${escapeHtml(barber ? barber.alias || barber.name : '')} · ${escapeHtml(svcNames(selectedServices()))} · ${B().formatDuration(duration())}</p>
                 <div class="bw-dates" role="listbox" aria-label="${t('datesAria')}">
                     ${days.map(day => {
                         const date = B().parseKey(day.key);
@@ -800,10 +830,17 @@
                 </div>
                 <div>
                     <div class="bw-period" style="font-size:.95rem; text-transform:capitalize;">${B().formatDate(view.date)}</div>
-                    ${groups.length ? groups.map(([label, times]) => `
-                        <div class="bw-period">${label}</div>
-                        <div class="bw-times">${times.map(t => `<button type="button" class="bw-time ${view.time === t ? 'selected' : ''}" data-time="${t}">${B().formatTime(t)}</button>`).join('')}</div>
-                    `).join('') : closedDay ? `
+                    ${slots.length ? `
+                        <div class="bw-period">${t('recommendedTimes')}</div>
+                        <div class="bw-times" data-times-recommended>${recommended.map(timeButton).join('')}</div>
+                        ${moreSlots.length ? `
+                            <button type="button" class="bw-more-toggle" data-times-toggle aria-expanded="${moreOpen ? 'true' : 'false'}">
+                                <span><strong>${t('moreTimes')}</strong><span class="bw-sub">${moreSlots.length} ${t('ariaSlots')}</span></span>
+                                <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                            </button>
+                            <div class="bw-times" data-times-more ${moreOpen ? '' : 'hidden'}>${moreSlots.map(timeButton).join('')}</div>
+                        ` : ''}
+                    ` : closedDay ? `
                         <div class="bw-closed" role="alert">
                             <strong><i class="fas fa-store-slash" aria-hidden="true"></i> ${t('closedDayTitle')}</strong>
                             <span class="bw-sub">${t('closedDayText')}</span>
@@ -822,6 +859,7 @@
             root.querySelectorAll('[data-date]').forEach(button => button.addEventListener('click', () => {
                 view.date = button.dataset.date;
                 view.time = null;
+                view.timesMoreOpen = false;
                 renderDateTime();
             }));
             root.querySelectorAll('[data-time]').forEach(button => button.addEventListener('click', () => {
@@ -829,6 +867,16 @@
                 renderDateTime();
                 root.querySelector('[data-next]').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }));
+            // v91: la lista desplegable «Más horarios» se abre y se cierra sin
+            // repintar (como el bloque opcional del paso 4); si la hora
+            // escogida vive dentro, la lista amanece abierta (ver moreOpen).
+            const timesToggle = root.querySelector('[data-times-toggle]');
+            const timesMore = root.querySelector('[data-times-more]');
+            if (timesToggle && timesMore) timesToggle.addEventListener('click', () => {
+                view.timesMoreOpen = timesMore.hidden;
+                timesMore.hidden = !view.timesMoreOpen;
+                timesToggle.setAttribute('aria-expanded', view.timesMoreOpen ? 'true' : 'false');
+            });
             root.querySelector('[data-back]').addEventListener('click', () => go(2));
             root.querySelector('[data-next]').addEventListener('click', () => go(4));
             root.querySelector('.bw-date.selected')?.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -853,7 +901,7 @@
                 <dl class="bw-summary">
                     ${appointment ? `<div><dt>${t('sumName')}</dt><dd>${escapeHtml(appointment.client)}</dd></div>` : ''}
                     ${appointment && appointment.clientEmail ? `<div><dt>${t('sumEmail')}</dt><dd>${escapeHtml(appointment.clientEmail)}</dd></div>` : ''}
-                    <div><dt>${services.length > 1 ? t('sumServices') : t('sumService')}</dt><dd>${escapeHtml(services.map(s => s.name).join(' + '))}</dd></div>
+                    <div><dt>${services.length > 1 ? t('sumServices') : t('sumService')}</dt><dd>${escapeHtml(svcNames(services))}</dd></div>
                     <div><dt>${t('sumBarber')}</dt><dd>${escapeHtml(barber ? barber.name + (barber.alias ? ` (${barber.alias})` : '') : '')}</dd></div>
                     <div><dt>${t('sumDate')}</dt><dd style="text-transform:capitalize;">${B().formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</dd></div>
                     <div><dt>${t('sumTime')}</dt><dd>${B().formatTime(time)}</dd></div>

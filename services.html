@@ -294,7 +294,10 @@
         };
 
         // Textos EN por id para el catálogo sembrado (shared-data.js): precio mostrado, duración y descripción.
-        // Los nombres de los servicios son nombres de la casa y NO se traducen. Respaldo: el texto original.
+        // v91: el NOMBRE del servicio sí sigue el idioma activo (nameEs en
+        // español, name en inglés) vía GabyData.serviceDisplayName — orden de
+        // Ángel que sustituye la regla anterior de no traducirlos. El enlace
+        // de reserva sigue llevando el nombre canónico. Respaldo: el texto original.
         const SERVICE_EN = {
             'service-1': { price: '$35', duration: 'Includes a drink and a hair wash', description: 'Every cut includes a drink of your choice and a hair wash.' },
             'service-2': { price: '$40', duration: 'Premium cut', description: 'Premium Fade with a clean, professional finish.' },
@@ -378,7 +381,7 @@
                 return `
                     <article class="service-card">
                         <div class="service-info">
-                            <h3 onclick="openLightbox(${index})">${service.name}</h3>
+                            <h3 onclick="openLightbox(${index})">${window.GabyData.serviceDisplayName(service, currentLang())}</h3>
                             <p onclick="openLightbox(${index})">${serviceText(service, 'description') || fallbackDesc(index)}</p>
                             <div class="service-meta" onclick="openLightbox(${index})">
                                 <span>${serviceText(service, 'price')}</span>
@@ -395,7 +398,7 @@
             const service = services[index];
             const vipBox = document.getElementById('lightbox-vip-includes');
             const vipList = document.getElementById('lightbox-vip-list');
-            document.getElementById('lightbox-title').innerText = service.name;
+            document.getElementById('lightbox-title').innerText = window.GabyData.serviceDisplayName(service, currentLang());
             document.getElementById('lightbox-desc').innerText = serviceText(service, 'description') || fallbackDesc(index);
             document.getElementById('lightbox-price').innerText = serviceText(service, 'price');
             // v78 (mismo bug que en index.html): este hueco es la DURACIÓN

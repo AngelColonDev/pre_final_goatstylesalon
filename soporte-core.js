@@ -36,6 +36,19 @@
 
     var $ = function (id) { return document.getElementById(id); };
 
+    /* v91: el Centro trabaja en español. El texto de servicios guardado en
+       una cita puede venir con el nombre canónico en inglés (desde la v91)
+       o en español (citas viejas): al mostrarlo se pinta en español con
+       este mapa del catálogo sembrado. El dato guardado no se toca. */
+    var SERVICIOS_ES = { 'Classic Cut': 'Corte Clásico', 'Premium Fade': 'Fade Premium', 'Signature Cut': 'Corte Insignia', 'Kids Premium': 'Niños Premium', 'Baby Cut': 'Corte de Bebé', 'Hair Light': 'Iluminación Capilar', 'Platinum': 'Platinado', 'Deep Hydration': 'Hidratación Capilar', 'Keratin Treatment': 'Keratina', 'Deep Facial Cleansing': 'Limpieza Facial Profunda', 'GOAT VIP Experience': 'Experiencia GOAT VIP' };
+    function servicioEs(texto) {
+        return String(texto || '').split(' + ').map(function (parte) {
+            var nombre = parte.trim();
+            return SERVICIOS_ES[nombre] || parte;
+        }).join(' + ');
+    }
+    if (typeof window !== 'undefined') window.goatServicioEs = servicioEs;
+
     /* ------------------------- helpers puros ------------------------- */
     function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {

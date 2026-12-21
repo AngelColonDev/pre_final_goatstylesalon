@@ -14,7 +14,7 @@
         privacyVersion: '2026-12-19',
         bookingPolicyVersion: '2026-12-19',
         cookieVersion: '2026-12-19',
-        lastUpdated: '17 de diciembre de 2026',
+        lastUpdated: '21 de diciembre de 2026',
         effectiveDate: '19 de diciembre de 2026',
 
         legalName: 'Gabriel Andrés Ortiz',
@@ -58,7 +58,7 @@
     // el idioma elegido en la app: con EN activo, todo su texto sale en
     // inglés, incluidos estos valores.
     const configEn = {
-        lastUpdated: 'December 17, 2026',
+        lastUpdated: 'December 21, 2026',
         effectiveDate: 'December 19, 2026',
         lateCancelFee: 'none: we do not charge a cancellation fee; we only ask you to let us know at least 2 hours in advance',
         noShowConsequence: 'Repeated no-shows without notice may limit your ability to book online in the future.',

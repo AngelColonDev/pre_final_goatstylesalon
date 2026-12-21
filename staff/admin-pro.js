@@ -199,7 +199,7 @@
             <div class="ap-kv ap-kv-boxes">
                 <div class="wide"><small>Cliente</small>${esc(a.client)}${client ? '' : ' <span class="ap-badge amber">Sin ficha</span>'}${ctx.minorStampHtml ? `<div style="margin-top:8px;">${ctx.minorStampHtml(ctx.clientForAppointment ? ctx.clientForAppointment(a) : client)}</div>` : ''}</div>
                 <div class="wide"><small>Fecha y hora</small><span style="text-transform:capitalize;">${esc(fmtDateTime(a))}</span></div>
-                <div><small>Servicio</small>${esc(a.service)}</div>
+                <div><small>Servicio</small>${esc(B().displayServiceNames(a.service))}</div>
                 <div><small>Duración</small>${B().formatDuration(B().appointmentDuration(a, db))}</div>
                 <div class="wide"><small>Barbero</small>${esc(a.barberName || ctx.barberName(a.barber))}</div>
                 ${transferPending ? `<div class="wide"><small>Transferencia</small><span class="ap-badge amber ap-badge-transfer-pending">Transferencia pendiente</span> Esperando respuesta de ${esc(ctx.barberName(transferPending.toBarber))}${transferPending.reason ? ` · Motivo: ${esc(transferPending.reason)}` : ''}</div>` : ''}
@@ -510,7 +510,7 @@
         return `
             <div class="ap-request">
                 <div>
-                    <strong>${photo}${esc(a.client)} · ${esc(a.service)}</strong>
+                    <strong>${photo}${esc(a.client)} · ${esc(B().displayServiceNames(a.service))}</strong>
                     <div class="item-meta"><span style="text-transform:capitalize;">${esc(fmtDateTime(a))}</span> · ${esc(ctx.barberName(a.barber))} · ${B().formatDuration(B().appointmentDuration(a, ctx.getDb()))}${a.notes ? ` · "${esc(a.notes)}"` : ''}${a.drink ? ` · ${drinkFragment(a)}` : ''}</div>
                 </div>
                 <div class="ap-request-actions">
@@ -742,7 +742,7 @@
             <div class="two-col" style="margin-top:18px;">
                 <section class="card">
                     <div class="section-title">Agenda de hoy</div>
-                    ${todays.length ? `<div class="ap-day-list">${todays.map(a => `<div class="ap-day-row"><time>${timeOf(a)}</time><button type="button" class="ap-event ap-s-${a.status}" data-open="${a.code}"><strong>${esc(a.client)} · ${esc(a.service)}</strong><span>${esc(a.barberName || ctx.barberName(a.barber))} · ${B().formatDuration(B().appointmentDuration(a, db))} · ${esc(B().statusLabel(a.status))}${a.drink ? ` · ${drinkFragment(a)}` : ''}</span></button></div>`).join('')}</div>` : '<div class="empty">No hay citas hoy.</div>'}
+                    ${todays.length ? `<div class="ap-day-list">${todays.map(a => `<div class="ap-day-row"><time>${timeOf(a)}</time><button type="button" class="ap-event ap-s-${a.status}" data-open="${a.code}"><strong>${esc(a.client)} · ${esc(B().displayServiceNames(a.service))}</strong><span>${esc(a.barberName || ctx.barberName(a.barber))} · ${B().formatDuration(B().appointmentDuration(a, db))} · ${esc(B().statusLabel(a.status))}${a.drink ? ` · ${drinkFragment(a)}` : ''}</span></button></div>`).join('')}</div>` : '<div class="empty">No hay citas hoy.</div>'}
                 </section>
                 <section class="card">
                     <div class="section-title">Búsqueda rápida</div>
@@ -753,7 +753,7 @@
             <section class="card" style="margin-top:18px;">
                 <div class="section-title-row"><div class="section-title">Actividad reciente</div><button class="action-btn notify" type="button" data-go="appointments">Ver todas las citas</button></div>
                 <div class="item-meta" style="margin-bottom:10px;">Las citas más recientes, incluyendo canceladas y rechazadas.</div>
-                ${recent.length ? `<div class="ap-recent-list">${recent.map(a => `<div class="ap-recent-row"><time>${esc(B().formatDate(dayOf(a), { day: 'numeric', month: 'short' }))}<br>${timeOf(a)}</time><button type="button" class="ap-event ap-s-${esc(a.status)}" data-open="${esc(a.code)}"><strong>${esc(a.client)} · ${esc(a.service)}</strong><span>${esc(a.barberName || ctx.barberName(a.barber))} · ${esc(B().statusLabel(a.status))}</span></button></div>`).join('')}</div>` : '<div class="empty">Sin citas todavía.</div>'}
+                ${recent.length ? `<div class="ap-recent-list">${recent.map(a => `<div class="ap-recent-row"><time>${esc(B().formatDate(dayOf(a), { day: 'numeric', month: 'short' }))}<br>${timeOf(a)}</time><button type="button" class="ap-event ap-s-${esc(a.status)}" data-open="${esc(a.code)}"><strong>${esc(a.client)} · ${esc(B().displayServiceNames(a.service))}</strong><span>${esc(a.barberName || ctx.barberName(a.barber))} · ${esc(B().statusLabel(a.status))}</span></button></div>`).join('')}</div>` : '<div class="empty">Sin citas todavía.</div>'}
             </section>
             ${ctx.renderBarberDirectLinks()}
         `;
@@ -780,7 +780,7 @@
         const appts = scopedAppointments(ctx).filter(a => [a.code, a.client, a.clientEmail, a.clientPhone, a.service, a.barberName, ctx.barberName(a.barber)].some(v => String(v || '').toLowerCase().includes(q)))
             .sort((a, b) => String(b.dateTime).localeCompare(String(a.dateTime))).slice(0, 8);
         box.innerHTML = (clients.map(c => `<button type="button" data-client="${c.id}"><i class="fas fa-user"></i> <strong>${esc(c.name)}</strong> · ${esc(c.phone || '')} · ${esc(c.email || '')}</button>`).join('')
-            + appts.map(a => `<button type="button" data-open="${a.code}"><i class="fas fa-calendar"></i> <strong>${esc(a.code)}</strong> · ${esc(a.client)} · ${esc(a.service)} · <span style="text-transform:capitalize;">${esc(fmtDateTime(a))}</span> ${statusBadge(a.status)}${transferBadgeFor(ctx, a)}</button>`).join(''))
+            + appts.map(a => `<button type="button" data-open="${a.code}"><i class="fas fa-calendar"></i> <strong>${esc(a.code)}</strong> · ${esc(a.client)} · ${esc(B().displayServiceNames(a.service))} · <span style="text-transform:capitalize;">${esc(fmtDateTime(a))}</span> ${statusBadge(a.status)}${transferBadgeFor(ctx, a)}</button>`).join(''))
             || '<div class="item-meta">Sin resultados.</div>';
         box.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openAppointment(ctx, b.dataset.open)));
         box.querySelectorAll('[data-client]').forEach(b => b.addEventListener('click', () => { ui.clientId = b.dataset.client; ctx.go('clients'); }));
@@ -848,7 +848,7 @@
             const s = minsOf(a), e = Math.max(endOf(a), s + 15);
             const lane = lanes[i], total = laneTotals[i];
             const pos = total > 1 ? `left:calc(${lane * 100 / total}% + 2px);width:calc(${100 / total}% - 4px);` : 'left:2px;right:2px;';
-            return `<button type="button" class="ap-event ap-tl-event ap-s-${a.status}" data-open="${a.code}" style="top:${topOf(s)}px;height:${Math.max(topOf(e) - topOf(s), 30)}px;${pos}"><strong>${fmtMin(s)} – ${fmtMin(e)} · ${esc(a.client)}</strong><span>${esc(a.service)} · ${esc(ctx.barberName(a.barber))}</span><em class="ap-event-status">${esc(B().statusLabel(a.status))}</em>${transferEventLabel(ctx, a)}</button>`;
+            return `<button type="button" class="ap-event ap-tl-event ap-s-${a.status}" data-open="${a.code}" style="top:${topOf(s)}px;height:${Math.max(topOf(e) - topOf(s), 30)}px;${pos}"><strong>${fmtMin(s)} – ${fmtMin(e)} · ${esc(a.client)}</strong><span>${esc(B().displayServiceNames(a.service))} · ${esc(ctx.barberName(a.barber))}</span><em class="ap-event-status">${esc(B().statusLabel(a.status))}</em>${transferEventLabel(ctx, a)}</button>`;
         };
         const blockHtml = bl => {
             if (bl.allDay) return `<div class="ap-event ap-block-event"><strong>Todo el día</strong><span>${esc(bl.reason || 'Bloqueado')} · ${esc(ctx.barberName(bl.barberId))}</span></div>`;
@@ -949,7 +949,7 @@
                 </div>
                 <div class="table-wrap"><table>
                     <thead><tr><th>Fecha y hora</th><th>Cliente</th><th>Servicio</th><th>Barbero</th><th>Estado</th><th>Código</th><th></th></tr></thead>
-                    <tbody>${list.map(a => `<tr class="${B().transferStatusFor(db, a.code) ? 'ap-row-transferred' : ''}"><td style="text-transform:capitalize;">${esc(fmtDateTime(a))}</td><td>${esc(a.client)}${ctx.minorStampHtml ? ctx.minorStampHtml(ctx.clientForAppointment ? ctx.clientForAppointment(a) : null, true) : ''}</td><td>${esc(a.service)}${a.drink ? `<br><span class="item-meta">${drinkFragment(a)}</span>` : ''}${B().isAlcoholDrink(a.drink) ? '<br><span class="ap-badge red">Verificar ID</span>' : ''}</td><td>${esc(ctx.barberName(a.barber))}</td><td>${statusBadge(a.status)}${transferBadgeFor(ctx, a)}</td><td>${esc(a.code)}</td><td><div class="ap-row-actions">${a.status === 'PENDIENTE' ? `<button class="action-btn approve" type="button" data-decide-code="${esc(a.code)}" data-decide="APROBADA">Aprobar</button><button class="action-btn reject" type="button" data-decide-code="${esc(a.code)}" data-decide="RECHAZADA">Rechazar</button>` : `<button class="action-btn notify" type="button" data-open="${esc(a.code)}">Ver</button>`}${B().ACTIVE.includes(a.status) ? `<button class="action-btn notify" type="button" data-notify-code="${esc(a.code)}">Avisar</button>` : ''}${moreButton(a.code)}</div></td></tr>`).join('') || '<tr><td colspan="7" class="empty">No hay citas con estos filtros.</td></tr>'}</tbody>
+                    <tbody>${list.map(a => `<tr class="${B().transferStatusFor(db, a.code) ? 'ap-row-transferred' : ''}"><td style="text-transform:capitalize;">${esc(fmtDateTime(a))}</td><td>${esc(a.client)}${ctx.minorStampHtml ? ctx.minorStampHtml(ctx.clientForAppointment ? ctx.clientForAppointment(a) : null, true) : ''}</td><td>${esc(B().displayServiceNames(a.service))}${a.drink ? `<br><span class="item-meta">${drinkFragment(a)}</span>` : ''}${B().isAlcoholDrink(a.drink) ? '<br><span class="ap-badge red">Verificar ID</span>' : ''}</td><td>${esc(ctx.barberName(a.barber))}</td><td>${statusBadge(a.status)}${transferBadgeFor(ctx, a)}</td><td>${esc(a.code)}</td><td><div class="ap-row-actions">${a.status === 'PENDIENTE' ? `<button class="action-btn approve" type="button" data-decide-code="${esc(a.code)}" data-decide="APROBADA">Aprobar</button><button class="action-btn reject" type="button" data-decide-code="${esc(a.code)}" data-decide="RECHAZADA">Rechazar</button>` : `<button class="action-btn notify" type="button" data-open="${esc(a.code)}">Ver</button>`}${B().ACTIVE.includes(a.status) ? `<button class="action-btn notify" type="button" data-notify-code="${esc(a.code)}">Avisar</button>` : ''}${moreButton(a.code)}</div></td></tr>`).join('') || '<tr><td colspan="7" class="empty">No hay citas con estos filtros.</td></tr>'}</tbody>
                 </table></div>
                 <div class="item-meta" style="margin-top:10px;">${list.length} cita(s)</div>
             </section>
@@ -1046,7 +1046,7 @@
             ` : ''}
             <div class="section-title" style="margin-top:16px;">Historial de citas</div>
             <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Servicio</th><th>Barbero</th><th>Estado</th><th></th></tr></thead><tbody>
-                ${s.history.map(a => `<tr><td style="text-transform:capitalize;">${esc(fmtDateTime(a))}</td><td>${esc(a.service)}</td><td>${esc(ctx.barberName(a.barber))}</td><td>${statusBadge(a.status)}</td><td><button class="action-btn approve" data-open="${a.code}">Ver</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">Sin citas.</td></tr>'}
+                ${s.history.map(a => `<tr><td style="text-transform:capitalize;">${esc(fmtDateTime(a))}</td><td>${esc(B().displayServiceNames(a.service))}</td><td>${esc(ctx.barberName(a.barber))}</td><td>${statusBadge(a.status)}</td><td><button class="action-btn approve" data-open="${a.code}">Ver</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">Sin citas.</td></tr>'}
             </tbody></table></div>
         `;
     }
@@ -1154,7 +1154,7 @@
                     if (!items.length) return '';
                     return `<div class="section-title" style="margin-top:16px; font-size:1rem;">${esc(cat)}</div><div class="grid-cards">${items.map(s => `
                         <div class="mini-card">
-                            <strong>${esc(s.name)}</strong> ${s.active ? '' : '<span class="ap-badge red">Inactivo</span>'}
+                            <strong>${esc(B().serviceDisplayName(s))}</strong> ${s.active ? '' : '<span class="ap-badge red">Inactivo</span>'}
                             <div class="item-meta" style="margin-top:6px;">${esc(s.price)} · Duración: ${B().serviceMinutes(s)} min (${esc(B().formatDuration(B().serviceMinutes(s)))})</div>
                             <div class="item-meta" style="margin-top:4px;">Con: ${esc(s.barbers && s.barbers.length ? s.barbers.map(id => ctx.barberName(id)).join(', ') : 'Todos los barberos')}</div>
                             ${ctx.isAdmin() ? `<div class="form-actions"><button class="action-btn approve" data-svc-edit="${s.id}">Editar</button><button class="action-btn pending" data-svc-toggle="${s.id}">${s.active ? 'Desactivar' : 'Activar'}</button><button class="action-btn reject" data-svc-del="${s.id}">Papelera</button></div>` : ''}
@@ -1201,6 +1201,7 @@
             <div class="section-title">${service ? 'Editar servicio' : 'Añadir servicio'}</div>
             <form id="ap-svc-form" class="form-grid">
                 <div class="form-group"><label class="form-label">Nombre</label><input class="form-input" id="sv-name" value="${esc(service?.name || '')}" required maxlength="60"></div>
+                <div class="form-group"><label class="form-label">Nombre en español</label><input class="form-input" id="sv-name-es" value="${esc(service?.nameEs || '')}" maxlength="60"></div>
                 <div class="form-group"><label class="form-label">Categoría</label><select class="form-input" id="sv-cat" required>${db.settings.serviceCategories.map(c => `<option ${service?.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
                 <div class="form-group"><label class="form-label">Precio (informativo)</label><input class="form-input" id="sv-price" value="${esc(service?.price || '')}" placeholder="$30, Desde $45 o Consultar" required></div>
                 <div class="form-group"><label class="form-label">Duración (min)</label><input class="form-input" id="sv-min" type="number" min="5" max="600" step="5" value="${esc(service?.minutes || 40)}" required></div>
@@ -1215,7 +1216,7 @@
             event.preventDefault();
             const el = modal.el;
             const payload = {
-                name: el.querySelector('#sv-name').value.trim(), category: el.querySelector('#sv-cat').value, price: el.querySelector('#sv-price').value.trim(),
+                name: el.querySelector('#sv-name').value.trim(), nameEs: el.querySelector('#sv-name-es').value.trim(), category: el.querySelector('#sv-cat').value, price: el.querySelector('#sv-price').value.trim(),
                 minutes: Number(el.querySelector('#sv-min').value), duration: el.querySelector('#sv-sub').value.trim(), description: el.querySelector('#sv-desc').value.trim(),
                 image: '', barbers: [...el.querySelectorAll('[data-sv-barber]:checked')].map(c => c.dataset.svBarber),
                 active: el.querySelector('#sv-active').checked, editedAt: new Date().toISOString()
@@ -1976,7 +1977,7 @@
         return `
             <div class="ap-transfer-card ${r.status === 'aceptada' ? 'accepted' : ''}">
                 <div>
-                    <strong>${a ? esc(a.client) : 'Cita'} · ${a ? esc(a.service) : esc(r.appointmentCode)}</strong> ${statusHtml}
+                    <strong>${a ? esc(a.client) : 'Cita'} · ${a ? esc(B().displayServiceNames(a.service)) : esc(r.appointmentCode)}</strong> ${statusHtml}
                     <div class="item-meta">${esc(r.appointmentCode)}${a ? ` · <span style="text-transform:capitalize;">${esc(fmtDateTime(a))}</span>` : ''} · De ${esc(ctx.barberName(r.fromBarber))} a ${esc(ctx.barberName(r.toBarber))}</div>
                     ${r.reason ? `<div class="item-meta">Motivo: ${esc(r.reason)}</div>` : ''}
                     <div class="item-meta">Pedida ${fmtStamp(r.createdAt)}${r.decidedAt ? ` · Resuelta ${fmtStamp(r.decidedAt)}${r.decidedBy && r.decidedBy !== 'Sistema' ? ` por ${esc(ctx.barberName(r.decidedBy))}` : r.decidedBy === 'Sistema' ? ' por el sistema' : ''}` : ''}</div>

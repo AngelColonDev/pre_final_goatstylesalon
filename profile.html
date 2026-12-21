@@ -368,7 +368,7 @@
                         ${accounts.map(account => {
                             const isActive = String(account.email || '').toLowerCase() === activeEmail;
                             return `<button type="button" class="account-switcher-item ${isActive ? 'active' : ''}" data-account-email="${esc(account.email)}" ${isActive ? 'disabled' : ''}>
-                                <span><strong>${esc(account.name || account.email)}</strong><small>${esc(account.email)}${account.lastService ? ` · ${esc(account.lastService)}` : ''}</small></span>
+                                <span><strong>${esc(account.name || account.email)}</strong><small>${esc(account.email)}${account.lastService ? ` · ${esc(B && B.displayServiceNames ? B.displayServiceNames(account.lastService) : account.lastService)}` : ''}</small></span>
                                 ${isActive ? `<span class="account-switcher-badge">${esc(t('accountSwitchActive'))}</span>` : ''}
                             </button>`;
                         }).join('')}
@@ -663,7 +663,7 @@
                     <article class="history-item">
                         <div class="history-head">
                             <div>
-                                <h3>${esc(item.service)}</h3>
+                                <h3>${esc(B && B.displayServiceNames ? B.displayServiceNames(item.service) : item.service)}</h3>
                                 <div class="history-code">${esc(t('codeWord'))} ${esc(item.code)}</div>
                             </div>
                             <span class="status-pill ${statusClass(item.status)}">${esc(B ? B.statusLabel(item.status) : item.status)}</span>

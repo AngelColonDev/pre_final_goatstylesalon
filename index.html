@@ -1652,7 +1652,7 @@
                 servicesContainer.innerHTML += `
                     <div class="service-card" onclick="openLightbox(${i})">
                         <div class="service-info">
-                            <h3>${service.name}</h3>
+                            <h3>${window.GabyData.serviceDisplayName(service, currentLang)}</h3>
                             <div class="service-details">
                                 <div class="service-price">${serviceEn(service)?.price || service.price}</div>
                                 <div class="service-duration">${window.GabyBooking.formatDuration(window.GabyBooking.serviceMinutes(service))}</div>
@@ -1899,7 +1899,10 @@
                 return `${h} hora${h === 1 ? '' : 's'}${r ? ` ${r} min` : ''}`;
             };
             const s = {
-                name: activeService?.name || fallback.name,
+                // v91: el título se pinta en el idioma activo; la comparación
+                // del VIP sigue con el nombre canónico.
+                name: activeService ? window.GabyData.serviceDisplayName(activeService, currentLang) : fallback.name,
+                canonicalName: activeService?.name || fallback.name,
                 desc: enText?.description || activeService?.description || fallback.desc,
                 price: enText?.price || activeService?.price || fallback.price,
                 duration: minutesNum > 0 ? fmtMinutes(minutesNum) : ''
@@ -1910,7 +1913,7 @@
             document.getElementById('lightbox-duration').innerText = s.duration;
             const durationRow = document.getElementById('lightbox-duration').closest('div');
             if (durationRow) durationRow.style.display = s.duration ? '' : 'none';
-            if (s.name === 'GOAT VIP Experience') {
+            if (s.canonicalName === 'GOAT VIP Experience') {
                 vipList.innerHTML = (currentLang === 'en' ? vipExperienceIncludesEn : vipExperienceIncludes).map(item => `<li>${item}</li>`).join('');
                 vipBox.hidden = false;
             } else {
@@ -1942,7 +1945,7 @@
                 if(found.status === 'APROBADA' || found.status === 'COMPLETADA') color = '#28a745';
                 if(found.status === 'RECHAZADA') color = '#dc3545';
                 result.style.color = color;
-                result.innerText = `${tr('statusLabelText')}: ${window.GabyBooking.statusLabel(found.status)} | ${found.service} | ${window.GabyBooking.relativeDay(String(found.dateTime).slice(0, 10))} ${window.GabyBooking.formatTime(String(found.dateTime).slice(11, 16))}`;
+                result.innerText = `${tr('statusLabelText')}: ${window.GabyBooking.statusLabel(found.status)} | ${window.GabyBooking.displayServiceNames(found.service)} | ${window.GabyBooking.relativeDay(String(found.dateTime).slice(0, 10))} ${window.GabyBooking.formatTime(String(found.dateTime).slice(11, 16))}`;
             } else {
                 result.style.color = '#dc3545';
                 result.innerText = tr('statusNotFound');
@@ -2072,9 +2075,15 @@
             if (!serviceSelect || !barberSelect) return;
             const keepService = serviceSelect.value;
             const keepBarber = barberSelect.value;
-            const serviceNames = db.services.filter(service => service.active).map(service => service.name);
-            serviceNames.push(window.GabyBooking.unknownCutService(db).name);
-            serviceSelect.innerHTML = `<option value="">${tr('chooseService')}</option>` + serviceNames.map(name => `<option value="${escapeText(name)}">${escapeText(name)}</option>`).join('');
+            // v91: el valor de cada opción sigue siendo el nombre canónico
+            // (es lo que se guarda en la reseña); la etiqueta se pinta en el
+            // idioma activo.
+            const serviceOptions = db.services.filter(service => service.active)
+                .map(service => ({ value: service.name, label: window.GabyData.serviceDisplayName(service, currentLang) }));
+            const unknownCut = window.GabyBooking.unknownCutService(db);
+            serviceOptions.push({ value: unknownCut.name, label: window.GabyData.serviceDisplayName(unknownCut, currentLang) });
+            const serviceNames = serviceOptions.map(option => option.value);
+            serviceSelect.innerHTML = `<option value="">${tr('chooseService')}</option>` + serviceOptions.map(option => `<option value="${escapeText(option.value)}">${escapeText(option.label)}</option>`).join('');
             barberSelect.innerHTML = `<option value="">${tr('chooseBarber')}</option>` + db.barbers.filter(barber => barber.active !== false)
                 .map(barber => `<option value="${escapeText(barber.id)}">${escapeText(barber.alias ? `${barber.name} (${barber.alias})` : barber.name)}</option>`).join('');
             if (serviceNames.includes(keepService)) serviceSelect.value = keepService;

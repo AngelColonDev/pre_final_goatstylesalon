@@ -2068,6 +2068,13 @@
      que manda en la rejilla de horarios de la reserva. Borrar de verdad
      sigue pasando por la Papelera, como en el resto del sistema: aquí
      el servicio se desactiva (deja de ofrecerse) sin borrar nada. */
+  /* v91: nombre en español (nameEs) del catálogo sembrado, por id. La
+     columna name_es de Supabase llega con la migración preparada
+     20261221170000; mientras tanto el formulario lo prellena desde esta
+     semilla y el guardado solo manda name_es cuando la columna ya existe
+     en las filas leídas (si no, PostgREST rechazaría el guardado entero). */
+  var NOMBRES_ES_SV = { 'service-1': 'Corte Clásico', 'service-2': 'Fade Premium', 'service-3': 'Corte Insignia', 'service-4': 'Niños Premium', 'service-5': 'Corte de Bebé', 'service-6': 'Iluminación Capilar', 'service-7': 'Platinado', 'service-8': 'Hidratación Capilar', 'service-9': 'Keratina', 'service-10': 'Limpieza Facial Profunda', 'service-11': 'Experiencia GOAT VIP' };
+  function nombreEsSv(s) { return (s && s.name_es != null && String(s.name_es) !== '') ? String(s.name_es) : (NOMBRES_ES_SV[s && s.id] || ''); }
   function filaNuevoServicio(valores, existentes) {
     valores = valores || {};
     var nombre = String(valores.name || '').trim();
@@ -2079,10 +2086,12 @@
     var ids = (existentes || []).map(function (s) { return String(s.id); });
     var id = base, n = 2;
     while (ids.indexOf(id) !== -1) { id = base + '-' + n; n++; }
-    return { ok: true, fila: { id: id, name: nombre, price: String(valores.price || '').trim(),
+    var fila = { id: id, name: nombre, price: String(valores.price || '').trim(),
       duration: String(valores.duration || '').trim(), description: String(valores.description || '').trim(),
       minutes: minutos, category: String(valores.category || 'Cortes').trim() || 'Cortes',
-      image_url: '', barber_ids: [], active: valores.active !== false && valores.active !== '0' && valores.active !== 0, requests: 0 } };
+      image_url: '', barber_ids: [], active: valores.active !== false && valores.active !== '0' && valores.active !== 0, requests: 0 };
+    if ((existentes || []).some(function (s) { return 'name_es' in s; })) fila.name_es = String(valores.nameEs || '').trim();
+    return { ok: true, fila: fila };
   }
   REG.register({
     id: 'servicios', icon: 'scissors', title: 'Servicios', color: '#d4af37',
@@ -2099,7 +2108,7 @@
         body: servicios.length ? servicios.map(function (s) {
           return filaUI({ lead: 'scissors', leadTone: s.active === false ? 'error' : 'ok',
             title: '<strong>' + escLocal(s.name || '') + '</strong> ' + (s.active === false ? chip('Oculto', 'error') : ''),
-            meta: escLocal(s.price || '—') + ' · Duración: ' + escLocal(s.minutes == null ? 40 : s.minutes) + ' min · ' + escLocal(s.category || 'Cortes') + (s.duration ? ' · ' + escLocal(s.duration) : ''),
+            meta: escLocal(s.price || '—') + ' · Duración: ' + escLocal(s.minutes == null ? 40 : s.minutes) + ' min · ' + escLocal(s.category || 'Cortes') + (s.duration ? ' · ' + escLocal(s.duration) : '') + (nombreEsSv(s) ? ' · Español: ' + escLocal(nombreEsSv(s)) : ''),
             actions: btn('Editar', 'data-sv-edit="' + escLocal(s.id) + '"', '', 'pencil') });
         }).join('') : vacio('scissors', 'Sin servicios registrados.') });
       function valorSv(clave) { var n = formSlot.querySelector('[data-svf="' + clave + '"]'); return n ? n.value : ''; }
@@ -2109,6 +2118,7 @@
         formSlot.innerHTML = '<div class="cs-edit-box"><p class="cs-subh">' + (esNuevo ? 'Añadir servicio' : 'Editar ' + escLocal(s.name || '')) + '</p>' +
           '<div class="cs-filters">' +
           campo('Nombre *', '<input class="cs-input" data-svf="name" value="' + escLocal(s.name || '') + '">') +
+          campo('Nombre en español', '<input class="cs-input" data-svf="nameEs" value="' + escLocal(nombreEsSv(s)) + '">', { hint: 'Se muestra cuando la app está en español (v91).' }) +
           campo('Precio', '<input class="cs-input" data-svf="price" value="' + escLocal(s.price || '') + '" placeholder="$35">') +
           campo('Duración (min) *', '<input class="cs-input" data-svf="minutes" type="number" min="5" max="600" value="' + escLocal(s.minutes == null ? 40 : s.minutes) + '">', { hint: 'Entre 5 y 600. Es el paso de la rejilla de horarios al reservar este servicio.' }) +
           campo('Categoría', '<input class="cs-input" data-svf="category" value="' + escLocal(s.category || 'Cortes') + '">') +
@@ -2124,7 +2134,7 @@
         try { formSlot.scrollIntoView({ block: 'nearest' }); } catch (eS) {}
       }
       async function guardarFormSv(editar, boton) {
-        var valores = { name: valorSv('name'), price: valorSv('price'), minutes: valorSv('minutes'), category: valorSv('category'),
+        var valores = { name: valorSv('name'), nameEs: valorSv('nameEs'), price: valorSv('price'), minutes: valorSv('minutes'), category: valorSv('category'),
           duration: valorSv('duration'), description: valorSv('description'), active: valorSv('active') === '1' };
         if (!editar) {
           var r = filaNuevoServicio(valores, servicios);
@@ -2145,11 +2155,14 @@
         if (!valores.name.trim()) { api.toast('El nombre del servicio es obligatorio.', 'error', 8000); return; }
         var patch = { name: valores.name.trim(), price: valores.price.trim(), minutes: minutosE, category: valores.category.trim() || 'Cortes',
           duration: valores.duration.trim(), description: valores.description.trim(), active: valores.active };
+        // v91: name_es solo si la columna ya existe en la fila leída.
+        if ('name_es' in editar) patch.name_es = valores.nameEs.trim();
         var okE = await api.confirm({ title: 'Guardar ' + (editar.name || ''), confirmText: 'Guardar cambios',
           body: 'Precio ' + (patch.price || '—') + ' · Duración ' + patch.minutes + ' min' + (patch.active ? '' : ' · queda OCULTO en la reserva') + '. La nueva duración cambia los espacios que la reserva ofrece para este servicio.' });
         if (!okE) return;
         await conCarga(boton, async function () {
           var antes = { name: editar.name, price: editar.price, minutes: editar.minutes, category: editar.category, active: editar.active };
+          if ('name_es' in editar) antes.name_es = editar.name_es;
           await api.update('services', patch, [['id', editar.id]]);
           await auditRico(api, 'servicios.editar', 'services', editar.id, antes, patch);
           api.toast('Servicio actualizado.', 'ok');
@@ -2501,7 +2514,7 @@
       var proximas = citas.filter(function (a) { return a.date_time && new Date(a.date_time).getTime() >= ahora && esActiva(a); }).slice(0, 10);
       function tarjetaCita(a) {
         return '<div class="cs-ss-card"><strong>' + escLocal(api.fmtHora(a.date_time)) + '</strong> · ' + escLocal(a.client_name || '') +
-          '<br><span class="cs-muted">' + escLocal(a.service || '') + ' · ' + escLocal(a.code || '') + ' · ' + escLocal(String(a.status || '')) + '</span></div>';
+          '<br><span class="cs-muted">' + escLocal(window.goatServicioEs ? window.goatServicioEs(a.service || '') : (a.service || '')) + ' · ' + escLocal(a.code || '') + ' · ' + escLocal(String(a.status || '')) + '</span></div>';
       }
       cuerpo.innerHTML =
         '<div class="cs-ss-lock">' + ic('lock') + ' Capa de solo lectura activa: ningún botón dentro de esta vista hace cambios.</div>' +

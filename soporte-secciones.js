@@ -1483,7 +1483,7 @@
                   '<div class="cs-support-strip">Modo soporte · ' + E(p.nombre || p.email) + ' (solo lectura)</div>' +
                   '<div class="cs-dialog-body"><p><small>Esto NO es la sesión real de esta persona: es una vista de solo lectura para ayudarle.</small></p>' +
                   '<h4>Sus citas</h4>' + (citas.length ? '<table class="cs-table"><thead><tr><th>Cliente</th><th>Servicio</th><th>Estado</th><th>Fecha</th></tr></thead><tbody>' +
-                    citas.map(function (c) { return '<tr><td>' + E(c.client_name || '') + '</td><td>' + E(c.service || '') + '</td><td>' + E(c.status || '') + '</td><td>' + (c.date_time ? api.fmtFechaHora(c.date_time) : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p>Sin citas.</p>') +
+                    citas.map(function (c) { return '<tr><td>' + E(c.client_name || '') + '</td><td>' + E(window.goatServicioEs ? window.goatServicioEs(c.service || '') : (c.service || '')) + '</td><td>' + E(c.status || '') + '</td><td>' + (c.date_time ? api.fmtFechaHora(c.date_time) : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p>Sin citas.</p>') +
                   '<h4>Sus notificaciones</h4>' + (notifs.length ? '<div class="cs-list">' + notifs.map(function (n) {
                     return filaUI({ lead: 'bell', leadTone: 'gray', title: E(n.title), body: E(n.body), meta: api.fmtFechaHora(n.created_at) });
                   }).join('') + '</div>' : '<p>Sin notificaciones.</p>') +

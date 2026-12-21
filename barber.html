@@ -511,7 +511,9 @@
             const reviewCardsHtml = reviewStats.reviews.map(review => {
                             const photo = review.clientPhoto || '';
                             const safePhoto = /^(https?:\/\/|data:image\/(png|jpe?g|webp|gif);base64,)/i.test(photo) ? photo : '';
-                            const serviceLabel = String(review.service || '').split(' + ').map(name => name.trim()).filter(name => name && name !== 'No sé cómo se llama el recorte').join(' + ');
+                            // v91: como reviewServiceLabel del motor — se omite el
+                            // «no sé el recorte» y el resto se pinta en el idioma activo.
+                            const serviceLabel = window.GabyData.displayServiceString(String(review.service || '').split(' + ').map(name => name.trim()).filter(name => name && name !== 'No sé cómo se llama el recorte').join(' + '), currentLang());
                             const sent = review.createdAt ? new Date(review.createdAt) : null;
                             const when = sent && !Number.isNaN(sent.getTime()) ? sent.toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' })
                                 : review.serviceDate ? new Date(`${review.serviceDate}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }) : t('dateNotRecorded');

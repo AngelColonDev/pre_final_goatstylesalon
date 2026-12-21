@@ -226,7 +226,29 @@
 
     function findServices(names, state) {
         const services = (state || db()).services;
-        return (names || []).map(name => (isUnknownCut(name) ? unknownCutService(state) : services.find(service => service.name === name))).filter(Boolean);
+        // v91: también casa por el nombre en español — las citas y reseñas
+        // guardadas antes de la v91 traen textos como «Hidratación Capilar»
+        // (entonces era el `name` del servicio) y deben seguir resolviendo
+        // al mismo servicio del catálogo.
+        return (names || []).map(name => (isUnknownCut(name) ? unknownCutService(state) : services.find(service => service.name === name || (service.nameEs && service.nameEs === name)))).filter(Boolean);
+    }
+
+    // v91 · Nombre visible de un servicio en el idioma activo de la app
+    // (delegado al resolvedor único de shared-data.js). El valor interno
+    // (service.name, el que se guarda en las citas) nunca cambia.
+    function serviceDisplayName(service) {
+        if (!service) return '';
+        if (window.GabyData && window.GabyData.serviceDisplayName) return window.GabyData.serviceDisplayName(service, lang());
+        return lang() === 'es' ? (service.nameEs || service.name || '') : (service.name || service.nameEs || '');
+    }
+
+    // v91 · Traduce para mostrar el texto de servicios de una cita o reseña
+    // ya guardada («A + B»), casando cada parte con el catálogo por cualquiera
+    // de los dos nombres. El dato guardado no se reescribe.
+    function displayServiceNames(text, state) {
+        const services = (state || db()).services;
+        if (window.GabyData && window.GabyData.displayServiceString) return window.GabyData.displayServiceString(text, lang(), services);
+        return String(text || '');
     }
 
     function appointmentServiceNames(appointment) {
@@ -531,7 +553,7 @@
     function describe(appointment) {
         const key = String(appointment.dateTime).slice(0, 10);
         const time = String(appointment.dateTime).slice(11, 16);
-        return `${appointment.service} · ${formatDate(key)} a las ${formatTime(time)}`;
+        return `${displayServiceNames(appointment.service)} · ${formatDate(key)} a las ${formatTime(time)}`;
     }
 
     function pushHistory(appointment, action, by, detail) {
@@ -1492,9 +1514,10 @@
     }
 
     // Servicio que se muestra en una resena publica: se omite si el cliente no sabia el nombre del recorte.
+    // v91: el nombre se pinta en el idioma activo, casando el texto guardado con el catálogo.
     function reviewServiceLabel(review) {
         const names = String(review.service || '').split(' + ').map(n => n.trim()).filter(n => n && !isUnknownCut(n));
-        return names.join(' + ');
+        return displayServiceNames(names.join(' + '));
     }
 
     // Resenas anteriores al permiso de publicacion: se dejaron con el formulario viejo (sin cita ni permiso)
@@ -1592,7 +1615,7 @@
         ACTIVE, STATUS_LABELS, DAY_NAMES, BLOCKED_MESSAGE, SHOP_HOURS, CLOSED_MESSAGE, isShopOpen, shopHoursFor, shopHoursSummary, UNKNOWN_CUT, isUnknownCut, unknownCutService,
         toMin, fromMin, dateKey, parseKey, parseLocal, addDays,
         formatTime, formatDate, formatDuration, relativeDay, statusLabel,
-        serviceMinutes, totalMinutes, priceLabel, findServices, appointmentServiceNames, appointmentDuration,
+        serviceMinutes, totalMinutes, priceLabel, findServices, serviceDisplayName, displayServiceNames, appointmentServiceNames, appointmentDuration,
         barberOffers, barbersForServices, weeklySchedule, scheduleSummary, blocksFor, dayWindow,
         getSlots, intervalFree, nextAvailable, availableDates,
         clientAppointments, clientStats, noShowLevel, activeBlock, blockClient, unblockClient, transferClient, transferAppointment,
