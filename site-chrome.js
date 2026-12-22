@@ -436,7 +436,7 @@
         // tickets. Se carga en todas las páginas públicas, como notifications.js.
         if (!window.GabySuperAdmin && !document.querySelector('script[data-gaby-super-admin]')) {
             const superAdmin = document.createElement('script');
-            superAdmin.src = `${SCRIPT_BASE}super-admin.js?v=20261220c`;
+            superAdmin.src = `${SCRIPT_BASE}super-admin.js?v=97`;
             superAdmin.defer = true;
             superAdmin.dataset.gabySuperAdmin = '1';
             document.head.appendChild(superAdmin);
@@ -445,7 +445,7 @@
         // cuando una versión está lista; nada se recarga sin el toque del usuario.
         if (!window.GabyAppUpdate && !document.querySelector('script[data-gaby-app-update]')) {
             const updateScript = document.createElement('script');
-            updateScript.src = `${SCRIPT_BASE}app-update.js?v=20261222a`;
+            updateScript.src = `${SCRIPT_BASE}app-update.js?v=97`;
             updateScript.defer = true;
             updateScript.dataset.gabyAppUpdate = '1';
             document.head.appendChild(updateScript);
