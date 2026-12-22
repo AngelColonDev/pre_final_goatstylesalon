@@ -14,9 +14,23 @@ jobs:
       - name: Extract v93 and clean up
         run: |
           python3 - <<'PY'
-          import zipfile
+          import zipfile, os
           with zipfile.ZipFile('goat-v93-site.zip') as z:
-            z.extractall('.')
+              print('\n'.join(z.namelist()))
+              for info in z.infolist():
+                  name = info.filename
+                  if name == '.git' or name.startswith('.git/') or name.startswith('__MACOSX/'):
+                      continue
+                  if name.endswith('/'):
+                      continue
+                  target = os.path.normpath(os.path.join('.', name))
+                  if target == '.' or target.startswith('..'):
+                      continue
+                  if os.path.isdir(target):
+                      continue
+                  os.makedirs(os.path.dirname(target) or '.', exist_ok=True)
+                  with z.open(info) as src, open(target, 'wb') as dst:
+                      dst.write(src.read())
           PY
           rm -f goat-v93-site.zip booksy-reviews.js
           rm -rf .github/workflows/deploy-v93.yml
