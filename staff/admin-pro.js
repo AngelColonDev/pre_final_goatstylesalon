@@ -39,8 +39,15 @@
     // Cada panel es de un barbero (gabriel, darialex o wilo): cada uno ve solo
     // sus propias citas, aunque sea administrador general. Una cita transferida
     // aparece en la lista del barbero nuevo, no en la del anterior.
+    // El alcance sale del PROPIO panel (su rol), NUNCA de la colección
+    // cargada: antes se exigía que el barbero existiera en db.barbers, y el
+    // panel de Miguel — todavía sin registro en la base — caía en «no es
+    // barbero», así que scopedAppointments le devolvía TODAS las citas
+    // (bug del 2026-12-22: «las citas de Gaby le aparecen a Miguel»). Todo
+    // panel con rol es el panel de ESE barbero; la vista global del negocio
+    // es el Centro de Soporte, no estas secciones.
     function isBarberRole(ctx) {
-        return (ctx.getDb().barbers || []).some(b => b.id === ctx.config.role);
+        return Boolean(ctx.config && ctx.config.role);
     }
 
     // Identidad canónica del barbero del panel (2026-12-16): el rol del panel
@@ -82,7 +89,7 @@
 
     function scopedAppointments(ctx) {
         const list = alive(ctx.getDb().appointments || []);
-        return isBarberRole(ctx) ? list.filter(item => item.barber === ctx.config.role) : list;
+        return isBarberRole(ctx) ? list.filter(item => item.barber === dbBarberId(ctx)) : list;
     }
 
     function scopedClients(ctx) {
@@ -546,7 +553,8 @@
     function scopedTransferRequests(ctx) {
         const list = ctx.getDb().transferRequests || [];
         if (!isBarberRole(ctx)) return list;
-        return list.filter(r => r.fromBarber === ctx.config.role || r.toBarber === ctx.config.role);
+        const mine = dbBarberId(ctx);
+        return list.filter(r => r.fromBarber === mine || r.toBarber === mine);
     }
 
     function incomingTransferRequests(ctx) {
@@ -806,7 +814,7 @@
     function renderCalendar(ctx) {
         const db = ctx.getDb();
         if (!ui.calDate) ui.calDate = today();
-        const barberFilter = isBarberRole(ctx) ? ctx.config.role : ui.calBarber;
+        const barberFilter = isBarberRole(ctx) ? dbBarberId(ctx) : ui.calBarber;
         const list = scopedAppointments(ctx).filter(a => barberFilter === 'all' || a.barber === barberFilter);
         const base = B().parseKey(ui.calDate);
         const monday = B().addDays(base, -((base.getDay() + 6) % 7));
@@ -2131,11 +2139,18 @@
     // ---------------------------------------------------------------------
     function renderSettings(ctx) {
         const db = ctx.getDb();
-        const me = db.barbers.find(b => b.id === ctx.config.role) || db.barbers[0];
+        // El perfil es el del barbero DEL PANEL (su id canónico), jamás el
+        // de otro: antes el respaldo era barbers[0] y el panel de un barbero
+        // aún sin registro (Miguel) enseñaba — y al guardar escribía — los
+        // datos de Gabriel (bug del 2026-12-22: «tampoco se guardan los
+        // datos»). Sin registro no hay formulario: aviso honesto y nada se
+        // guarda en el barbero equivocado.
+        const me = db.barbers.find(b => b.id === dbBarberId(ctx)) || null;
         const biz = db.settings.business;
         content().innerHTML = `
             <section class="card">
                 <div class="section-title">Mi perfil público</div>
+                ${me ? `
                 <form id="cfg-me" class="form-grid">
                     <div class="form-group"><label class="form-label">Nombre</label><input class="form-input" id="me-name" value="${esc(me.name)}" required></div>
                     <div class="form-group"><label class="form-label">Alias</label><input class="form-input" id="me-alias" value="${esc(me.alias)}"></div>
@@ -2146,6 +2161,9 @@
                     <div class="form-group full"><label class="form-label">Descripción</label><textarea class="form-input" id="me-bio" rows="3">${esc(me.bio || '')}</textarea></div>
                     <div class="form-group full"><div class="item-meta">Tu horario se cambia en <button type="button" class="action-btn approve" data-go="schedule">Horarios</button>.</div><button class="btn btn-primary" type="submit">Guardar mi perfil</button></div>
                 </form>
+                ` : `
+                <div class="empty">Tu registro de barbero todavía no existe en el sistema, así que este panel aún no tiene un perfil que editar. Cuando el administrador general cree tu registro, aquí podrás cambiar tu nombre, teléfono, especialidades, redes y descripción.</div>
+                `}
             </section>
             ${ctx.isAdmin() ? `
             <section class="card" style="margin-top:18px;">
@@ -2165,12 +2183,13 @@
             </section>` : ''}
         `;
         bindCommon(ctx);
-        content().querySelector('#cfg-me').addEventListener('submit', event => {
+        const meForm = content().querySelector('#cfg-me');
+        if (meForm) meForm.addEventListener('submit', event => {
             event.preventDefault();
             const v = id => content().querySelector(id).value.trim();
             ctx.commit(s => {
                 const b = s.barbers.find(x => x.id === me.id);
-                Object.assign(b, { name: v('#me-name'), alias: v('#me-alias'), phone: v('#me-phone'), bio: v('#me-bio'), specialty: v('#me-spec').split(',').map(x => x.trim()).filter(Boolean), socials: { instagram: v('#me-ig'), facebook: v('#me-fb') } });
+                if (b) Object.assign(b, { name: v('#me-name'), alias: v('#me-alias'), phone: v('#me-phone'), bio: v('#me-bio'), specialty: v('#me-spec').split(',').map(x => x.trim()).filter(Boolean), socials: { instagram: v('#me-ig'), facebook: v('#me-fb') } });
             }, { success: 'Perfil guardado.', error: 'No se pudo guardar el perfil.' });
         });
         content().querySelector('#cfg-biz')?.addEventListener('submit', event => {

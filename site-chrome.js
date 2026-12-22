@@ -441,6 +441,15 @@
             superAdmin.dataset.gabySuperAdmin = '1';
             document.head.appendChild(superAdmin);
         }
+        // Autoactualización avisada (v96): popup «Hay una versión nueva de la app»
+        // cuando una versión está lista; nada se recarga sin el toque del usuario.
+        if (!window.GabyAppUpdate && !document.querySelector('script[data-gaby-app-update]')) {
+            const updateScript = document.createElement('script');
+            updateScript.src = `${SCRIPT_BASE}app-update.js?v=20261222a`;
+            updateScript.defer = true;
+            updateScript.dataset.gabyAppUpdate = '1';
+            document.head.appendChild(updateScript);
+        }
         // Campana, recordatorios y push (notifications.js). Las páginas de avisos ya lo cargan directo.
         if (!window.GabyNotifications && !document.querySelector('script[data-gaby-notifications]')) {
             const script = document.createElement('script');

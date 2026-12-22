@@ -419,7 +419,16 @@
             const savedBarber = saved.find(barber => barber.id === defaultBarber.id);
             // Datos que el dueño actualizó (versión 2): reemplazan una sola vez lo guardado antes;
             // después se respetan los cambios hechos en el panel.
-            const update = savedBarber && savedBarber.profileVersion !== PROFILE_VERSION
+            // La migración v2 es SOLO para estados locales viejos: su marca
+            // (profileVersion) no existe en la base de datos ni la devuelve
+            // fromRow, así que en modo nube cada descarga la perdía y la
+            // migración se re-disparaba en CADA lectura, pisando con la
+            // semilla el nombre, las especialidades y la bio que el barbero
+            // acababa de guardar en «Mi perfil público» (bug del 2026-12-22:
+            // «tampoco se guardan los datos»). En la nube manda el servidor:
+            // lo que el barbero guardó y subió es lo que se lee, aquí y en
+            // su página pública.
+            const update = !cloudMode() && savedBarber && savedBarber.profileVersion !== PROFILE_VERSION
                 ? Object.fromEntries((PROFILE_UPDATES[defaultBarber.id] || []).map(field => [field, defaultBarber[field]]))
                 : {};
             const legacy = savedBarber ? {
