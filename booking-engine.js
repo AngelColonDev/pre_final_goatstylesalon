@@ -307,7 +307,9 @@
     // ---------------------------------------------------------------------
     // Horario de la barbería, igual para todos los barberos (0 = domingo). null = cerrado.
     // Martes a jueves 8 AM – 6 PM, viernes 8 AM – 8 PM y sábado 7 AM – 5 PM. Domingo y lunes cerrado.
-    // Ninguna cita (en línea ni manual) puede quedar fuera de este horario.
+    // Es el horario POR DEFECTO y el respaldo: desde la v98 manda el horario
+    // guardado de cada barbero (su entrada y su salida, también fuera de este
+    // horario); el del local solo gobierna a quien no ha guardado el suyo.
     const SHOP_HOURS = [null, null, { open: '08:00', close: '18:00' }, { open: '08:00', close: '18:00' }, { open: '08:00', close: '18:00' }, { open: '08:00', close: '20:00' }, { open: '07:00', close: '17:00' }];
     const CLOSED_MESSAGE = 'La barbería está cerrada los domingos y lunes. Abrimos martes a jueves de 8:00 AM a 6:00 PM, viernes de 8:00 AM a 8:00 PM y sábado de 7:00 AM a 5:00 PM.';
     const CLOSED_MESSAGE_EN = 'The barbershop is closed on Sundays and Mondays. We are open Tuesday to Thursday from 8:00 AM to 6:00 PM, Friday from 8:00 AM to 8:00 PM and Saturday from 7:00 AM to 5:00 PM.';
@@ -359,17 +361,25 @@
     }
 
     // Ventana de trabajo del dia o null si no trabaja.
+    // v98 (2026-12-22, regla del dueño): la ventana es la del BARBERO, sin
+    // cruzar con el horario del local. Si él pone su salida a las 20:00 un
+    // día que el local cierra a las 18:00, su ventana llega a las 20:00 y
+    // getSlots ofrece espacios hasta que la cita completa quepa antes de
+    // las 20:00; y si entra antes de la apertura, hay espacios desde su
+    // entrada. El horario del local solo entra como respaldo dentro de la
+    // semana ya normalizada (shared-data.js): quien no ha guardado horario
+    // propio trae la semana del local, con sus días de cierre en «off», así
+    // que para él esta ventana sigue siendo exactamente la del local.
     function dayWindow(barber, key, state) {
         const date = parseKey(key);
         const weekday = date.getDay();
         const day = weeklySchedule(barber)[weekday];
-        const shopHours = SHOP_HOURS[weekday];
-        if (!shopHours || !day || day.off) return null;
+        if (!day || day.off) return null;
         const blocks = blocksFor(barber.id, key, state);
         if (blocks.some(block => block.allDay)) return null;
-        const start = Math.max(toMin(day.start), toMin(shopHours.open));
-        const end = Math.min(toMin(day.end), toMin(shopHours.close));
-        if (end <= start) return null;
+        const start = toMin(day.start);
+        const end = toMin(day.end);
+        if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
         const busy = (day.breaks || []).map(br => ({ start: toMin(br.start), end: toMin(br.end), label: br.label || 'Descanso' }));
         blocks.forEach(block => busy.push({ start: toMin(block.startTime), end: toMin(block.endTime), label: block.reason || 'Bloqueado' }));
         return { start, end, busy };
@@ -480,11 +490,17 @@
 
     function availableDates(barberId, duration, state, excludeCode) {
         const rules = settings(state).booking;
+        const s = state || db();
+        const barber = s.barbers.find(item => item.id === barberId);
         const today = new Date();
         const days = [];
         for (let i = 0; i <= (Number(rules.maxAdvanceDays) || 30); i += 1) {
             const key = dateKey(addDays(today, i));
-            days.push({ key, closed: !isShopOpen(key), count: getSlots(barberId, key, duration, { state, excludeCode }).length });
+            // v98: «cerrado» solo si el local cierra ese día Y este barbero
+            // no puso horario propio; si el barbero atiende ese día, el día
+            // se ofrece aunque el local esté cerrado.
+            const closed = !isShopOpen(key) && !(barber && dayWindow(barber, key, s));
+            days.push({ key, closed, count: getSlots(barberId, key, duration, { state, excludeCode }).length });
         }
         return days;
     }
@@ -629,10 +645,19 @@
         const barber = s.barbers.find(item => item.id === barberId);
         if (!barber || barber.active === false) return 'Ese barbero no está disponible.';
         if (!services.every(service => barberOffers(barber, service))) return `${barber.alias || barber.name} no ofrece uno de los servicios escogidos.`;
-        if (!date || !isShopOpen(date)) return lang() === 'en' ? CLOSED_MESSAGE_EN : CLOSED_MESSAGE;
-        const hours = shopHoursFor(date);
-        if (!time || toMin(time) < toMin(hours.open) || toMin(time) + totalMinutes(services) > toMin(hours.close)) {
-            return `Ese horario está fuera del horario de la barbería. Ese día abrimos de ${formatTime(hours.open)} a ${formatTime(hours.close)}.`;
+        // v98: manda la ventana DEL BARBERO (su horario guardado; el del
+        // local es solo el respaldo de quien no ha guardado el suyo, y su
+        // semana normalizada ya lo trae). Un barbero puede atender fuera
+        // del horario del local — y hasta un día que el local cierra — si
+        // así lo puso en su horario; la cita completa tiene que caber en
+        // SU ventana.
+        const win = date ? dayWindow(barber, date, s) : null;
+        if (!win) {
+            if (!date || !isShopOpen(date)) return lang() === 'en' ? CLOSED_MESSAGE_EN : CLOSED_MESSAGE;
+            return `${barber.alias || barber.name} no atiende ese día.`;
+        }
+        if (!time || toMin(time) < win.start || toMin(time) + totalMinutes(services) > win.end) {
+            return `Ese horario está fuera del horario de ${barber.alias || barber.name}. Ese día atiende de ${formatTime(fromMin(win.start))} a ${formatTime(fromMin(win.end))}.`;
         }
         if (!staff && clientId) {
             if (activeBlock(clientId, s)) return lang() === 'en' ? BLOCKED_MESSAGE_EN : BLOCKED_MESSAGE;

@@ -1254,7 +1254,7 @@
         content().innerHTML = `
             <section class="card">
                 <div class="section-title-row"><div class="section-title">Horario semanal</div>${ctx.isAdmin() ? `<select class="form-input" id="ap-sch-barber" style="max-width:260px;">${barberOptions(ctx, barber.id, false)}</select>` : ''}</div>
-                <div class="item-meta" style="margin-bottom:10px;">Los clientes solo ven horas dentro de este horario y del horario de apertura de la barbería. Resumen público: <strong>${esc(B().scheduleSummary(barber))}</strong></div>
+                <div class="item-meta" style="margin-bottom:10px;">Los clientes solo ven horas dentro de este horario. Tu entrada y tu salida mandan: puedes atender antes de que abra la barbería o después de que cierre, y la reserva ofrecerá espacios hasta que la cita completa quepa en tu día. Resumen público: <strong>${esc(B().scheduleSummary(barber))}</strong></div>
                 <form id="ap-week-form"><div class="table-wrap"><table class="ap-week-table">
                     <thead><tr><th>Día</th><th>Disponible</th><th>Entrada</th><th>Salida</th><th>Descansos (almuerzo, etc.)</th></tr></thead>
                     <tbody>${order.map(d => {

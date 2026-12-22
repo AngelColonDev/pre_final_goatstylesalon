@@ -13,27 +13,36 @@
     // sincronización lo sube a barbers.weekly_schedule), pero getState()
     // normaliza — y vuelve a guardar — el estado en CADA lectura, así
     // que lo guardado se perdía al instante y en todos los dispositivos.
-    // Ahora el horario guardado de cada barbero MANDA, recortado a la
-    // ventana de la barbería: puede entrar más tarde y salir más
-    // temprano que el local (ej. 10:00–15:00, y el resto del día queda
-    // bloqueado para él porque la ventana de reserva sale de aquí),
-    // nunca fuera del horario del local. Los días que el local cierra
-    // quedan libres, y sin dato guardado (o con horas inválidas) se usa
-    // el horario del local, como antes.
+    // La v94 respetó lo guardado RECORTADO a la ventana de la barbería.
+    //
+    // v98 (2026-12-22, regla nueva del dueño, la misma mañana): el
+    // barbero controla su entrada Y su salida, también FUERA del horario
+    // del local — «si el barbero coloca que sale a las ocho de la noche
+    // un día que se sale a las seis, pues obviamente deben haber más
+    // horarios hasta las ocho de la noche». Desde la v98 el horario
+    // guardado de cada barbero MANDA TAL CUAL: su entrada, su salida y
+    // su día libre valen aunque queden antes de la apertura, después del
+    // cierre o en un día que el local cierra. El horario de la barbería
+    // queda SOLO como respaldo para el día en que el barbero no tenga un
+    // horario guardado válido (instalación nueva, barbero recién creado
+    // o dato dañado). Los descansos se recortan a la ventana DEL BARBERO.
     function applyShopHours(week) {
         const validTime = value => /^\d{2}:\d{2}$/.test(value || '');
+        const cleanBreaks = (saved, start, end) => (Array.isArray(saved.breaks) ? saved.breaks : [])
+            .filter(br => br && validTime(br.start) && validTime(br.end) && br.start >= start && br.end <= end && br.start < br.end)
+            .map(br => ({ start: br.start, end: br.end, label: br.label || 'Descanso' }));
         return SHOP_HOURS.map((hours, day) => {
             const saved = (Array.isArray(week) && week[day]) || {};
+            const hasSaved = validTime(saved.start) && validTime(saved.end) && saved.start < saved.end;
+            if (hasSaved || saved.off === true) {
+                // Horario guardado: manda el del barbero, sin recorte al local.
+                const start = validTime(saved.start) ? saved.start : '08:00';
+                const end = validTime(saved.end) ? saved.end : '18:00';
+                return { off: saved.off === true, start, end, breaks: hasSaved ? cleanBreaks(saved, start, end) : [] };
+            }
+            // Sin horario guardado válido ese día: respaldo = horario del local.
             if (!hours) return { off: true, start: '08:00', end: '18:00', breaks: [] };
-            let start = validTime(saved.start) ? saved.start : hours.open;
-            let end = validTime(saved.end) ? saved.end : hours.close;
-            if (start < hours.open) start = hours.open;
-            if (end > hours.close) end = hours.close;
-            if (start >= end) { start = hours.open; end = hours.close; }
-            const breaks = (Array.isArray(saved.breaks) ? saved.breaks : [])
-                .filter(br => br && validTime(br.start) && validTime(br.end) && br.start >= start && br.end <= end && br.start < br.end)
-                .map(br => ({ start: br.start, end: br.end, label: br.label || 'Descanso' }));
-            return { off: saved.off === true, start, end, breaks };
+            return { off: false, start: hours.open, end: hours.close, breaks: cleanBreaks(saved, hours.open, hours.close) };
         });
     }
 

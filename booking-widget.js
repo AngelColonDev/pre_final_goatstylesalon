@@ -796,8 +796,13 @@
             const barber = db.barbers.find(b => b.id === view.barberId);
             const days = B().availableDates(view.barberId, duration(), db);
             if (!view.date) view.date = (days.find(d => d.count) || days[0]).key;
-            const closedDay = !B().isShopOpen(view.date);
-            const slots = closedDay ? [] : B().getSlots(view.barberId, view.date, duration());
+            // v98: los espacios salen SIEMPRE de getSlots — la ventana del
+            // barbero manda, también fuera del horario del local y en días
+            // que el local cierra si él puso horario. El aviso de «barbería
+            // cerrada» solo sale cuando el local cierra ese día Y este
+            // barbero no atiende (sin ventana suya no hay nada que ofrecer).
+            const slots = B().getSlots(view.barberId, view.date, duration());
+            const closedDay = !slots.length && !B().isShopOpen(view.date) && !(barber && B().dayWindow(barber, view.date, db));
             // v92 (corrección del dueño a la v91, 2026-12-21): los
             // «Horarios recomendados» son los de la REJILLA POR DURACIÓN —
             // los que avanzan desde la apertura de duración en duración
