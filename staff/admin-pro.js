@@ -1251,10 +1251,17 @@
         const week = B().weeklySchedule(barber);
         const blocks = db.timeBlocks.filter(bl => (bl.barberId === barber.id || bl.barberId === 'all') && (bl.endDate || bl.startDate) >= today()).sort((a, b) => a.startDate.localeCompare(b.startDate));
         const order = [1, 2, 3, 4, 5, 6, 0];
+        // v99: días específicos guardados (desde hoy) y la entrada que
+        // manda HOY según el resolvedor único (override → semana).
+        const todayKey = today();
+        const overrides = Object.entries(barber.scheduleOverrides || {})
+            .filter(([key]) => key >= todayKey)
+            .sort((a, b) => a[0].localeCompare(b[0]));
+        const dayEntry = B().daySchedule(barber, todayKey);
         content().innerHTML = `
             <section class="card">
                 <div class="section-title-row"><div class="section-title">Horario semanal</div>${ctx.isAdmin() ? `<select class="form-input" id="ap-sch-barber" style="max-width:260px;">${barberOptions(ctx, barber.id, false)}</select>` : ''}</div>
-                <div class="item-meta" style="margin-bottom:10px;">Los clientes solo ven horas dentro de este horario. Tu entrada y tu salida mandan: puedes atender antes de que abra la barbería o después de que cierre, y la reserva ofrecerá espacios hasta que la cita completa quepa en tu día. Resumen público: <strong>${esc(B().scheduleSummary(barber))}</strong></div>
+                <div class="item-meta" style="margin-bottom:10px;">Los clientes solo ven horas dentro de este horario. Tu entrada y tu salida mandan: puedes atender antes de que abra la barbería o después de que cierre, y la reserva ofrecerá espacios hasta que la cita completa quepa en tu día. Este horario se repite TODAS las semanas; para cambiar un solo día sin tocar los demás, usa «Día específico» aquí abajo. Resumen público: <strong>${esc(B().scheduleSummary(barber))}</strong></div>
                 <form id="ap-week-form"><div class="table-wrap"><table class="ap-week-table">
                     <thead><tr><th>Día</th><th>Disponible</th><th>Entrada</th><th>Salida</th><th>Descansos (almuerzo, etc.)</th></tr></thead>
                     <tbody>${order.map(d => {
@@ -1268,6 +1275,21 @@
                 </table></div>
                 <div class="item-meta" style="margin:8px 0;">Descansos: escribe rangos separados por coma, ej. <code>12:00-13:00 Almuerzo, 16:00-16:15 Pausa</code>.</div>
                 <button class="btn btn-primary" type="submit">Guardar horario</button></form>
+            </section>
+            <section class="card" style="margin-top:18px;">
+                <div class="section-title">Día específico</div>
+                <div class="item-meta" style="margin-bottom:10px;">¿Solo cambia UN día? Escoge la fecha exacta: ese día manda sobre tu horario semanal, sin tocar los demás días ni las otras semanas. Si ese día no atiendes, desmarca «Atiende ese día» y quedará cerrado solo en esa fecha.</div>
+                <form id="ap-day-form" class="form-grid">
+                    <div class="form-group"><label class="form-label">Fecha</label><input class="form-input" type="date" id="od-date" min="${todayKey}" value="${todayKey}" required></div>
+                    <div class="form-group"><label class="form-label">Disponible</label><label class="ap-checks" style="display:block;"><label><input type="checkbox" id="od-on" ${dayEntry.off ? '' : 'checked'}>Atiende ese día</label></label></div>
+                    <div class="form-group"><label class="form-label">Entrada</label><input class="form-input" type="time" id="od-start" value="${dayEntry.start || '08:00'}"></div>
+                    <div class="form-group"><label class="form-label">Salida</label><input class="form-input" type="time" id="od-end" value="${dayEntry.end || '18:00'}"></div>
+                    <div class="form-group full"><label class="form-label">Descansos (almuerzo, etc.)</label><input class="form-input" id="od-breaks" value="${esc((dayEntry.breaks || []).map(b => `${b.start}-${b.end}${b.label ? ` ${b.label}` : ''}`).join(', '))}" placeholder="12:00-13:00 Almuerzo"></div>
+                    <div class="form-group full"><button class="btn btn-primary" type="submit">Guardar día específico</button></div>
+                </form>
+                <div class="table-wrap" style="margin-top:12px;"><table><thead><tr><th>Fecha</th><th>Horario</th><th></th></tr></thead><tbody>
+                    ${overrides.map(([key, entry]) => `<tr><td>${esc(B().formatDate(key, { weekday: 'long', day: 'numeric', month: 'long' }))}</td><td>${entry.off ? 'Cerrado' : `${B().formatTime(entry.start)} – ${B().formatTime(entry.end)}`}</td><td><button class="action-btn reject" data-del-override="${key}">Quitar</button></td></tr>`).join('') || '<tr><td colspan="3" class="empty">Sin días específicos próximos.</td></tr>'}
+                </tbody></table></div>
             </section>
             <section class="card" style="margin-top:18px;">
                 <div class="section-title">Bloquear horarios</div>
@@ -1313,6 +1335,48 @@
                 target.schedule = B().scheduleSummary(target);
             }, { success: 'Horario guardado.', error: 'No se pudo guardar el horario.' });
         });
+        // v99: editor de día específico. Al cambiar la fecha, el formulario
+        // se rellena con lo que manda ese día según el resolvedor único
+        // (daySchedule: el override si existe; si no, la semana). Guardar
+        // toca SOLO scheduleOverrides[fecha]: la semana no se mueve, y
+        // guardar la semana tampoco toca los días específicos.
+        const fillDayForm = key => {
+            const entry = B().daySchedule(barber, key);
+            const el = content();
+            el.querySelector('#od-on').checked = !entry.off;
+            el.querySelector('#od-start').value = entry.start || '08:00';
+            el.querySelector('#od-end').value = entry.end || '18:00';
+            el.querySelector('#od-breaks').value = (entry.breaks || []).map(b => `${b.start}-${b.end}${b.label ? ` ${b.label}` : ''}`).join(', ');
+        };
+        content().querySelector('#od-date').addEventListener('change', e => { if (e.target.value) fillDayForm(e.target.value); });
+        content().querySelector('#ap-day-form').addEventListener('submit', async event => {
+            event.preventDefault();
+            const el = content();
+            const date = el.querySelector('#od-date').value;
+            if (!date) return window.GabyData.toast('Escoge la fecha del día específico.', 'warning');
+            if (date < todayKey) return window.GabyData.toast('Esa fecha ya pasó; escoge un día de hoy en adelante.', 'warning');
+            let error = '';
+            const breaks = el.querySelector('#od-breaks').value.split(',').map(t => t.trim()).filter(Boolean).map(t => {
+                const m = t.match(/^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})\s*(.*)$/);
+                if (!m) { error = 'Revisa los descansos (formato 12:00-13:00 Almuerzo).'; return null; }
+                return { start: m[1].padStart(5, '0'), end: m[2].padStart(5, '0'), label: m[3] || 'Descanso' };
+            }).filter(Boolean);
+            const on = el.querySelector('#od-on').checked;
+            const start = el.querySelector('#od-start').value;
+            const end = el.querySelector('#od-end').value;
+            if (on && start >= end) error = 'La salida debe ser después de la entrada.';
+            if (error) return window.GabyData.toast(error, 'warning');
+            await ctx.commit(s => {
+                const target = s.barbers.find(b => b.id === barber.id);
+                target.scheduleOverrides = { ...(target.scheduleOverrides || {}), [date]: { off: !on, start, end, breaks } };
+            }, { success: 'Día específico guardado.', error: 'No se pudo guardar el día específico.' });
+        });
+        content().querySelectorAll('[data-del-override]').forEach(b => b.addEventListener('click', () => ctx.commit(s => {
+            const target = s.barbers.find(x => x.id === barber.id);
+            const next = { ...(target.scheduleOverrides || {}) };
+            delete next[b.dataset.delOverride];
+            target.scheduleOverrides = next;
+        }, { success: 'Día específico quitado.', error: 'No se pudo quitar.' })));
         content().querySelector('#ap-block-time').addEventListener('submit', async event => {
             event.preventDefault();
             const el = content();

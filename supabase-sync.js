@@ -220,7 +220,9 @@
             return item;
         };
     }
-    extendFields('barbers', [['weeklySchedule', 'weekly_schedule', null]]);
+    // v99: junto a la semana viaja el horario por días específicos
+    // (scheduleOverrides ↔ schedule_overrides, objeto "YYYY-MM-DD" → día).
+    extendFields('barbers', [['weeklySchedule', 'weekly_schedule', null], ['scheduleOverrides', 'schedule_overrides', {}]]);
     extendFields('reviews', [['clientPhoto', 'client_photo', '']]);
     extendFields('services', [['minutes', 'minutes', 40], ['category', 'category', 'Cortes'], ['image', 'image_url', ''], ['barbers', 'barber_ids', []]]);
     extendFields('clients', [['status', 'status', 'Activo'], ['address', 'address', ''], ['altPhones', 'alt_phones', []], ['lastModifiedAt', 'last_modified_at', null]]);

@@ -360,6 +360,41 @@
             (block.barberId === barberId || block.barberId === 'all') && key >= block.startDate && key <= (block.endDate || block.startDate));
     }
 
+    // EL resolvedor de un día concreto (v99, 2026-12-22 — orden del
+    // dueño): devuelve la entrada de horario que manda en la fecha
+    // `key` ("YYYY-MM-DD") para este barbero. Precedencia:
+    //   1. el horario de ESE DÍA ESPECÍFICO (scheduleOverrides[key]) si
+    //      el barbero lo guardó — manda solo en esa fecha;
+    //   2. la entrada semanal de ese día de semana (weeklySchedule);
+    //   3. dentro de la semana ya normalizada (shared-data.js) va el
+    //      respaldo del local para quien no ha guardado la suya.
+    // Lo usan dayWindow (y con él getSlots, durationGrid, availableDates
+    // y validateBooking) y el panel «Horarios y bloqueos», que rellena el
+    // editor de día específico con lo que este resolvedor devuelve: una
+    // sola verdad para la reserva y para el panel. Un override con
+    // off=true cierra SOLO esa fecha aunque la semana atienda ese día.
+    // La limpieza fina del dato guardado vive en shared-data.js
+    // (normalizeScheduleOverrides); aquí solo se valida la forma antes
+    // de usarla, igual que dayWindow ya validaba la semana.
+    function daySchedule(barber, key) {
+        const overrides = (barber && barber.scheduleOverrides && typeof barber.scheduleOverrides === 'object' && !Array.isArray(barber.scheduleOverrides))
+            ? barber.scheduleOverrides : {};
+        const raw = overrides[key];
+        if (raw && typeof raw === 'object') {
+            if (raw.off === true) return { off: true, start: raw.start, end: raw.end, breaks: [] };
+            const start = toMin(raw.start);
+            const end = toMin(raw.end);
+            if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
+                const breaks = (Array.isArray(raw.breaks) ? raw.breaks : [])
+                    .filter(br => br && Number.isFinite(toMin(br.start)) && Number.isFinite(toMin(br.end)) && toMin(br.start) >= start && toMin(br.end) <= end && toMin(br.start) < toMin(br.end))
+                    .map(br => ({ start: br.start, end: br.end, label: br.label || 'Descanso' }));
+                return { off: false, start: raw.start, end: raw.end, breaks };
+            }
+            // Override con horas inválidas: se ignora y manda la semana.
+        }
+        return weeklySchedule(barber)[parseKey(key).getDay()];
+    }
+
     // Ventana de trabajo del dia o null si no trabaja.
     // v98 (2026-12-22, regla del dueño): la ventana es la del BARBERO, sin
     // cruzar con el horario del local. Si él pone su salida a las 20:00 un
@@ -370,10 +405,10 @@
     // semana ya normalizada (shared-data.js): quien no ha guardado horario
     // propio trae la semana del local, con sus días de cierre en «off», así
     // que para él esta ventana sigue siendo exactamente la del local.
+    // v99: la entrada del día sale del resolvedor daySchedule — un horario
+    // de día específico manda sobre la semana SOLO en su fecha.
     function dayWindow(barber, key, state) {
-        const date = parseKey(key);
-        const weekday = date.getDay();
-        const day = weeklySchedule(barber)[weekday];
+        const day = daySchedule(barber, key);
         if (!day || day.off) return null;
         const blocks = blocksFor(barber.id, key, state);
         if (blocks.some(block => block.allDay)) return null;
@@ -1660,7 +1695,7 @@
         toMin, fromMin, dateKey, parseKey, parseLocal, addDays,
         formatTime, formatDate, formatDuration, relativeDay, statusLabel,
         serviceMinutes, totalMinutes, priceLabel, findServices, serviceDisplayName, displayServiceNames, appointmentServiceNames, appointmentDuration,
-        barberOffers, barbersForServices, weeklySchedule, scheduleSummary, blocksFor, dayWindow,
+        barberOffers, barbersForServices, weeklySchedule, scheduleSummary, blocksFor, dayWindow, daySchedule,
         getSlots, durationGrid, intervalFree, nextAvailable, availableDates,
         clientAppointments, clientStats, noShowLevel, activeBlock, blockClient, unblockClient, transferClient, transferAppointment,
         requestTransfer, respondTransfer, pendingTransferRequest, acceptedTransferRequest, transferStatusFor, incomingTransferRequests, outgoingTransferRequests,

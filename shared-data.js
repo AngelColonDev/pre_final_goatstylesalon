@@ -46,6 +46,59 @@
         });
     }
 
+    // Horario de UN DÍA ESPECÍFICO (v99, 2026-12-22 — orden del dueño, el
+    // mismo día de la apertura): «si él lo que quiere es entrar ESTE
+    // martes a las nueve, le pone todos los martes a las nueve. Yo
+    // necesito que pueda escoger qué día específico quiere… y que
+    // también tenga la opción de ponerlo todos los martes». Nace
+    // barbers.schedule_overrides: un objeto con llaves "YYYY-MM-DD" y la
+    // MISMA forma de día que una entrada de la semana
+    // ({off, start, end, breaks}). Un override manda SOLO en su fecha;
+    // la semana queda intacta y sigue mandando en las demás fechas.
+    //
+    // La limpieza de cada entrada replica la de applyShopHours (lo
+    // guardado manda tal cual, también fuera del horario del local; los
+    // descansos se recortan a la ventana DEL DÍA). Una entrada sin horas
+    // válidas se descarta — nunca se inventa un horario — y una llave que
+    // no sea una fecha real también. Como en la v94, esta normalización
+    // corre en CADA lectura del estado: si pisara los overrides con la
+    // semilla o con la semana, el guardado del panel se perdería al
+    // instante en todos los dispositivos; por eso lo que baja del
+    // servidor (schedule_overrides, vía la vista barbers_public o la
+    // tabla) se conserva entero, aquí y en la página pública.
+    function normalizeDayEntry(saved) {
+        if (!saved || typeof saved !== 'object') return null;
+        const validTime = value => /^\d{2}:\d{2}$/.test(value || '');
+        if (saved.off === true) {
+            return {
+                off: true,
+                start: validTime(saved.start) ? saved.start : '08:00',
+                end: validTime(saved.end) ? saved.end : '18:00',
+                breaks: []
+            };
+        }
+        const hasSaved = validTime(saved.start) && validTime(saved.end) && saved.start < saved.end;
+        if (!hasSaved) return null;
+        const breaks = (Array.isArray(saved.breaks) ? saved.breaks : [])
+            .filter(br => br && validTime(br.start) && validTime(br.end) && br.start >= saved.start && br.end <= saved.end && br.start < br.end)
+            .map(br => ({ start: br.start, end: br.end, label: br.label || 'Descanso' }));
+        return { off: false, start: saved.start, end: saved.end, breaks };
+    }
+
+    function normalizeScheduleOverrides(map) {
+        if (!map || typeof map !== 'object' || Array.isArray(map)) return {};
+        const out = {};
+        Object.keys(map).forEach(key => {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return;
+            const [y, m, d] = key.split('-').map(Number);
+            const probe = new Date(y, m - 1, d);
+            if (probe.getFullYear() !== y || probe.getMonth() !== m - 1 || probe.getDate() !== d) return;
+            const entry = normalizeDayEntry(map[key]);
+            if (entry) out[key] = entry;
+        });
+        return out;
+    }
+
     const STORAGE_KEY = 'gs_crm';
 
     const defaultState = {
@@ -475,6 +528,10 @@
                 gallery: (savedBarber && Array.isArray(savedBarber.gallery) && savedBarber.gallery.length) ? savedBarber.gallery : defaultBarber.gallery,
                 certifications: (savedBarber && Array.isArray(savedBarber.certifications) && savedBarber.certifications.length) ? savedBarber.certifications : defaultBarber.certifications,
                 weeklySchedule: applyShopHours(savedBarber?.weeklySchedule || defaultBarber.weeklySchedule),
+                // v99: los horarios de días específicos también son del
+                // barbero y se conservan tal cual (ver
+                // normalizeScheduleOverrides); la semilla no trae ninguno.
+                scheduleOverrides: normalizeScheduleOverrides(savedBarber?.scheduleOverrides),
                 // El texto del horario también es del barbero (v94): al
                 // guardar su semana el panel lo reemplaza por el resumen
                 // de SU horario, y el Centro lo puede editar. Antes se
@@ -490,6 +547,7 @@
             .map(barber => ({
                 ...barber,
                 weeklySchedule: applyShopHours(barber.weeklySchedule),
+                scheduleOverrides: normalizeScheduleOverrides(barber.scheduleOverrides),
                 schedule: barber.schedule || SCHEDULE_TEXT,
                 certifications: (barber.certifications || []).map(cert => ({ id: cert.id, name: cert.name }))
             }));
