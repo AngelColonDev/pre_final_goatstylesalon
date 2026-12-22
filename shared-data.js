@@ -3,13 +3,37 @@
     const SHOP_HOURS = [null, null, { open: '08:00', close: '18:00' }, { open: '08:00', close: '18:00' }, { open: '08:00', close: '18:00' }, { open: '08:00', close: '20:00' }, { open: '07:00', close: '17:00' }];
     const SCHEDULE_TEXT = 'Martes a jueves 8:00 AM – 6:00 PM · Viernes 8:00 AM – 8:00 PM · Sábado 7:00 AM – 5:00 PM · Domingo y lunes cerrado';
 
-    // Ajusta un horario semanal al de la barbería y conserva los descansos que estén dentro.
+    // Horario semanal de UN barbero (v94, 2026-12-22 — arreglo del dueño:
+    // «en Horarios y bloqueos, cuando le das a guardar un horario se
+    // restablece, no se guarda»). CAUSA RAÍZ del restablecimiento: la
+    // versión anterior de esta función PISABA en cada lectura del estado
+    // la entrada, la salida y el día libre guardados por el barbero con
+    // el horario de la barbería, conservando solo los descansos. El
+    // guardado en sí funcionaba (el panel escribe weeklySchedule y la
+    // sincronización lo sube a barbers.weekly_schedule), pero getState()
+    // normaliza — y vuelve a guardar — el estado en CADA lectura, así
+    // que lo guardado se perdía al instante y en todos los dispositivos.
+    // Ahora el horario guardado de cada barbero MANDA, recortado a la
+    // ventana de la barbería: puede entrar más tarde y salir más
+    // temprano que el local (ej. 10:00–15:00, y el resto del día queda
+    // bloqueado para él porque la ventana de reserva sale de aquí),
+    // nunca fuera del horario del local. Los días que el local cierra
+    // quedan libres, y sin dato guardado (o con horas inválidas) se usa
+    // el horario del local, como antes.
     function applyShopHours(week) {
+        const validTime = value => /^\d{2}:\d{2}$/.test(value || '');
         return SHOP_HOURS.map((hours, day) => {
             const saved = (Array.isArray(week) && week[day]) || {};
             if (!hours) return { off: true, start: '08:00', end: '18:00', breaks: [] };
-            const breaks = (saved.breaks || []).filter(br => br.start >= hours.open && br.end <= hours.close);
-            return { off: false, start: hours.open, end: hours.close, breaks };
+            let start = validTime(saved.start) ? saved.start : hours.open;
+            let end = validTime(saved.end) ? saved.end : hours.close;
+            if (start < hours.open) start = hours.open;
+            if (end > hours.close) end = hours.close;
+            if (start >= end) { start = hours.open; end = hours.close; }
+            const breaks = (Array.isArray(saved.breaks) ? saved.breaks : [])
+                .filter(br => br && validTime(br.start) && validTime(br.end) && br.start >= start && br.end <= end && br.start < br.end)
+                .map(br => ({ start: br.start, end: br.end, label: br.label || 'Descanso' }));
+            return { off: saved.off === true, start, end, breaks };
         });
     }
 
@@ -433,7 +457,12 @@
                 gallery: (savedBarber && Array.isArray(savedBarber.gallery) && savedBarber.gallery.length) ? savedBarber.gallery : defaultBarber.gallery,
                 certifications: (savedBarber && Array.isArray(savedBarber.certifications) && savedBarber.certifications.length) ? savedBarber.certifications : defaultBarber.certifications,
                 weeklySchedule: applyShopHours(savedBarber?.weeklySchedule || defaultBarber.weeklySchedule),
-                schedule: SCHEDULE_TEXT,
+                // El texto del horario también es del barbero (v94): al
+                // guardar su semana el panel lo reemplaza por el resumen
+                // de SU horario, y el Centro lo puede editar. Antes se
+                // pisaba siempre con el texto del local, igual que la
+                // semana. La semilla solo rellena si no hay nada guardado.
+                schedule: (savedBarber && savedBarber.schedule) || SCHEDULE_TEXT,
                 beforeAfter: savedBarber?.beforeAfter || defaultBarber.beforeAfter
             };
         });
@@ -443,7 +472,7 @@
             .map(barber => ({
                 ...barber,
                 weeklySchedule: applyShopHours(barber.weeklySchedule),
-                schedule: SCHEDULE_TEXT,
+                schedule: barber.schedule || SCHEDULE_TEXT,
                 certifications: (barber.certifications || []).map(cert => ({ id: cert.id, name: cert.name }))
             }));
         return [...mergedDefaults, ...extraBarbers];
