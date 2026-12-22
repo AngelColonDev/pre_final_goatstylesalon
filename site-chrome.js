@@ -31,7 +31,7 @@
             footerAbout: 'Cortes, color, tratamientos y una experiencia VIP diseñada para que cada visita se sienta especial.',
             footerNews: 'Noticias de la barbería', footerSupport: 'Contacto y soporte', legal: 'Legal', cookiePrefs: 'Preferencias de cookies',
             development: 'Desarrollo', weAccept: 'Aceptamos:', rights: 'Todos los derechos reservados.',
-            terms: 'Términos y Condiciones', privacy: 'Política de Privacidad', cookies: 'Política de Cookies', bookingPolicy: 'Política de Reservaciones', notices: 'Avisos legales', notifications: 'Notificaciones',
+            terms: 'Términos y Condiciones', privacy: 'Política de Privacidad', cookies: 'Política de Cookies', bookingPolicy: 'Política de Reservaciones', notices: 'Avisos legales', notifications: 'Notificaciones', changeLanguage: 'Cambiar idioma',
             cash: 'Efectivo', visaMc: 'Visa y Mastercard',
             mainMenu: 'Menú principal', backShort: 'Volver', openingHours: 'Horario'
         },
@@ -42,7 +42,7 @@
             footerAbout: 'Cuts, color, treatments and a VIP experience designed to make every visit feel special.',
             footerNews: 'Barbershop news', footerSupport: 'Contact and support', legal: 'Legal', cookiePrefs: 'Cookie preferences',
             development: 'Development', weAccept: 'We accept:', rights: 'All rights reserved.',
-            terms: 'Terms and Conditions', privacy: 'Privacy Policy', cookies: 'Cookie Policy', bookingPolicy: 'Booking Policy', notices: 'Legal notices', notifications: 'Notifications',
+            terms: 'Terms and Conditions', privacy: 'Privacy Policy', cookies: 'Cookie Policy', bookingPolicy: 'Booking Policy', notices: 'Legal notices', notifications: 'Notifications', changeLanguage: 'Change language',
             cash: 'Cash', visaMc: 'Visa and Mastercard',
             mainMenu: 'Main menu', backShort: 'Back', openingHours: 'Opening hours'
         }
@@ -112,6 +112,10 @@
             @media (max-width: 1400px) { .site-header { padding: 1.1rem 1.5rem; gap: 1.25rem; } .site-header-links { gap: 1.1rem; } }
             .site-header-icon { width: 38px; height: 38px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(212,175,55,.35); color: #d4af37; text-decoration: none; }
             .site-header-icon:hover { background: #d4af37; color: #111; }
+            /* Botón de idioma con la bandera del idioma activo (v92): igual al del index (.flag-btn). */
+            .site-lang-toggle { padding: 0; overflow: hidden; cursor: pointer; background: transparent; }
+            .site-lang-toggle img { width: 100%; height: 100%; object-fit: cover; display: block; }
+            .site-lang-toggle:hover { background: transparent; }
             .site-header-bell { position: relative; }
             .site-bell-badge { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: #d4af37; color: #111; font-size: .65rem; font-weight: 800; line-height: 18px; text-align: center; display: none; }
             .site-bell-badge.show { display: inline-block; }
@@ -223,6 +227,7 @@
                 </ul>
             </nav>
             <div class="site-header-actions">
+                <button type="button" class="site-header-icon site-lang-toggle" data-lang-toggle title="${t('changeLanguage')}" aria-label="${t('changeLanguage')}"><img src="${FLAGS[LANG]}" alt=""></button>
                 <a class="site-header-icon site-header-bell" href="notificaciones.html" title="${t('notifications')}" aria-label="${t('notifications')}"><i class="fas fa-bell"></i><span class="site-bell-badge" data-bell-badge hidden></span></a>
                 <a class="site-header-icon" href="settings.html" title="${t('settings')}" aria-label="${t('settings')}"><i class="fas fa-gear"></i></a>
                 <a class="site-header-cta" href="booking.html"><i class="fas fa-calendar-check"></i>${t('bookNow')}</a>
@@ -243,6 +248,7 @@
                 <img src="${LOGO}" alt="">
                 <span>GOAT STYLE SALÓN</span>
             </a>
+            <button type="button" class="site-mobilebar-btn site-lang-toggle" data-lang-toggle aria-label="${t('changeLanguage')}"><img src="${FLAGS[LANG]}" alt=""></button>
             <a class="site-mobilebar-btn site-header-bell" href="notificaciones.html" aria-label="${t('notifications')}"><i class="fas fa-bell"></i><span class="site-bell-badge" data-bell-badge hidden></span></a>
             <a class="site-mobilebar-btn" href="index.html" aria-label="${t('home')}"><i class="fas fa-house"></i></a>
         `;
@@ -315,6 +321,27 @@
             // Cada página traduce sus textos al cargar; si cambió el idioma se vuelve a abrir.
             if (lang !== current) window.location.reload();
         }));
+    }
+
+    // Botón de la bandera (v92, orden del dueño): el encabezado compartido y
+    // la barra móvil llevan el mismo botón de idioma del index — muestra la
+    // bandera del idioma activo y con un toque cambia es↔en. Se guarda con
+    // el mecanismo de siempre (updateState → settings.defaultLanguage) y se
+    // recarga la página: los textos de este archivo y los contenidos que
+    // cada página dibuja al cargar nacen en el idioma guardado, así que la
+    // recarga es la forma honesta de reaplicarlo todo (el mismo patrón de
+    // la ventana de idioma de la primera visita).
+    function toggleSiteLanguage() {
+        if (!window.GabyData) return;
+        const next = LANG === 'es' ? 'en' : 'es';
+        window.GabyData.updateState(state => { state.settings.defaultLanguage = next; });
+        window.location.reload();
+    }
+
+    function wireLangToggle() {
+        document.querySelectorAll('[data-lang-toggle]').forEach(button => {
+            button.addEventListener('click', toggleSiteLanguage);
+        });
     }
 
     // Si este navegador tiene una cita próxima, la pestaña "Cita" pasa a decir "Mi cita".
@@ -428,6 +455,7 @@
         injectStyles();
         renderHeader();
         renderMobileBar();
+        wireLangToggle();
         renderFooters();
         updateBookingTab();
         askLanguage();

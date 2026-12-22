@@ -448,6 +448,25 @@
         return slots;
     }
 
+    // La rejilla por duración de un día: las horas de inicio que salen de
+    // avanzar desde la apertura de la ventana del barbero de duración en
+    // duración (40 min → 8:00, 8:40, 9:20…). Son las candidatas «de rejilla»
+    // de getSlots; los demás espacios libres que getSlots ofrece (los que
+    // nacen justo cuando termina otra cita o el almuerzo) NO están aquí.
+    // La usa el paso 3 de la reserva (v92) para separar los «Horarios
+    // recomendados» (los de la rejilla) de los que sobran («Más horarios»).
+    function durationGrid(barberId, key, duration, state) {
+        const s = state || db();
+        const barber = s.barbers.find(item => item.id === barberId);
+        if (!barber || barber.active === false) return [];
+        const win = dayWindow(barber, key, s);
+        if (!win) return [];
+        const minutes = Number(duration) || DEFAULT_MINUTES;
+        const grid = [];
+        for (let start = win.start; start + minutes <= win.end; start += minutes) grid.push(fromMin(start));
+        return grid;
+    }
+
     function nextAvailable(barberId, duration, state) {
         const rules = settings(state).booking;
         const today = new Date();
@@ -1617,7 +1636,7 @@
         formatTime, formatDate, formatDuration, relativeDay, statusLabel,
         serviceMinutes, totalMinutes, priceLabel, findServices, serviceDisplayName, displayServiceNames, appointmentServiceNames, appointmentDuration,
         barberOffers, barbersForServices, weeklySchedule, scheduleSummary, blocksFor, dayWindow,
-        getSlots, intervalFree, nextAvailable, availableDates,
+        getSlots, durationGrid, intervalFree, nextAvailable, availableDates,
         clientAppointments, clientStats, noShowLevel, activeBlock, blockClient, unblockClient, transferClient, transferAppointment,
         requestTransfer, respondTransfer, pendingTransferRequest, acceptedTransferRequest, transferStatusFor, incomingTransferRequests, outgoingTransferRequests,
         validateBooking, createAppointment, cancelAppointment, rescheduleAppointment, setStatus, hoursUntil, matchClientByName, lookupByCode,

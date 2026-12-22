@@ -804,7 +804,7 @@
                 <aside class="sidebar">
                     <div class="brand-block">
                         <img class="brand-logo" src="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png" alt="Logo GOAT Style Salón">
-                        <h1>${config.role === 'darialex' ? 'Darialex Style' : 'Goat Style Salón'}</h1>
+                        <h1>${config.role === 'darialex' ? 'Darialex Style' : config.role === 'miguel' ? 'Miguelo Style' : config.role === 'bombe' ? 'Bombe Style' : 'Goat Style Salón'}</h1>
                         <p>${config.title}</p>
                     </div>
                     <nav class="side-nav" aria-label="Menú del panel">
@@ -902,13 +902,15 @@
     }
 
     // PR #17 (A): un solo botón "Todos los paneles" que abre un selector con
-    // los 3 paneles. Antes eran 3 botones siempre visibles en el pie del menú.
+    // los 5 paneles. Antes eran 3 botones siempre visibles en el pie del menú.
     // Cada panel es una página distinta y valida su propia sesión al entrar,
     // así que el login por barbero no cambia.
     const PANELS = [
         { folder: 'gaby', label: 'Panel de Gaby', role: 'gabriel', note: 'Gabriel Andrés Ortiz (Gaby) · Administrador general' },
         { folder: 'darialex', label: 'Panel de Darialex', role: 'darialex', note: 'Darialex Rivera Aponte (Tazmania)' },
-        { folder: 'wilo', label: 'Panel de Wilo', role: 'wilo', note: 'Wilo' }
+        { folder: 'wilo', label: 'Panel de Wilo', role: 'wilo', note: 'Wilo' },
+        { folder: 'bombe', label: 'Panel de Bombe', role: 'bombe', note: 'Ángel Yadiel Berríos Maldonado (Bombe)' },
+        { folder: 'miguel', label: 'Panel de Miguelo', role: 'miguel', note: 'Miguel A. Robles Bernardi (Miguelo)' }
     ];
 
     function openPanelsSelector() {

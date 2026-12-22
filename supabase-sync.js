@@ -839,7 +839,7 @@
             await signOut();
             throw withMessage(new Error('not staff'), 'Esta cuenta no pertenece al personal.');
         }
-        const carpeta = { gabriel: 'gaby', darialex: 'darialex', wilo: 'wilo' }[result.staffRole.barber_id];
+        const carpeta = { gabriel: 'gaby', darialex: 'darialex', wilo: 'wilo', bombe: 'bombe', miguel: 'miguel' }[result.staffRole.barber_id];
         // v89: un barbero SIN carpeta propia (los que el súper admin añada
         // desde el Centro de Soporte) entra por el panel genérico, que
         // lee su id de la URL y valida la sesión contra ese id. Antes el

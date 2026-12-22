@@ -798,18 +798,24 @@
             if (!view.date) view.date = (days.find(d => d.count) || days[0]).key;
             const closedDay = !B().isShopOpen(view.date);
             const slots = closedDay ? [] : B().getSlots(view.barberId, view.date, duration());
-            // v91 (orden de Ángel): ya no se enseña toda la rejilla de golpe.
-            // Visibles primero, los «Horarios recomendados»: los espacios
-            // libres que caen en punto o y media (:00/:30). El resto — los
-            // desplazados :20/:40 que crea el paso por duración de la v88 —
-            // va a la lista desplegable «Más horarios». Si un día no tuviera
-            // ningún espacio en :00/:30, se enseñan visibles los primeros 4
-            // libres, para que la sección nunca quede vacía. Solo cambia la
-            // PRESENTACIÓN: la disponibilidad es la de siempre (getSlots ya
-            // devuelve únicamente espacios libres).
-            const onTheHalf = time => B().toMin(time) % 30 === 0;
-            let recommended = slots.filter(onTheHalf);
-            let moreSlots = slots.filter(time => !onTheHalf(time));
+            // v92 (corrección del dueño a la v91, 2026-12-21): los
+            // «Horarios recomendados» son los de la REJILLA POR DURACIÓN —
+            // los que avanzan desde la apertura de duración en duración
+            // (40 min → 8:00, 8:40, 9:20…), como se veían antes de la v91 —
+            // y van TODOS visibles como botones, sin tope. Los que sobran
+            // (los libres que nacen cuando termina otra cita o el almuerzo,
+            // ej. 8:30 o 13:00) van a la lista desplegable «Más horarios».
+            // La v91 recomendaba los de en
+            // punto/y media (:00/:30); el dueño lo revirtió el mismo día:
+            // recomendados = los de la rejilla por duración, y a la
+            // desplegable van los que sobran. Respaldo de la v91: si la
+            // rejilla no deja ningún espacio libre, se enseñan visibles los
+            // primeros 4 libres, para que la sección nunca quede vacía.
+            // Solo cambia la PRESENTACIÓN: la disponibilidad es la de
+            // siempre (getSlots ya devuelve únicamente espacios libres).
+            const grid = new Set(B().durationGrid(view.barberId, view.date, duration()));
+            let recommended = slots.filter(time => grid.has(time));
+            let moreSlots = slots.filter(time => !grid.has(time));
             if (!recommended.length && slots.length) {
                 recommended = slots.slice(0, 4);
                 moreSlots = slots.slice(4);
