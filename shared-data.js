@@ -839,6 +839,33 @@
         return removed;
     }
 
+    // v106: la purga de ARRANQUE va con condición de presión. Podar en
+    // cada carga sin mirar sería peor que la enfermedad: el historial
+    // local del perfil del cliente (gs_my_appointments_history) es el
+    // respaldo diseñado cuando la RPC no responde, y las marcas de
+    // leído son del aparato — en un teléfono sano no hay nada que curar
+    // y no se toca nada. La sonda intenta guardar 8 KB y borrarlos al
+    // instante: si cabe, el almacenamiento respira (el token de sesión
+    // y los guardados normales tienen sitio) y no se poda; si la sonda
+    // revienta por cuota, el teléfono SÍ está lleno y se poda antes de
+    // que el login tropiece. Las podas de saveState, del adaptador de
+    // Auth y del inicio de cloudLogin no cambian: esas ya nacen de un
+    // fallo real o de un login en curso.
+    const BOOT_PROBE_KEY = '__gs_quota_probe__';
+    function pruneAtBootIfStorageFull() {
+        let probeError = null;
+        try {
+            localStorage.setItem(BOOT_PROBE_KEY, 'x'.repeat(8192));
+            localStorage.removeItem(BOOT_PROBE_KEY);
+            return false;
+        } catch (error) {
+            probeError = error;
+        }
+        try { localStorage.removeItem(BOOT_PROBE_KEY); } catch (_) { /* la sonda no dejó nada */ }
+        if (isQuotaError(probeError)) { pruneLocalStorageForQuota(); return true; }
+        return false;
+    }
+
     function saveState(state, options) {
         // Solo lo pide pull() en sus refrescos: si lo descargado no
         // cambia nada, no se reescribe el almacenamiento ni se dispara
@@ -1068,11 +1095,13 @@
     }
 
     // v106 (2026-12-24): PURGA DE ARRANQUE — al cargar shared-data.js se
-    // podan las claves prescindibles una vez, para que el login encuentre
-    // espacio libre sin que nadie tenga que borrar datos a mano. Va en
-    // try/catch total: si el almacenamiento ni siquiera responde, la
-    // carga continúa igual (el estado caerá a memoria en saveState).
-    try { pruneLocalStorageForQuota(); } catch (_) { /* la purga jamás rompe la carga */ }
+    // comprueba si el almacenamiento está lleno (sonda de 8 KB) y SOLO
+    // si lo está se podan las claves prescindibles, para que el login
+    // encuentre espacio libre sin que nadie tenga que borrar datos a
+    // mano y sin tocar los respaldos locales en los teléfonos sanos.
+    // Va en try/catch total: si el almacenamiento ni siquiera responde,
+    // la carga continúa igual (el estado caerá a memoria en saveState).
+    try { pruneAtBootIfStorageFull(); } catch (_) { /* la purga jamás rompe la carga */ }
 
     // v106 (2026-12-24): la purga de arriba deja de ser solo de emergencia
     // dentro de saveState y pasa a ser una pieza reutilizable del sistema
