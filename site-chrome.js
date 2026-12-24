@@ -447,7 +447,7 @@
         // cuando una versión está lista; nada se recarga sin el toque del usuario.
         if (!window.GabyAppUpdate && !document.querySelector('script[data-gaby-app-update]')) {
             const updateScript = document.createElement('script');
-            updateScript.src = `${SCRIPT_BASE}app-update.js?v=105`;
+            updateScript.src = `${SCRIPT_BASE}app-update.js?v=106`;
             updateScript.defer = true;
             updateScript.dataset.gabyAppUpdate = '1';
             document.head.appendChild(updateScript);

@@ -18,6 +18,53 @@
     let clientPromise = null;
     let applyingRemote = false;
 
+    // ---------------------------------------------------------------------
+    // v106 (2026-12-24): almacenamiento de Auth que NUNCA tumba el login.
+    // CAUSA PROBADA (24 Dec, iPhone del dueño): con la cuota de
+    // localStorage llena, el setItem con el que supabase-js guarda el
+    // token de sesión dentro de signInWithPassword lanzaba
+    // QuotaExceededError y el login moría ANTES del pull, con el mensaje
+    // genérico «No se pudo iniciar sesión.» — la v105 protegió
+    // saveState(), pero este guardado es de la librería y quedaba fuera.
+    // Este adaptador se le pasa a createClient como auth.storage:
+    //   - setItem: intenta localStorage; si falla, ejecuta la purga de
+    //     claves prescindibles de shared-data.js y reintenta; si aun así
+    //     no cabe, el valor vive en un mapa EN MEMORIA (la sesión dura
+    //     mientras la app esté abierta). NUNCA lanza.
+    //   - getItem: el mapa en memoria manda si la clave cayó ahí; si
+    //     no, localStorage.
+    //   - removeItem: borra de ambos sitios.
+    // ---------------------------------------------------------------------
+    const authMemoryStore = new Map();
+    const resilientAuthStorage = {
+        getItem(key) {
+            if (authMemoryStore.has(key)) return authMemoryStore.get(key);
+            try { return localStorage.getItem(key); } catch (_) { return null; }
+        },
+        setItem(key, value) {
+            try {
+                localStorage.setItem(key, value);
+                authMemoryStore.delete(key);
+                return;
+            } catch (firstError) { /* cuota llena u otro fallo: se purga y se reintenta */ }
+            try {
+                if (window.GabyData && typeof window.GabyData.pruneExpendableStorage === 'function') {
+                    window.GabyData.pruneExpendableStorage();
+                }
+            } catch (_) { /* la purga tampoco puede tumbar el guardado */ }
+            try {
+                localStorage.setItem(key, value);
+                authMemoryStore.delete(key);
+                return;
+            } catch (secondError) { /* sigue sin caber: la sesión vive en memoria */ }
+            authMemoryStore.set(key, value);
+        },
+        removeItem(key) {
+            authMemoryStore.delete(key);
+            try { localStorage.removeItem(key); } catch (_) { /* nada que borrar */ }
+        }
+    };
+
     function loadLibrary() {
         if (window.supabase && window.supabase.createClient) return Promise.resolve();
         return new Promise((resolve, reject) => {
@@ -33,7 +80,7 @@
         if (!enabled) return Promise.resolve(null);
         if (!clientPromise) {
             clientPromise = loadLibrary().then(() => window.supabase.createClient(config.url, config.anonKey, {
-                auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+                auth: { storage: resilientAuthStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
             }));
         }
         return clientPromise;

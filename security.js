@@ -228,6 +228,16 @@
     }
 
     async function cloudLogin(mail, password) {
+        // v106 (2026-12-24): antes de que Auth intente guardar el token de
+        // sesión, se libera el espacio prescindible del almacenamiento —
+        // la app se cura sola de la cuota llena y nadie tiene que borrar
+        // ni reinstalar nada. Con guarda total: si la purga no está o
+        // falla, el login continúa como siempre.
+        try {
+            if (window.GabyData && typeof window.GabyData.pruneExpendableStorage === 'function') {
+                window.GabyData.pruneExpendableStorage();
+            }
+        } catch (_) { /* la purga jamás puede tumbar el login */ }
         // DIAG v103-diag (SOLO PREVIA): pasoDiag marca en qué paso va el login
         // para que, si falla, el formulario muestre el error real en vez del
         // mensaje genérico. No cambia ninguna decisión del flujo.

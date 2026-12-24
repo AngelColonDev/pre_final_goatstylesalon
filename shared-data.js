@@ -1067,6 +1067,24 @@
         };
     }
 
+    // v106 (2026-12-24): PURGA DE ARRANQUE — al cargar shared-data.js se
+    // podan las claves prescindibles una vez, para que el login encuentre
+    // espacio libre sin que nadie tenga que borrar datos a mano. Va en
+    // try/catch total: si el almacenamiento ni siquiera responde, la
+    // carga continúa igual (el estado caerá a memoria en saveState).
+    try { pruneLocalStorageForQuota(); } catch (_) { /* la purga jamás rompe la carga */ }
+
+    // v106 (2026-12-24): la purga de arriba deja de ser solo de emergencia
+    // dentro de saveState y pasa a ser una pieza reutilizable del sistema
+    // de autocuración del almacenamiento:
+    //   - se exporta como GabyData.pruneExpendableStorage() para que
+    //     supabase-sync.js (adaptador de Auth) y security.js (antes del
+    //     login) liberen espacio SIN duplicar la lista de claves;
+    //   - corre UNA vez al cargar este archivo (purga de arranque,
+    //     justo aquí arriba): un teléfono que amanece con la cuota
+    //     llena se cura solo al abrir la app, antes de cualquier
+    //     intento de login.
+    // saveState() sigue llamando a la MISMA función interna.
     window.GabyData = {
         STORAGE_KEY,
         SHOP_LOCATION,
@@ -1075,6 +1093,7 @@
         clone,
         getState,
         saveState,
+        pruneExpendableStorage: pruneLocalStorageForQuota,
         // v103: revisión del estado guardado (sube en cada guardado
         // real). El panel la usa para no repintar lo que ya pintó.
         getStateRevision: () => stateRevision,

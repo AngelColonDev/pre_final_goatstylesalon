@@ -1042,9 +1042,19 @@
     // estructura de insignias no cuadra, devuelve false y refreshPanel()
     // reconstruye el shell como siempre.
     function refreshShellInPlace() {
-        if (!app || !app.querySelector('.admin-shell')) return false;
-        if (cancellationSignature() !== domCancellationSignature()) return false;
-        return patchShellBadges();
+        // v106 (2026-12-24) — CAMBIO E: esta función NUNCA lanza. Su
+        // contrato ya era «false = reconstruir el shell»; si algo dentro
+        // revienta (firma de cancelación, insignias, insignia de un
+        // barbero…), se devuelve false y manda la reconstrucción, en vez
+        // de matar el refresco entero antes de repintar la sección.
+        try {
+            if (!app || !app.querySelector('.admin-shell')) return false;
+            if (cancellationSignature() !== domCancellationSignature()) return false;
+            return patchShellBadges();
+        } catch (error) {
+            console.warn('[Panel] El parche del shell falló; se reconstruye el shell:', error);
+            return false;
+        }
     }
 
     function refreshPanel() {
@@ -1054,7 +1064,19 @@
         // v101: si solo cambiaron los contadores, el shell se parchea en
         // sitio (sin innerHTML: no se pierde el foco, no parpadea la barra
         // y no se reconstruye la navegación por cada toque).
-        if (!refreshShellInPlace()) renderShell();
+        // v106 (2026-12-24) — CAMBIO E: el refresco del shell va AISLADO
+        // del repintado de la sección. Antes, cualquier excepción en esta
+        // mitad (shell) abortaba refreshPanel() ANTES de renderSection()
+        // y la vista abierta se quedaba con los datos viejos hasta que el
+        // barbero navegaba a otra sección y volvía — el arranque y la
+        // navegación pintan la sección directamente, por eso solo se
+        // notaba en la vista actual. Ahora la sección se repinta SIEMPRE.
+        try {
+            if (!refreshShellInPlace()) renderShell();
+        } catch (error) {
+            console.warn('[Panel] No se pudo refrescar el shell; la sección se repinta igualmente:', error);
+            try { renderShell(); } catch (_) { /* la sección se repinta abajo igualmente */ }
+        }
         renderSection();
         const sideNav = app.querySelector('.side-nav');
         if (sideNav) sideNav.scrollTop = navScroll;
@@ -2198,6 +2220,49 @@
     }
 
     window.addEventListener('gabydatachange', handleRealtimeAdminUpdate);
+
+    // v106 (2026-12-24) — CAMBIO E (segunda red): la vista actual TAMBIÉN
+    // se repinta cuando una descarga de la nube TERMINA, no solo cuando
+    // saveState avisa. pull() anuncia cada descarga completa con
+    // 'gabycloudready' (el mismo aviso que super-admin.js ya escucha) y
+    // este panel no lo escuchaba: si el aviso 'gabydatachange' se perdía
+    // (llegó antes de que el panel existiera en una primera carga lenta)
+    // o su repintado moría a mitad, nada volvía a comprobar si lo pintado
+    // iba por detrás de los datos — y la vista se quedaba vieja hasta
+    // navegar a otra sección y volver. Aquí se compara la revisión del
+    // estado con la revisión pintada: si van a la par, no se toca nada
+    // (los refrescos sin cambios siguen mudos, como diseñó la v100); si
+    // el estado va por delante, se repinta la sección ACTUAL por el
+    // mismo camino de siempre (handleRealtimeAdminUpdate, con su espera
+    // a soltar el dedo y su vía rápida de fila).
+    // Lo que el barbero esté haciendo manda: con un campo en edición,
+    // una ventana modal o el menú ⋮ abiertos, el repintado se POSPONE
+    // y se reintenta a los 3 s — jamás se destruye lo que está tocando
+    // o escribiendo (el mismo cuidado anti-destrucción de la v103).
+    let cloudReadyRepaintTimer = null;
+    function repaintCurrentViewIfBehind() {
+        if (!document.querySelector('.admin-shell')) return;
+        if (!window.GabyData || typeof window.GabyData.getStateRevision !== 'function') return;
+        if (window.GabyData.getStateRevision() <= paintedRevision) return;
+        const shell = document.querySelector('.admin-shell');
+        const active = document.activeElement;
+        const typing = Boolean(active && shell.contains(active)
+            && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT' || active.isContentEditable));
+        const busy = typing
+            || Boolean(document.querySelector('.admin-modal-overlay.active'))
+            || Boolean(document.querySelector('.ap-more-menu'));
+        if (busy) {
+            if (cloudReadyRepaintTimer === null) {
+                cloudReadyRepaintTimer = window.setTimeout(() => {
+                    cloudReadyRepaintTimer = null;
+                    repaintCurrentViewIfBehind();
+                }, 3000);
+            }
+            return;
+        }
+        handleRealtimeAdminUpdate();
+    }
+    window.addEventListener('gabycloudready', repaintCurrentViewIfBehind);
     window.addEventListener('gabysuperadminpermissions', applyPermissionVisibility);
     window.addEventListener('focus', () => window.setTimeout(showCancellationAlertPopup, 80));
 
