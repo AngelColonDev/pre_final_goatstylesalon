@@ -228,6 +228,16 @@
     }
 
     async function cloudLogin(mail, password) {
+        // DIAG v103-diag (SOLO PREVIA): pasoDiag marca en qué paso va el login
+        // para que, si falla, el formulario muestre el error real en vez del
+        // mensaje genérico. No cambia ninguna decisión del flujo.
+        let pasoDiag = 'verificación previa';
+        const diagLinea = error => {
+            if (!error) return `\nDetalle técnico (diag): paso=${pasoDiag} · sin error de código`;
+            let linea = `\nDetalle técnico (diag): paso=${pasoDiag} · ${error.name || 'Error'}: ${error.message || error.userMessage || 'sin mensaje'}`;
+            if (error.stack) linea += ' · ' + String(error.stack).split('\n').slice(0, 2).join(' | ');
+            return linea;
+        };
         let client;
         try {
             client = await window.GabyCloud.getClient();
@@ -235,7 +245,7 @@
             // Sin cliente no se puede verificar la cuenta: se devuelve un error
             // visible en vez de lanzar (el formulario de login quedaba sin
             // ninguna respuesta: ni mensaje ni acceso).
-            return { ok: false, reason: 'error', message: 'No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.' };
+            return { ok: false, reason: 'error', message: 'No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.' + diagLinea(error) };
         }
         let allowed;
         try {
@@ -243,24 +253,26 @@
         } catch (error) {
             // Sin respuesta del servidor no se puede verificar el bloqueo: se
             // muestra el error sin intentar el login.
-            return { ok: false, reason: 'error', message: 'No se pudo verificar la cuenta con el servidor. Intenta de nuevo.' };
+            return { ok: false, reason: 'error', message: 'No se pudo verificar la cuenta con el servidor. Intenta de nuevo.' + diagLinea(error) };
         }
-        if (allowed.locked) return { ok: false, reason: 'locked', message: MESSAGES.locked };
+        if (allowed.locked) return { ok: false, reason: 'locked', message: MESSAGES.locked + diagLinea(null) };
         try {
+            pasoDiag = 'entrada (staffSignIn)';
             const result = await window.GabyCloud.staffSignIn(mail, password);
             noteThrottle(mail, true);
+            pasoDiag = 'verificaciones finales (RPC)';
             await client.rpc('clear_login_attempts');
             const must = await client.rpc('must_change_password');
             return { ok: true, mustChangePassword: must.data === true, portal: result.portal || null };
         } catch (error) {
-            if (!/incorrectos/i.test(error.userMessage || '')) return { ok: false, reason: 'error', message: error.userMessage || 'No se pudo iniciar sesión.' };
+            if (!/incorrectos/i.test(error.userMessage || '')) return { ok: false, reason: 'error', message: (error.userMessage || 'No se pudo iniciar sesión.') + diagLinea(error) };
             noteThrottle(mail, false);
             let recorded = { locked: false, attemptsLeft: LOCK_AFTER - 1 };
             try {
                 recorded = await recordLoginAttempt(client, mail);
             } catch (_) { /* el intento ya falló; si no se pudo registrar, se muestra el error normal */ }
-            if (recorded.locked) return { ok: false, reason: 'locked', message: MESSAGES.locked };
-            return { ok: false, reason: 'invalid', message: MESSAGES.invalid(recorded.attemptsLeft), attemptsLeft: recorded.attemptsLeft };
+            if (recorded.locked) return { ok: false, reason: 'locked', message: MESSAGES.locked + diagLinea(null) };
+            return { ok: false, reason: 'invalid', message: MESSAGES.invalid(recorded.attemptsLeft) + diagLinea(error), attemptsLeft: recorded.attemptsLeft };
         }
     }
 
