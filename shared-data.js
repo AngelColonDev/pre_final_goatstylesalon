@@ -767,6 +767,78 @@
         return savedFingerprint;
     }
 
+    // ---------------------------------------------------------------------
+    // v103-fix (2026-12-24): un guardado local NUNCA puede tumbar la app.
+    // CAUSA PROBADA en el iPhone del dueño (previa diagnóstica): al entrar
+    // Gabriel (admin, la cuenta que más datos descarga), pull() llamaba a
+    // saveState() y el setItem del estado reventaba con QuotaExceededError
+    // — la cuota de localStorage de iOS estaba llena — y el error subía
+    // hasta matar el inicio de sesión («No se pudo iniciar sesión.»).
+    // Desde este arreglo, si el setItem falla por cuota:
+    //   (1) se podan las claves locales prescindibles (ver abajo),
+    //   (2) se reintenta el guardado UNA vez,
+    //   (3) si aun así no cabe, el estado vive SOLO EN MEMORIA durante la
+    //       sesión (memoryOnlyRaw, que getState consulta primero) y se
+    //       marca window.__gsSaveFailed = true — pero saveState NO lanza.
+    // Un error que NO sea de cuota conserva el comportamiento anterior
+    // (se propaga, como siempre).
+    // ---------------------------------------------------------------------
+    let memoryOnlyRaw = null;
+
+    function isQuotaError(error) {
+        return Boolean(error) && (error.name === 'QuotaExceededError' || error.code === 22 || error.code === 1014);
+    }
+
+    // Poda de emergencia ante cuota llena. Inventario de claves según el
+    // código (grep de localStorage.setItem en toda la app):
+    //   PODABLES:
+    //   - 'gs_my_appointments_history' (booking-engine.js): el propio
+    //     código la define como «copia de respaldo en este dispositivo»
+    //     de las citas ya cerradas; la fuente principal del historial es
+    //     el servidor (RPC my_appointments). Perderla solo deja al perfil
+    //     sin respaldo sin conexión en este aparato.
+    //   - 'gs_read_notices' (notifications.js): marcas de «leído» de los
+    //     avisos SOLO de este dispositivo (caché de lectura); si se poda,
+    //     los avisos vuelven a verse como no leídos en este aparato y
+    //     nada más — el servidor no se toca.
+    //   - Cualquier clave con patrón de respaldo/legado/caché (backup,
+    //     respaldo, _bak, cache, legacy, legado) que no esté protegida:
+    //     cubre claves que versiones viejas de la app hubieran dejado en
+    //     el teléfono y que el código actual ya no escribe.
+    //   PROTEGIDAS (jamás se podan): la clave principal del estado
+    //   (STORAGE_KEY), su huella (FINGERPRINT_KEY), el token de sesión de
+    //   Supabase (sb-*-auth-token), la sesión del personal
+    //   (gs_staff_session), el token push (gs_push_token_id), la cuenta y
+    //   las citas activas del cliente en el aparato (gs_my_account,
+    //   gs_my_accounts, gs_my_appointments) y las preferencias pequeñas
+    //   (idioma, consentimiento, sellos de hora).
+    const PRUNE_EXACT_KEYS = ['gs_my_appointments_history', 'gs_read_notices'];
+    const PRUNE_KEY_PATTERN = /(backup|respaldo|_bak|cache|legacy|legado)/i;
+    const PROTECTED_KEYS = new Set([
+        STORAGE_KEY, FINGERPRINT_KEY,
+        'gs_my_appointments', 'gs_my_account', 'gs_my_accounts',
+        'gs_push_token_id', 'gs_staff_session',
+        'gs_dev_session', 'gs_dev_throttle',
+        'gs_cookie_consent', 'goat-legal-accepted', 'gs_language_chosen',
+        'gs_push_staff_at', 'gs_last_pull_ok_at'
+    ]);
+    function pruneLocalStorageForQuota() {
+        const removed = [];
+        try {
+            PRUNE_EXACT_KEYS.forEach(key => {
+                if (localStorage.getItem(key) !== null) { localStorage.removeItem(key); removed.push(key); }
+            });
+            const present = [];
+            for (let i = 0; i < localStorage.length; i++) present.push(localStorage.key(i));
+            present.forEach(key => {
+                if (!key || PROTECTED_KEYS.has(key) || removed.indexOf(key) !== -1) return;
+                if (/^sb-.*-auth-token$/.test(key)) return;
+                if (PRUNE_KEY_PATTERN.test(key)) { localStorage.removeItem(key); removed.push(key); }
+            });
+        } catch (_) { /* si ni podar se puede, el guardado irá solo a memoria */ }
+        return removed;
+    }
+
     function saveState(state, options) {
         // Solo lo pide pull() en sus refrescos: si lo descargado no
         // cambia nada, no se reescribe el almacenamiento ni se dispara
@@ -786,7 +858,32 @@
             if (stateFingerprint(settled) === storedFingerprint()) return state;
         }
         const serialized = JSON.stringify(state);
-        localStorage.setItem(STORAGE_KEY, serialized);
+        // v103-fix: el setItem va protegido (ver la nota sobre
+        // memoryOnlyRaw). Cuota llena ⇒ poda + un reintento; si sigue sin
+        // caber, el estado queda solo en memoria y NO se lanza: ningún
+        // fallo de guardado local puede tumbar un login ni otra operación.
+        // Un error que no sea de cuota se propaga como siempre.
+        let persisted = false;
+        try {
+            localStorage.setItem(STORAGE_KEY, serialized);
+            persisted = true;
+        } catch (error) {
+            if (!isQuotaError(error)) throw error;
+            pruneLocalStorageForQuota();
+            try {
+                localStorage.setItem(STORAGE_KEY, serialized);
+                persisted = true;
+            } catch (retryError) {
+                if (!isQuotaError(retryError)) throw retryError;
+                persisted = false;
+            }
+        }
+        if (persisted) {
+            memoryOnlyRaw = null;
+        } else {
+            memoryOnlyRaw = serialized;
+            window.__gsSaveFailed = true;
+        }
         stateCacheRaw = null;
         stateCacheValue = null;
         stateRevision += 1;
@@ -807,7 +904,10 @@
     }
 
     function getState() {
-        const stored = localStorage.getItem(STORAGE_KEY);
+        // v103-fix: si el último guardado no cupo en localStorage, el
+        // estado vigente vive en memoria (memoryOnlyRaw) y manda sobre lo
+        // viejo que haya quedado guardado.
+        const stored = memoryOnlyRaw !== null ? memoryOnlyRaw : localStorage.getItem(STORAGE_KEY);
         if (!stored) {
             // ensureStateShape decide si van datos de demostración (solo sin Supabase).
             return saveState(ensureStateShape({}));
