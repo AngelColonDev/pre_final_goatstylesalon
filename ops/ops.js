@@ -407,7 +407,7 @@
             const timer = setTimeout(() => resolve({ status: 'fail', detail: 'Sin respuesta en 8 segundos.' }), 8000);
             img.onload = () => { clearTimeout(timer); resolve({ status: 'ok', detail: `Logo cargado (${img.naturalWidth}×${img.naturalHeight}).` }); };
             img.onerror = () => { clearTimeout(timer); resolve({ status: 'fail', detail: 'No se pudo cargar el logo.' }); };
-            img.src = `https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png?t=${Date.now()}`;
+            img.src = `https://res.cloudinary.com/dtw3qx4qq/image/upload/f_auto,q_auto,w_320/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png?t=${Date.now()}`;
         }) },
         { id: 'cdn-assets', name: 'Íconos y tipografías (cdnjs / Google Fonts)', run: async () => {
             const results = await Promise.allSettled([

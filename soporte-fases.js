@@ -137,6 +137,55 @@
     });
     return r;
   }
+  /* Cuentas de clientes × notificaciones (SOLO LECTURA, pedido de Ángel
+     2026-12-23): cuántas personas tienen cuenta de cliente, cuántas de
+     esas tienen las notificaciones ACTIVADAS y la lista (nombre + correo)
+     de las que NO, para que Ángel pueda contactarlas.
+     El vínculo real que el sistema usa para avisar a un cliente es el
+     código de sus citas: un dispositivo queda registrado en push_tokens
+     con los códigos de las citas de ese teléfono (appointment_codes).
+     Por tanto, una cuenta tiene notificaciones activadas cuando existe
+     AL MENOS UN dispositivo registrado con el código de AL MENOS UNA
+     cita de esa cuenta (la cita enlaza por el correo de la cuenta o por
+     su ficha client_id — el mismo criterio de my_appointments).
+     Las cuentas con borrado suave (deleted_at) no cuentan. Esta función
+     es pura: solo lee los datos que recibe; no escribe en ninguna tabla
+     y no toca el sistema de notificaciones, que está congelado. */
+  function resumirCuentasNotif(cuentas, citas, tokens) {
+    var codigosConToken = {};
+    (tokens || []).forEach(function (t) {
+      var codes = (t && t.appointment_codes) || [];
+      if (!Array.isArray(codes)) return;
+      codes.forEach(function (c) {
+        var k = String(c || '').trim().toUpperCase();
+        if (k) codigosConToken[k] = true;
+      });
+    });
+    var codigosPorCorreo = {}, codigosPorFicha = {};
+    (citas || []).forEach(function (a) {
+      if (!a) return;
+      var code = String(a.code || '').trim().toUpperCase();
+      if (!code) return;
+      var em = String(a.client_email || '').trim().toLowerCase();
+      if (em) { (codigosPorCorreo[em] = codigosPorCorreo[em] || {})[code] = true; }
+      if (a.client_id) { (codigosPorFicha[a.client_id] = codigosPorFicha[a.client_id] || {})[code] = true; }
+    });
+    var vistas = {}, lista = [];
+    (cuentas || []).forEach(function (c) {
+      if (!c || c.deleted_at) return;
+      var email = String(c.email || '').trim().toLowerCase();
+      if (!email || email.indexOf('@') < 0 || vistas[email]) return;
+      vistas[email] = true;
+      var codigos = {};
+      Object.keys(codigosPorCorreo[email] || {}).forEach(function (k) { codigos[k] = true; });
+      if (c.client_id) Object.keys(codigosPorFicha[c.client_id] || {}).forEach(function (k) { codigos[k] = true; });
+      var activa = Object.keys(codigos).some(function (k) { return !!codigosConToken[k]; });
+      lista.push({ name: String(c.name || '').trim(), email: email, activa: activa });
+    });
+    lista.sort(function (a, b) { return String(a.name || a.email).localeCompare(String(b.name || b.email), 'es'); });
+    var sinNotif = lista.filter(function (x) { return !x.activa; });
+    return { total: lista.length, conNotif: lista.length - sinNotif.length, sinNotif: sinNotif };
+  }
   /* Reglas visuales de actividad sospechosa sobre login_attempts y
      account_locks (datos reales que ya guarda el servidor). */
   function reglasSospechosas(intentos, bloqueos) {
@@ -171,6 +220,7 @@
     detectarChoquesCitas: detectarChoquesCitas, detectarHuerfanas: detectarHuerfanas,
     problemasDeCita: problemasDeCita, resumirAvisos: resumirAvisos,
     reglasSospechosas: reglasSospechosas, precioNum: precioNum, esActiva: esActiva,
+    resumirCuentasNotif: resumirCuentasNotif,
     tabsHTMLLocal: tabsHTMLLocal, wireTabsLocal: wireTabsLocal, tabsDe: tabsDe, wireDe: wireDe
   } };
 
@@ -2056,6 +2106,64 @@
         });
       });
   }
+
+  /* ============ Cuentas de clientes y notificaciones (solo lectura) ====
+     Sección NUEVA pedida por Ángel (2026-12-23): cuántas personas tienen
+     cuenta de cliente, cuántas de esas tienen las notificaciones
+     activadas, y la lista con nombre y correo de las que NO las tienen,
+     para que pueda contactarlas.
+     SOLO LECTURA, con las manos fuera del sistema congelado: lee
+     client_accounts, appointments y push_tokens (conteos y el vínculo
+     por códigos de cita) y NO escribe en ninguna tabla. El botón
+     «Escribir» de cada fila es un enlace mailto que abre el correo de
+     Ángel fuera del panel: el Centro no envía nada.
+     Si alguna fuente no se puede leer, la parte afectada se muestra
+     «No conectado» en gris, sin inventar cifras (regla del Centro). */
+  REG.register({
+    id: 'cuentas-notif', icon: 'bell-ring', title: 'Cuentas y notificaciones', color: '#d4af37',
+    async render(el, api) {
+      el.innerHTML = '<div id="cs-cn-main"></div>';
+      var main = el.querySelector('#cs-cn-main');
+      cargando(main);
+      var cuentas = null;
+      try {
+        cuentas = await api.select('client_accounts', { columns: 'id,email,name,client_id,deleted_at', limit: 1000 });
+      } catch (e1) {
+        try { cuentas = await api.select('client_accounts', { columns: 'id,email,name,client_id', limit: 1000 }); }
+        catch (e2) { main.innerHTML = errBox(api, e2, 'No se pudieron leer las cuentas de clientes.'); return; }
+      }
+      cuentas = cuentas || [];
+      var totalCuentas = cuentas.filter(function (c) {
+        return c && !c.deleted_at && String(c.email || '').indexOf('@') > 0;
+      }).length;
+      var html = '<div class="cs-note cs-note-info"><p><strong>Sección de consulta.</strong> Aquí solo se lee quién tiene cuenta y quién tiene las notificaciones activadas. El sistema de notificaciones no se toca y esta sección no envía nada: el botón «Escribir» abre tu correo con la dirección de la persona.</p></div>';
+      var citas = null, tokens = null;
+      try { citas = await api.select('appointments', { columns: 'code,client_email,client_id', limit: 3000 }); } catch (e3) { citas = null; }
+      try { tokens = await api.select('push_tokens', { columns: 'id,appointment_codes,barber_id', limit: 1000 }); } catch (e4) { tokens = null; }
+      if (!citas || !tokens) {
+        html += '<div class="cs-metrics">' + metrica('Personas con cuenta', String(totalCuentas)) + '</div>';
+        html += panelNC('smartphone', 'Notificaciones por cuenta',
+          'No se pudo leer ' + (!tokens && !citas ? 'el registro de dispositivos ni las citas' : (!tokens ? 'el registro de dispositivos' : 'las citas')) +
+          ' desde el Centro, así que no se puede afirmar quién tiene las notificaciones activadas. No se muestra ninguna cifra sin su fuente.');
+        main.innerHTML = html;
+        return;
+      }
+      var res = resumirCuentasNotif(cuentas, citas, tokens);
+      html += '<div class="cs-metrics">' +
+        metrica('Personas con cuenta', String(res.total)) +
+        metrica('Con notificaciones activadas', String(res.conNotif), { cls: 'ok' }) +
+        metrica('Sin notificaciones', String(res.sinNotif.length), { cls: res.sinNotif.length ? 'warn' : 'ok' }) + '</div>';
+      html += panel({ icon: 'bell-off', title: 'Sin notificaciones activadas', sub: 'Toca «Escribir» para contactar a la persona por correo y pedirle que las active en la app', flush: true,
+        body: res.sinNotif.length ? res.sinNotif.map(function (p) {
+          return filaUI({ lead: 'user', title: '<strong>' + escLocal(p.name || p.email) + '</strong>',
+            meta: escLocal(p.email),
+            actions: '<a class="cs-btn" href="mailto:' + escLocal(p.email) + '">' + ic('mail') + 'Escribir</a>' });
+        }).join('') : vacio('bell', 'Todas las cuentas tienen las notificaciones activadas.') });
+      html += panel({ icon: 'info', title: 'Cómo se sabe si están activadas', body:
+        '<p>Una cuenta cuenta como activada cuando hay un dispositivo registrado con el código de al menos una de sus citas — ese es el vínculo que el propio sistema usa para enviarle los avisos a ese cliente. Quien nunca activó las notificaciones en su teléfono no aparece con ningún dispositivo, y por eso sale en la lista de arriba.</p>' });
+      main.innerHTML = html;
+    }
+  });
 
   /* ==================== v89 · Servicios y precios ====================
      Brecha del súper admin cerrada en esta ronda: los servicios (precio

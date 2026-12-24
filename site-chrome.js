@@ -6,7 +6,7 @@
     //   La barra superior vieja de cada página (data-mobile-topbar) se oculta siempre.
     // - Subpáginas de Configuración: muestran "Volver a Configuración" (en computadora, debajo del menú).
     // - Footer: se dibuja dentro de <footer data-site-footer></footer>.
-    const LOGO = 'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png';
+    const LOGO = 'https://res.cloudinary.com/dtw3qx4qq/image/upload/f_auto,q_auto,w_160/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png';
     const DEV_LOGO = 'https://res.cloudinary.com/dtw3qx4qq/image/upload/v1781464069/favicon-32x32_flnhtq.png';
 
     // Carpeta desde la que se cargó este archivo: así el manifiesto, el service worker
@@ -436,7 +436,7 @@
         // tickets. Se carga en todas las páginas públicas, como notifications.js.
         if (!window.GabySuperAdmin && !document.querySelector('script[data-gaby-super-admin]')) {
             const superAdmin = document.createElement('script');
-            superAdmin.src = `${SCRIPT_BASE}super-admin.js?v=97`;
+            superAdmin.src = `${SCRIPT_BASE}super-admin.js?v=100`;
             superAdmin.defer = true;
             superAdmin.dataset.gabySuperAdmin = '1';
             document.head.appendChild(superAdmin);
@@ -445,7 +445,7 @@
         // cuando una versión está lista; nada se recarga sin el toque del usuario.
         if (!window.GabyAppUpdate && !document.querySelector('script[data-gaby-app-update]')) {
             const updateScript = document.createElement('script');
-            updateScript.src = `${SCRIPT_BASE}app-update.js?v=97`;
+            updateScript.src = `${SCRIPT_BASE}app-update.js?v=100`;
             updateScript.defer = true;
             updateScript.dataset.gabyAppUpdate = '1';
             document.head.appendChild(updateScript);

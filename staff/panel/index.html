@@ -7,6 +7,13 @@
     <link rel="icon" type="image/png" href="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png">
     <link rel="apple-touch-icon" href="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
+    <!-- v100: la conexión con Supabase (y con los CDN de fuentes/iconos) se
+         abre en paralelo con la descarga de los scripts, no cuando el
+         primer pull() la pide: con señal pobre cada conexión nueva
+         cuesta su propio viaje y el panel tardaba segundos en abrir. -->
+    <link rel="preconnect" href="https://znlaiqdylmqwfjrhbzkw.supabase.co">
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com/ajax/libs">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="styles.css?v=20261216d">
@@ -14,17 +21,17 @@
 <body>
     <div id="admin-app"></div>
 
-    <script src="../../supabase-config.js?v=20261124b"></script>
-    <script src="../../shared-data.js?v=97"></script>
-    <script src="../../supabase-sync.js?v=97"></script>
-    <script src="../../site-guard.js?v=97"></script>
-    <script src="../../password-policy.js?v=97"></script>
-    <script src="../../security.js?v=97"></script>
-    <script src="../../shared-forms.js?v=97"></script>
-    <script src="../../booking-engine.js?v=97"></script>
-    <script src="../admin-pro.js?v=97"></script>
-    <script src="../../super-admin.js?v=97"></script>
-    <script src="../../app-update.js?v=97"></script>
-    <script src="app.js?v=97"></script>
+    <script defer src="../../supabase-config.js?v=20261124b"></script>
+    <script defer src="../../shared-data.js?v=100"></script>
+    <script defer src="../../supabase-sync.js?v=100"></script>
+    <script defer src="../../site-guard.js?v=100"></script>
+    <script defer src="../../password-policy.js?v=100"></script>
+    <script defer src="../../security.js?v=100"></script>
+    <script defer src="../../shared-forms.js?v=100"></script>
+    <script defer src="../../booking-engine.js?v=100"></script>
+    <script defer src="../admin-pro.js?v=100"></script>
+    <script defer src="../../super-admin.js?v=100"></script>
+    <script defer src="../../app-update.js?v=100"></script>
+    <script defer src="app.js?v=100"></script>
 </body>
 </html>

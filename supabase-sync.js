@@ -267,22 +267,74 @@
         if (!client) return;
         const { data: { session } } = await client.auth.getSession();
         const userId = session && session.user ? session.user.id : null;
-        staffRole = await loadStaffRole(client, userId);
-        superAdmin = false;
-        if (userId) {
-            try {
-                const { data: profile } = await client.from('profiles').select('role').eq('id', userId).maybeSingle();
-                superAdmin = Boolean(profile && profile.role === 'super_admin')
-                    || Boolean(staffRole && (staffRole.is_super_admin === true || staffRole.role === 'super_admin'));
-            } catch (_) { superAdmin = Boolean(staffRole && (staffRole.is_super_admin === true || staffRole.role === 'super_admin')); }
-        }
+        // v100 (2026-12-23): descargas en PARALELO. Antes esta función
+        // esperaba cada llamada en cadena — sesión → rol → perfil →
+        // ocupación → tablas → transferencias → leídos → registro de
+        // sesión → ajustes → configuración (≈10 rondas de red seguidas):
+        // con la señal pobre de la barbería eran los 5–10 segundos que el
+        // panel tardaba en abrir, porque requireStaff() espera a que esta
+        // descarga termine para pintar. Ahora el rol y el perfil salen
+        // juntos, y todo lo demás viaja en UNA sola tanda en paralelo.
+        // Los datos que se aplican al estado son exactamente los mismos
+        // y se aplican en el mismo orden y con las mismas condiciones.
+        const [roleResult, profileIsSuperAdmin] = await Promise.all([
+            loadStaffRole(client, userId),
+            (async () => {
+                if (!userId) return false;
+                try {
+                    const { data: profile } = await client.from('profiles').select('role').eq('id', userId).maybeSingle();
+                    return Boolean(profile && profile.role === 'super_admin');
+                } catch (_) { return false; }
+            })()
+        ]);
+        staffRole = roleResult;
+        superAdmin = profileIsSuperAdmin
+            || Boolean(staffRole && (staffRole.is_super_admin === true || staffRole.role === 'super_admin'));
 
         const results = {};
-        const { data: busySlots, error: busyError } = await client.rpc('booking_busy_slots');
-        if (busyError) console.warn('[GabyCloud] No se pudo actualizar la disponibilidad:', busyError.message);
         let attempted = 0;
         let failed = 0;
-        await Promise.all(Object.entries(tables).map(async ([collection, map]) => {
+        const [busyResult, transferRows, readRows, staffSessionDone, settingsRow, siteConfig, locks] = await Promise.all([
+            client.rpc('booking_busy_slots').then(({ data, error }) => ({ data, error })),
+            // Solicitudes de transferencia (v2): solo el personal las lee (RLS con
+            // ámbito). Si la migración aún no se aplicó, la tabla no existe: se
+            // avisa y se sigue con lo que haya en local.
+            (async () => {
+                if (!staffRole) return null;
+                const { data, error } = await client.from('transfer_requests').select('*').order('created_at', { ascending: false });
+                if (error) { console.warn('[GabyCloud] No se pudieron leer las solicitudes de transferencia:', error.message); return null; }
+                return data;
+            })(),
+            // Leídos del personal (2026-12-08): el «leído» de cada barbero vive en
+            // la base de datos (notification_reads), no en este navegador. Se baja
+            // la lista de avisos que ESTE barbero ya leyó para pintarla en el
+            // estado local (readBy) al aplicar la descarga: sin esto, lo marcado
+            // como leído volvía como no leído en cada apertura del panel, porque
+            // el readBy local nunca se subía al servidor. Si la migración aún no
+            // se aplicó, la tabla no existe: se sigue como antes. (La lista solo
+            // se APLICA si la colección de avisos bajó bien, como antes.)
+            (async () => {
+                if (!staffRole || !staffRole.barber_id) return null;
+                const { data, error } = await client.from('notification_reads').select('notification_id').eq('barber_id', staffRole.barber_id);
+                if (error) { console.warn('[GabyCloud] No se pudieron leer los avisos leídos:', error.message); return null; }
+                return data;
+            })(),
+            // Sesión del personal registrada en la base de datos (2026-12-08):
+            // cada inicio de sesión crea su fila en staff_sessions y las
+            // descargas siguientes solo renuevan su última actividad. Corre
+            // en paralelo con las descargas: nunca lanza (captura sus
+            // errores dentro) y no bloquea la aplicación del estado.
+            staffRole ? registerOrTouchStaffSession(client) : null,
+            client.from('shop_settings').select('*').eq('id', 1).maybeSingle().then(({ data }) => data),
+            // Modo mantenimiento global (lo cambia el desarrollador desde ops/).
+            client.from('site_config').select('maintenance').eq('id', 1).maybeSingle().then(({ data }) => data),
+            // Bloqueos de cuentas (solo el desarrollador puede leerlos).
+            (async () => {
+                if (!staffRole || !staffRole.is_developer) return null;
+                const { data, error } = await client.rpc('locked_accounts');
+                return error ? null : data;
+            })(),
+            Promise.all(Object.entries(tables).map(async ([collection, map]) => {
             if (map.staffOnly && !staffRole) return;
             attempted += 1;
             // Seguridad (2026-12-16): sin sesión del personal, los barberos
@@ -297,47 +349,20 @@
                 return;
             }
             results[collection] = data.map(map.fromRow);
-        }));
+            }))
+        ]);
+        const busySlots = busyResult.data;
+        if (busyResult.error) console.warn('[GabyCloud] No se pudo actualizar la disponibilidad:', busyResult.error.message);
         // Si no se pudo leer nada, el servidor no está disponible: se mantienen los datos locales.
         if (attempted && failed === attempted) raise(new Error('Failed to fetch'));
 
-        // Solicitudes de transferencia (v2): solo el personal las lee (RLS con
-        // ámbito). Si la migración aún no se aplicó, la tabla no existe: se
-        // avisa y se sigue con lo que haya en local.
-        let transferRows = null;
-        if (staffRole) {
-            const { data: trData, error: trError } = await client.from('transfer_requests').select('*').order('created_at', { ascending: false });
-            if (trError) console.warn('[GabyCloud] No se pudieron leer las solicitudes de transferencia:', trError.message);
-            else transferRows = trData;
-        }
-
-        // Leídos del personal (2026-12-08): el «leído» de cada barbero vive en
-        // la base de datos (notification_reads), no en este navegador. Se baja
-        // la lista de avisos que ESTE barbero ya leyó para pintarla en el
-        // estado local (readBy) al aplicar la descarga: sin esto, lo marcado
-        // como leído volvía como no leído en cada apertura del panel, porque
-        // el readBy local nunca se subía al servidor. Si la migración aún no
-        // se aplicó, la tabla no existe: se sigue como antes.
+        // La lista de leídos solo se aplica si la colección de avisos bajó
+        // bien en esta descarga (la misma condición que antes gobernaba
+        // su lectura): si los avisos no llegaron, se conserva el readBy
+        // local tal cual (ver la rama «else if» al aplicar).
         let myReadIds = null;
-        if (staffRole && staffRole.barber_id && results.notifications) {
-            const { data: readRows, error: readError } = await client.from('notification_reads').select('notification_id').eq('barber_id', staffRole.barber_id);
-            if (readError) console.warn('[GabyCloud] No se pudieron leer los avisos leídos:', readError.message);
-            else myReadIds = new Set((readRows || []).map(r => r.notification_id));
-        }
-
-        // Sesión del personal registrada en la base de datos (2026-12-08):
-        // cada inicio de sesión crea su fila en staff_sessions y las
-        // descargas siguientes solo renuevan su última actividad.
-        if (staffRole) await registerOrTouchStaffSession(client);
-
-        const { data: settingsRow } = await client.from('shop_settings').select('*').eq('id', 1).maybeSingle();
-        // Modo mantenimiento global (lo cambia el desarrollador desde ops/).
-        const { data: siteConfig } = await client.from('site_config').select('maintenance').eq('id', 1).maybeSingle();
-        // Bloqueos de cuentas (solo el desarrollador puede leerlos).
-        let locks = null;
-        if (staffRole && staffRole.is_developer) {
-            const { data, error } = await client.rpc('locked_accounts');
-            if (!error) locks = data;
+        if (staffRole && staffRole.barber_id && results.notifications && readRows) {
+            myReadIds = new Set((readRows || []).map(r => r.notification_id));
         }
 
         applyingRemote = true;
@@ -456,7 +481,12 @@
                 state.settings.maintenance = { ...state.settings.maintenance, ...siteConfig.maintenance };
             }
             if (locks) state.security.locks = locks;
-            window.GabyData.saveState(state);
+            // v100 (2026-12-23): si la descarga trae exactamente lo que ya
+            // hay en local (el caso común del refresco automático cada
+            // 10 s, del foco y del botón «Actualizar»), saveState no
+            // reescribe el almacenamiento ni dispara 'gabydatachange':
+            // el panel NO se repinta entero por un refresco sin cambios.
+            window.GabyData.saveState(state, { skipIfUnchanged: true });
         } finally {
             applyingRemote = false;
         }
@@ -632,6 +662,18 @@
                     if (error && collection === 'appointments' && missingDrinkColumn(error)) {
                         ({ error } = await client.from(map.table).insert(withoutDrink(rowsToInsert)));
                     }
+                    if (error && collection === 'notifications' && /client_id_fkey|foreign key/i.test(String((error && error.message) || ''))) {
+                        // v100 (2026-12-23): la ficha del aviso no existe en
+                        // el servidor (vive solo en este dispositivo porque
+                        // su subida falló en un guardado anterior). El aviso
+                        // llega al cliente por el CÓDIGO de su cita, no por
+                        // la ficha — por eso se reintenta sin client_id en
+                        // vez de tumbar TODO el guardado. Antes, completar
+                        // una cita así devolvía «No se pudo actualizar la
+                        // cita» aunque la cita SÍ había cambiado en el
+                        // servidor (reproducido en tests/v100-botones-citas).
+                        ({ error } = await client.from(map.table).insert(rowsToInsert.map(r => ({ ...r, client_id: null }))));
+                    }
                     if (error) failures.push(error);
                     else if (collection === 'notifications') {
                         // Solo avisos de cliente (los del personal no van al teléfono
@@ -688,10 +730,29 @@
                     else if (!touched || !touched.length) failures.push(new Error(`No se guardaron los cambios de ${row.name || row.id}: el servidor no aceptó la fila (0 filas). Revisa que tu sesión siga activa y que sea tu propio perfil.`));
                     continue;
                 }
-                let { error } = await client.from(map.table).update(row).eq(map.key, row[map.key]);
-                if (error && collection === 'appointments' && missingDrinkColumn(error)) {
-                    ({ error } = await client.from(map.table).update(withoutDrink([row])[0]).eq(map.key, row[map.key]));
+                if (collection === 'appointments') {
+                    // Citas (v100, 2026-12-23): el update pide la fila de
+                    // vuelta (.select('code')) y CERO filas tocadas es un
+                    // FALLO VISIBLE — la misma protección que los barberos
+                    // tienen desde la v68. Sin esto, cuando
+                    // appointments_staff_update no casa con la fila (la
+                    // sesión es de otro barbero, el enlace de perfil no
+                    // coincide, la cita fue reasignada en el servidor),
+                    // PostgREST respondía «éxito» sin tocar ninguna fila:
+                    // el panel enseñaba «Cita completada», el servidor
+                    // seguía APROBADA y la próxima descarga revertía el
+                    // estado en silencio — el botón de Completar «no
+                    // funcionaba» sin mostrar error (reporte del dueño,
+                    // 2026-12-22; reproducido en tests/v100-botones-citas).
+                    let attempt = await client.from(map.table).update(row).eq(map.key, row[map.key]).select('code');
+                    if (attempt.error && missingDrinkColumn(attempt.error)) {
+                        attempt = await client.from(map.table).update(withoutDrink([row])[0]).eq(map.key, row[map.key]).select('code');
+                    }
+                    if (attempt.error) failures.push(attempt.error);
+                    else if (!attempt.data || !attempt.data.length) failures.push(new Error(`No se guardó el cambio de la cita ${row[map.key]}: el servidor no aceptó la fila (0 filas). Revisa que tu sesión siga activa y que la cita sea de tu barbero.`));
+                    continue;
                 }
+                let { error } = await client.from(map.table).update(row).eq(map.key, row[map.key]);
                 if (error) failures.push(error);
             }
             if (deletes.length) {

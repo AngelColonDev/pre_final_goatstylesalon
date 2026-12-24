@@ -551,7 +551,24 @@
                 schedule: barber.schedule || SCHEDULE_TEXT,
                 certifications: (barber.certifications || []).map(cert => ({ id: cert.id, name: cert.name }))
             }));
-        return [...mergedDefaults, ...extraBarbers];
+        // Orden de exhibición (dueño, 2026-12-23): la foto de Bombe va
+        // junto a la de Darialex; Gaby queda primero y Wilo y Miguelo
+        // donde estaban. Ni la vista barbers_public ni la descarga traen
+        // ORDER BY, así que sin este orden fijo la posición de Bombe y
+        // Miguelo dependía del orden en que Postgres devolviera las
+        // filas en cada descarga. Orden estable: un id que no esté en la
+        // lista conserva su posición relativa, al final.
+        const DISPLAY_ORDER = ['gabriel', 'darialex', 'bombe', 'wilo', 'miguel'];
+        return [...mergedDefaults, ...extraBarbers]
+            .map((barber, index) => ({ barber, index }))
+            .sort((a, b) => {
+                const rankA = DISPLAY_ORDER.indexOf(a.barber.id);
+                const rankB = DISPLAY_ORDER.indexOf(b.barber.id);
+                const orderA = rankA === -1 ? DISPLAY_ORDER.length + a.index : rankA;
+                const orderB = rankB === -1 ? DISPLAY_ORDER.length + b.index : rankB;
+                return orderA - orderB;
+            })
+            .map(entry => entry.barber);
     }
 
     // Every product belongs to the barber who sells it. Older saved products had no owner,
@@ -663,8 +680,47 @@
         return removeClientAccountData(merged);
     }
 
-    function saveState(state) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    // v100 (2026-12-23): caché de lectura del estado. Antes, CADA
+    // getState() releía el localStorage, re-parseaba el JSON completo,
+    // re-normalizaba todo el estado y lo serializaba DOS veces más para
+    // comparar — y un solo pintado del panel hace decenas de lecturas
+    // (getDb() en cada getter), así que cada toque de botón y cada
+    // refresco pagaban ese coste decenas de veces. Ahora el estado
+    // normalizado se cachea por el texto exacto guardado: si el texto no
+    // cambió, se devuelve una COPIA del cacheado (cada lectura sigue
+    // recibiendo su propio objeto, como antes; mutarlo no contamina la
+    // siguiente lectura).
+    // OJO — la normalización se aplica AL LEER, no al guardar: hay
+    // código (y la migración de perfil v2, y el orden fijo de barberos)
+    // que guarda con saveState() un estado SIN normalizar y espera que
+    // la próxima lectura lo normalice. Por eso saveState() NO alimenta
+    // la caché: la invalida. La primera lectura tras cada guardado
+    // re-parsea y re-normaliza exactamente como siempre; las decenas de
+    // lecturas siguientes del mismo pintado salen de la caché.
+    let stateCacheRaw = null;
+    let stateCacheValue = null;
+
+    function saveState(state, options) {
+        const serialized = JSON.stringify(state);
+        // Solo lo pide pull() en sus refrescos: si lo descargado no
+        // cambia nada, no se reescribe el almacenamiento ni se dispara
+        // 'gabydatachange' — nadie tiene que repintar el panel por un
+        // refresco sin cambios. La comparación se hace entre formas
+        // NORMALIZADAS: lo guardado siempre es el estado ya normalizado
+        // por una lectura, mientras que lo que trae pull() son las filas
+        // crudas del servidor (sin el relleno de semilla ni los ajustes
+        // que la normalización aplica al leer). Comparar crudo contra
+        // normalizado nunca coincidiría; normalizar el candidato
+        // (ensureStateShape es pura y determinista) compara como con
+        // como. Si hay CUALQUIER diferencia real, se guarda el estado
+        // tal cual llegó, como siempre.
+        if (options && options.skipIfUnchanged) {
+            const settled = JSON.stringify(ensureStateShape(clone(state)));
+            if (settled === localStorage.getItem(STORAGE_KEY)) return state;
+        }
+        localStorage.setItem(STORAGE_KEY, serialized);
+        stateCacheRaw = null;
+        stateCacheValue = null;
         window.dispatchEvent(new CustomEvent('gabydatachange', {
             detail: {
                 key: STORAGE_KEY,
@@ -680,6 +736,9 @@
             // ensureStateShape decide si van datos de demostración (solo sin Supabase).
             return saveState(ensureStateShape({}));
         }
+        if (stored === stateCacheRaw && stateCacheValue) {
+            return clone(stateCacheValue);
+        }
 
         try {
             const parsed = JSON.parse(stored);
@@ -689,7 +748,9 @@
                 return saveState(normalized);
             }
 
-            return normalized;
+            stateCacheRaw = stored;
+            stateCacheValue = normalized;
+            return clone(normalized);
         } catch (error) {
             return saveState(clone(defaultState));
         }

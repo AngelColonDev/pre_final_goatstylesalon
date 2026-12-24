@@ -803,7 +803,7 @@
             <div class="admin-shell">
                 <aside class="sidebar">
                     <div class="brand-block">
-                        <img class="brand-logo" src="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png" alt="Logo GOAT Style Salón">
+                        <img class="brand-logo" src="https://res.cloudinary.com/dtw3qx4qq/image/upload/f_auto,q_auto,w_160/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png" alt="Logo GOAT Style Salón">
                         <h1>${config.role === 'darialex' ? 'Darialex Style' : config.role === 'miguel' ? 'Miguelo Style' : config.role === 'bombe' ? 'Bombe Style' : 'Goat Style Salón'}</h1>
                         <p>${config.title}</p>
                     </div>
@@ -908,8 +908,8 @@
     const PANELS = [
         { folder: 'gaby', label: 'Panel de Gaby', role: 'gabriel', note: 'Gabriel Andrés Ortiz (Gaby) · Administrador general' },
         { folder: 'darialex', label: 'Panel de Darialex', role: 'darialex', note: 'Darialex Rivera Aponte (Tazmania)' },
-        { folder: 'wilo', label: 'Panel de Wilo', role: 'wilo', note: 'Wilo' },
         { folder: 'bombe', label: 'Panel de Bombe', role: 'bombe', note: 'Ángel Yadiel Berríos Maldonado (Bombe)' },
+        { folder: 'wilo', label: 'Panel de Wilo', role: 'wilo', note: 'Wilo' },
         { folder: 'miguel', label: 'Panel de Miguelo', role: 'miguel', note: 'Miguel A. Robles Bernardi (Miguelo)' }
     ];
 

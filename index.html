@@ -34,6 +34,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://res.cloudinary.com">
     <link rel="preconnect" href="https://cdnjs.cloudflare.com">
+    <link rel="preconnect" href="https://znlaiqdylmqwfjrhbzkw.supabase.co">
+    <noscript><style>.reveal { opacity: 1 !important; transform: none !important; }</style></noscript>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- v86: hojas no críticas fuera del camino de renderizado (preload + intercambio al cargar; <noscript> mantiene el estilo sin JS) -->
     <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
@@ -41,6 +43,8 @@
 
     <link rel="preload" href="public-reviews.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link rel="stylesheet" href="public-reviews.css"></noscript>
+    <!-- Rendimiento 2026-12-23: el logo del hero es el elemento principal visible; se precarga con prioridad alta para que llegue cuanto antes en conexiones malas. -->
+    <link rel="preload" as="image" fetchpriority="high" href="https://res.cloudinary.com/dtw3qx4qq/image/upload/f_auto,q_auto,w_630/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png">
     <style>
         /* =========================================
            1. DESIGN TOKENS & RESET
@@ -1173,11 +1177,11 @@
                         <button class="btn btn-primary" style="margin-top: 1rem;" onclick="document.getElementById('reserva').scrollIntoView({behavior:'smooth'})" data-i18n="aboutBtn">Vive la Experiencia</button>
                     </div>
                     <div class="about-fade reveal" role="img" aria-label="Fotos de los barberos de GOAT Style Salón tomadas de sus redes sociales">
-                        <img src="historia-1.jpg" alt="Gaby Ortiz dando un seminario de barbería" style="object-position: center 22%;" width="900" height="1200">
-                        <img src="historia-2.jpg" alt="Wilo cortando el cabello a un cliente en la silla dorada de la barbería" style="object-position: center 30%;" width="900" height="1200">
-                        <img src="historia-3.jpg" alt="Darialex «Tazmania» Rivera en el seminario de barbería" style="object-position: center 20%;" width="900" height="1200">
-                        <img src="historia-4.jpg" alt="Corte fade terminado, trabajo de Wilo" style="object-position: center 35%;" width="900" height="900">
-                        <img src="historia-5.jpg" alt="Gaby Ortiz en un evento de barbería" style="object-position: center 15%;" width="900" height="1125">
+                        <img src="historia-1.jpg" alt="Gaby Ortiz dando un seminario de barbería" style="object-position: center 22%;" width="900" height="1200" loading="lazy" decoding="async">
+                        <img src="historia-2.jpg" alt="Wilo cortando el cabello a un cliente en la silla dorada de la barbería" style="object-position: center 30%;" width="900" height="1200" loading="lazy" decoding="async">
+                        <img src="historia-3.jpg" alt="Darialex «Tazmania» Rivera en el seminario de barbería" style="object-position: center 20%;" width="900" height="1200" loading="lazy" decoding="async">
+                        <img src="historia-4.jpg" alt="Corte fade terminado, trabajo de Wilo" style="object-position: center 35%;" width="900" height="900" loading="lazy" decoding="async">
+                        <img src="historia-5.jpg" alt="Gaby Ortiz en un evento de barbería" style="object-position: center 15%;" width="900" height="1125" loading="lazy" decoding="async">
                     </div>
                 </div>
             </div>
@@ -1349,7 +1353,7 @@
 
             <div class="dash-header">
                 <div class="dash-brand">
-                    <img src="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png" alt="Logo GOAT Style Salón">
+                    <img src="https://res.cloudinary.com/dtw3qx4qq/image/upload/f_auto,q_auto,w_320/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png" alt="Logo GOAT Style Salón" loading="lazy" decoding="async" width="320" height="320">
                     <div class="dash-brand-copy">
                         <h2 style="font-family: var(--font-display); color: var(--gold-2);"><span data-i18n="dashTitleA">Panel de</span> <span class="text-gold" data-i18n="dashTitleB">Control</span></h2>
                         <p data-i18n="dashSub">Acceso administrativo de GOAT Style Salón</p>
@@ -1395,7 +1399,7 @@
     <div class="login-overlay" id="login-overlay" style="display: none;" onclick="closeLoginOverlay(event)">
         <div class="login-box glass" onclick="event.stopPropagation()">
             <button type="button" class="login-close" aria-label="Cerrar" onclick="hideLoginOverlay()"><i class="fas fa-times"></i></button>
-            <img src="https://res.cloudinary.com/dtw3qx4qq/image/upload/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png" alt="Logo GOAT Style Salón" class="brand-logo-mini">
+            <img src="https://res.cloudinary.com/dtw3qx4qq/image/upload/f_auto,q_auto,w_160/v1783972135/b3a13ac1-cac2-4367-9c0d-5946397d4ff9-removebg-preview_xhkncw.png" alt="Logo GOAT Style Salón" class="brand-logo-mini" loading="lazy" decoding="async" width="160" height="160">
             <h2 data-i18n="staffAccess">Acceso Staff</h2>
             <p data-i18n="staffLoginNote">Ingrese su correo y contrase&ntilde;a para entrar al panel del staff.</p>
             <form class="login-form" onsubmit="handleStaffLogin(event)">
@@ -1414,18 +1418,18 @@
     </div>
 
     <script src="supabase-config.js?v=20261203a"></script>
-    <script src="shared-data.js?v=97"></script>
-    <script src="supabase-sync.js?v=97"></script>
-    <script src="site-guard.js?v=97"></script>
-    <script src="password-policy.js?v=97"></script>
-    <script src="security.js?v=97"></script>
-    <script src="shared-forms.js?v=97"></script>
-    <script src="booking-engine.js?v=97"></script>
-    <script src="public-reviews.js?v=97"></script>
-    <script src="booking-widget.js?v=97"></script>
-    <script src="legal.js?v=97"></script>
-    <script src="legal-gate.js?v=97"></script>
-    <script src="site-chrome.js?v=97"></script>
+    <script src="shared-data.js?v=100"></script>
+    <script src="supabase-sync.js?v=100"></script>
+    <script src="site-guard.js?v=100"></script>
+    <script src="password-policy.js?v=100"></script>
+    <script src="security.js?v=100"></script>
+    <script src="shared-forms.js?v=100"></script>
+    <script src="booking-engine.js?v=100"></script>
+    <script src="public-reviews.js?v=100"></script>
+    <script src="booking-widget.js?v=100"></script>
+    <script src="legal.js?v=100"></script>
+    <script src="legal-gate.js?v=100"></script>
+    <script src="site-chrome.js?v=100"></script>
     <script>
         // =========================================
         // 1. DATA & I18N DICTIONARY
@@ -2304,15 +2308,48 @@
             pContainer.appendChild(p);
         }
 
+        // Rendimiento (2026-12-23): el revelado de secciones ya NO depende de un
+        // listener de scroll (antes las secciones .reveal quedaban invisibles
+        // hasta que el usuario subía/bajaba, y el handler recorría todos los
+        // .reveal con getBoundingClientRect() en CADA evento de scroll =
+        // layout thrashing y tirones). Ahora: IntersectionObserver revela cada
+        // sección al acercarse, lo ya visible se revela al cargar, y una red de
+        // seguridad temporizada garantiza que nada quede invisible si el
+        // observer fallara. La barra de progreso se repinta como máximo una
+        // vez por frame (requestAnimationFrame).
+        (function initReveal() {
+            const els = Array.from(document.querySelectorAll('.reveal'));
+            if (!els.length) return;
+            const show = el => el.classList.add('visible');
+            if (!('IntersectionObserver' in window)) { els.forEach(show); return; }
+            const io = new IntersectionObserver(entries => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) { show(entry.target); io.unobserve(entry.target); }
+                });
+            }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 });
+            els.forEach(el => io.observe(el));
+            window.setTimeout(() => {
+                els.forEach(el => {
+                    if (el.classList.contains('visible')) return;
+                    const r = el.getBoundingClientRect();
+                    if (r.top < window.innerHeight * 1.5) show(el);
+                });
+            }, 2500);
+        })();
+
+        let progressTicking = false;
         window.addEventListener('scroll', () => {
-            const winHeight = window.innerHeight;
-            const docHeight = document.documentElement.scrollHeight - winHeight;
-            const scrolled = (window.scrollY / docHeight) * 100;
-            document.getElementById('progress-bar').style.width = `${scrolled}%`;
-            document.querySelectorAll('.reveal').forEach(el => {
-                if(el.getBoundingClientRect().top < winHeight - 100) el.classList.add('visible');
+            if (progressTicking) return;
+            progressTicking = true;
+            window.requestAnimationFrame(() => {
+                progressTicking = false;
+                const bar = document.getElementById('progress-bar');
+                if (!bar) return;
+                const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+                const scrolled = docHeight > 0 ? (window.scrollY / docHeight) * 100 : 0;
+                bar.style.width = `${scrolled}%`;
             });
-        });
+        }, { passive: true });
 
         function toggleFaq(el) { el.classList.toggle('active'); }
         function toggleTheme() {
