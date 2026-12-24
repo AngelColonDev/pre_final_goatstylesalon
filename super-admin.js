@@ -222,11 +222,21 @@
             emergency: emergency,
             message: message,
             eta: eta,
-            sections: sections,
-            updatedAt: new Date().toISOString()
+            sections: sections
         });
-        // Nada que cambiar: no se toca el estado.
-        if (JSON.stringify(next) === JSON.stringify(current)) return { applied: true, changed: false, rows: list.length };
+        // Nada que cambiar: no se toca el estado. La comparación IGNORA
+        // updatedAt a propósito (v103, 2026-12-23): antes cada pasada
+        // sellaba una hora nueva, así que «sin cambios» nunca era
+        // verdad y CADA aviso 'gabydatachange' terminaba en otro
+        // guardado de super-admin — que disparaba otro aviso, el
+        // repintado completo del panel tras cada toque y una pelea de
+        // sellos con el pull() siguiente (cada uno restauraba su hora
+        // y volvía a guardar y repintar). Ahora updatedAt solo se
+        // renueva cuando cambia algo de verdad del mantenimiento.
+        var currentComparable = Object.assign({}, current);
+        delete currentComparable.updatedAt;
+        if (JSON.stringify(next) === JSON.stringify(currentComparable)) return { applied: true, changed: false, rows: list.length };
+        next.updatedAt = new Date().toISOString();
         try {
             applyingOwn = true;
             var state = window.GabyData.getState();

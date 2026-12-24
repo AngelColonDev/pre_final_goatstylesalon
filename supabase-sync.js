@@ -269,18 +269,25 @@
         let settled = false;
         settleStaffRoleReady = ok => { if (!settled) { settled = true; resolve(ok); } };
     });
-    // Marca (en este dispositivo) de la última descarga COMPLETA buena y
-    // ventana en la que ese estado local se considera fresco para pintar
-    // sin esperar: cambiar de panel es una navegación de segundos, y una
-    // vez abierto el panel se refresca solo cada 10 s como siempre.
+    // Marca (en este dispositivo) de la última descarga COMPLETA buena.
+    // v101 la usaba con una ventana de frescura de 60 s para pintar sin
+    // esperar; la v103 quita la ventana (ver hasLocalDownloadedState).
     const LAST_PULL_OK_KEY = 'gs_last_pull_ok_at';
-    const FRESH_LOCAL_MS = 60000;
-    function hasFreshLocalState() {
+    // v103 (2026-12-23): el panel pinta desde el estado local SIEMPRE
+    // que este dispositivo ya completó una descarga alguna vez — sin el
+    // corte de 60 s de la v101, que era el «tarda 10 segundos en subir»
+    // cada vez que el dueño volvía al panel pasados unos minutos. La
+    // SEGURIDAD no cambia: requireStaff sigue validando sesión y rol
+    // contra el servidor antes de dar acceso (el rol se conoce por una
+    // ronda de red corta) y el refresco de fondo trae lo nuevo al
+    // llegar, como siempre. Lo único que cambia es que la PINTURA no
+    // espera a la descarga entera cuando ya hay datos de este negocio
+    // en el dispositivo.
+    function hasLocalDownloadedState() {
         try {
             if (!window.GabyData) return false;
             if (!localStorage.getItem(window.GabyData.STORAGE_KEY)) return false;
-            const at = Number(localStorage.getItem(LAST_PULL_OK_KEY) || 0);
-            return at > 0 && (Date.now() - at) < FRESH_LOCAL_MS;
+            return Number(localStorage.getItem(LAST_PULL_OK_KEY) || 0) > 0;
         } catch (_) { return false; }
     }
 
@@ -290,7 +297,142 @@
         return data || null;
     }
 
+    // -------------------------------------------------------------------------
+    // v103 (2026-12-23): COORDINACIÓN PUSH/PULL con merge por registro.
+    //
+    // El defecto (INFORME-TOQUES-LENTOS): un refresco (auto-pull de 10 s
+    // o de foco) que arrancaba ANTES de un toque pero aplicaba DESPUÉS
+    // del guardado local optimista traía la foto VIEJA del servidor y la
+    // aplicaba encima: la cita volvía a «Pendiente» en pantalla y el
+    // dueño tenía que tocar otra vez («hay que darle varias veces»).
+    // Además push() se cortaba en seco si un pull estaba aplicando
+    // (`if (applyingRemote) return;`): el cambio ni siquiera subía.
+    //
+    // El arreglo, sin tocar qué se sube ni qué se baja — solo el ORDEN
+    // de aplicación:
+    //   · Cada push() anota los registros que toca en pendingWrites
+    //     (colección + clave + si es borrado) ANTES de cualquier espera.
+    //   · pull() no aplica su foto mientras haya un push en vuelo: lo
+    //     espera. Y al aplicar, hace MERGE por registro: para un
+    //     registro con escritura local que este pull no puede conocer
+    //     (el pull arrancó antes de que el push aterrizara), manda el
+    //     registro LOCAL; el resto baja normal. Un borrado local
+    //     pendiente no resucita; una inserción local pendiente que la
+    //     foto aún no trae se conserva.
+    //   · Cuando un pull que arrancó DESPUÉS de que el push aterrizó
+    //     aplica el registro, la entrada se limpia: desde ahí manda el
+    //     servidor, como siempre.
+    //   · Si el push FALLA, sus entradas se limpian al momento: commit()
+    //     deshace el cambio local y ningún merge debe resucitarlo. El
+    //     contrato de la v100 queda intacto (0 filas = error visible y
+    //     reversa): la coordinación nunca convierte un fallo en éxito.
+    //   · push() ya no se corta si un pull está aplicando: ESPERA a que
+    //     la aplicación termine y sube detrás. Sin cola perdida.
+    // -------------------------------------------------------------------------
+    const pendingWrites = new Map();
+    let pushInFlight = 0;
+    let pushWaiters = [];
+    let applyWaiters = [];
+
+    function waitForPushesToSettle() {
+        if (!pushInFlight) return Promise.resolve();
+        return new Promise(resolve => pushWaiters.push(resolve));
+    }
+    function settlePushWaiters() {
+        if (pushInFlight) return;
+        const waiters = pushWaiters;
+        pushWaiters = [];
+        waiters.forEach(resolve => resolve());
+    }
+    function waitForRemoteApply() {
+        if (!applyingRemote) return Promise.resolve();
+        return new Promise(resolve => applyWaiters.push(resolve));
+    }
+    function settleApplyWaiters() {
+        const waiters = applyWaiters;
+        applyWaiters = [];
+        waiters.forEach(resolve => resolve());
+    }
+
+    // Anota los registros que un push(previous → next) va a tocar y
+    // devuelve las entradas propias de ESE push (con su versión: si otro
+    // commit vuelve a tocar el mismo registro mientras tanto, la
+    // confirmación del push viejo no marca como confirmado lo nuevo).
+    function registerPendingWrites(allDiffs) {
+        const mine = [];
+        const now = Date.now();
+        for (const [collection, map] of Object.entries(tables)) {
+            const d = allDiffs.get(collection);
+            if (!d) continue;
+            const touch = (key, deleted) => {
+                const id = `${collection}:${key}`;
+                let entry = pendingWrites.get(id);
+                if (!entry) {
+                    entry = { id, collection, key, deleted: false, at: now, pushedAt: null, version: 0 };
+                    pendingWrites.set(id, entry);
+                }
+                entry.deleted = deleted;
+                entry.pushedAt = null;
+                entry.version += 1;
+                mine.push({ entry, version: entry.version });
+            };
+            d.inserts.forEach(row => touch(String(row[map.key]), false));
+            d.updates.forEach(row => touch(String(row[map.key]), false));
+            d.deletes.forEach(key => touch(String(key), true));
+        }
+        return mine;
+    }
+    function markPendingPushed(mine) {
+        const now = Date.now();
+        mine.forEach(({ entry, version }) => {
+            if (entry.version === version && pendingWrites.get(entry.id) === entry) entry.pushedAt = now;
+        });
+    }
+    function clearPending(mine) {
+        mine.forEach(({ entry, version }) => {
+            if (entry.version === version && pendingWrites.get(entry.id) === entry) pendingWrites.delete(entry.id);
+        });
+    }
+
+    // Merge por registro al aplicar un pull: `serverRows` es la foto que
+    // baja; `localRows` es lo que el estado local tiene AHORA (con los
+    // cambios optimistas ya aplicados). pullStartedAt es cuándo arrancó
+    // este pull: si arrancó antes de que una escritura local se
+    // confirmara, su foto no puede mandar sobre ese registro.
+    function mergePendingWrites(collection, serverRows, localRows, pullStartedAt) {
+        const map = tables[collection];
+        if (!map || !pendingWrites.size) return serverRows;
+        // Confirmadas: el push aterrizó antes de que este pull arrancara
+        // — su foto ya las trae; la entrada sobra y manda el servidor.
+        pendingWrites.forEach(entry => {
+            if (entry.collection === collection && entry.pushedAt && pullStartedAt >= entry.pushedAt) {
+                pendingWrites.delete(entry.id);
+            }
+        });
+        const keyOf = item => String(item[map.key]);
+        const localByKey = new Map((localRows || []).map(item => [keyOf(item), item]));
+        const seen = new Set();
+        const out = [];
+        serverRows.forEach(row => {
+            const key = keyOf(row);
+            seen.add(key);
+            const entry = pendingWrites.get(`${collection}:${key}`);
+            if (entry) {
+                if (entry.deleted) return; // borrado local pendiente: no resucita
+                if (localByKey.has(key)) { out.push(localByKey.get(key)); return; }
+            }
+            out.push(row);
+        });
+        // Inserciones locales pendientes que la foto aún no trae.
+        pendingWrites.forEach(entry => {
+            if (entry.collection !== collection || entry.deleted || seen.has(entry.key)) return;
+            if (localByKey.has(entry.key)) out.push(localByKey.get(entry.key));
+        });
+        return out;
+    }
+
     async function pull() {
+        const pullStartedAt = Date.now();
         const client = await getClient();
         if (!client) { settleStaffRoleReady(false); return; }
         const { data: { session } } = await client.auth.getSession();
@@ -407,6 +549,12 @@
             myReadIds = new Set((readRows || []).map(r => r.notification_id));
         }
 
+        // v103: antes de aplicar la foto, se espera a que no quede
+        // ningún push en vuelo: aplicar encima de una escritura a medias
+        // era la otra mitad de la carrera. Con los pushes asentados, el
+        // merge por registro de abajo sabe exactamente qué registros
+        // locales este pull no puede pisar.
+        await waitForPushesToSettle();
         applyingRemote = true;
         try {
             const state = window.GabyData.getState();
@@ -419,7 +567,12 @@
             const localReadBy = new Map((state.notifications || [])
                 .filter(n => Array.isArray(n.readBy) && n.readBy.length)
                 .map(n => [n.id, n.readBy]));
-            Object.entries(results).forEach(([collection, rows]) => { state[collection] = rows; });
+            // v103: la aplicación ya NO sustituye cada colección por la
+            // foto del servidor sin más: mergePendingWrites conserva,
+            // por registro, el cambio local cuya escritura este pull no
+            // pudo ver (arrancó antes de que el push aterrizara). Sin
+            // escrituras pendientes, devuelve las filas tal cual.
+            Object.entries(results).forEach(([collection, rows]) => { state[collection] = mergePendingWrites(collection, rows, state[collection], pullStartedAt); });
             // Papelera (Fase 1): el estado PÚBLICO nunca incluye registros en
             // la papelera — sin sesión del personal se descartan también aquí,
             // además de lo que ya filtran la vista barbers_public y las
@@ -536,6 +689,9 @@
             try { localStorage.setItem(LAST_PULL_OK_KEY, String(Date.now())); } catch (_) { /* almacenamiento no disponible */ }
         } finally {
             applyingRemote = false;
+            // v103: los pushes que llegaron mientras se aplicaba el pull
+            // estaban esperando (ya no se cortan): se despiertan ahora.
+            settleApplyWaiters();
         }
         window.dispatchEvent(new CustomEvent('gabycloudready', { detail: { userId, staffRole } }));
     }
@@ -565,6 +721,13 @@
     // -------------------------------------------------------------------------
     // Subir cambios (push): se ejecuta después de cada updateState
     // -------------------------------------------------------------------------
+    // v103: la comparación de registros usa la huella estructural de
+    // shared-data (una pasada) en vez de serializar cada registro dos
+    // veces por diff; sin GabyData se cae a la serialización de siempre.
+    const itemFingerprint = item => (window.GabyData && window.GabyData.fingerprint)
+        ? window.GabyData.fingerprint(item)
+        : JSON.stringify(item);
+
     function diff(map, before, after) {
         const keyOf = item => item[map.key];
         const ok = item => !map.filter || map.filter(item);
@@ -576,7 +739,7 @@
         nextById.forEach((item, key) => {
             const prev = prevById.get(key);
             if (!prev) inserts.push(map.toRow(item));
-            else if (JSON.stringify(prev) !== JSON.stringify(item)) updates.push(map.toRow(item));
+            else if (itemFingerprint(prev) !== itemFingerprint(item)) updates.push(map.toRow(item));
         });
         if (!map.noDelete) prevById.forEach((item, key) => { if (!nextById.has(key)) deletes.push(key); });
         return { inserts, updates, deletes };
@@ -637,10 +800,35 @@
         'recordatorio-3h', 'recordatorio-24h', 'recordatorio-1h'
     ]);
 
+    // v103: push() es ahora el envoltorio de coordinación (ver el bloque
+    // de pendingWrites más arriba): calcula los diffs UNA sola vez, anota
+    // los registros tocados y marca el push en vuelo ANTES de esperar; si
+    // un pull está aplicando, ESPERA en vez de cortarse; al terminar,
+    // confirma sus entradas (o las limpia si falló — commit() deshace el
+    // cambio local y ningún merge debe resucitarlo). El trabajo de subir,
+    // intacto, vive en pushWrites().
     async function push(previous, next) {
-        if (applyingRemote) return;
+        const allDiffs = new Map();
+        for (const [collection, map] of Object.entries(tables)) {
+            allDiffs.set(collection, diff(map, previous[collection], next[collection]));
+        }
+        const myPending = registerPendingWrites(allDiffs);
+        pushInFlight += 1;
+        let succeeded = false;
+        try {
+            await waitForRemoteApply();
+            succeeded = await pushWrites(previous, next, allDiffs);
+        } finally {
+            pushInFlight -= 1;
+            if (succeeded) markPendingPushed(myPending);
+            else clearPending(myPending);
+            settlePushWaiters();
+        }
+    }
+
+    async function pushWrites(previous, next, allDiffs) {
         const client = await getClient();
-        if (!client) return;
+        if (!client) return false;
         const failures = [];
         // Avisos de cliente recién insertados en este push: cuando el guardado
         // termina bien se les envía el push al teléfono (ver abajo).
@@ -661,17 +849,17 @@
             const staffWriteCollections = ['barbers', 'services', 'products', 'gallery', 'news',
                 'providers', 'clients', 'memos', 'payments', 'discounts', 'notificationPreferences', 'barberApplications'];
             let hasStaffWrites = staffWriteCollections.some(collection => {
-                const d = diff(tables[collection], previous[collection], next[collection]);
+                const d = allDiffs.get(collection);
                 return d.inserts.length || d.updates.length || d.deletes.length;
             });
             if (!hasStaffWrites) {
                 // Moderar una reseña (cambiar su estado) es del personal;
                 // enviar una reseña nueva es del visitante y no se corta.
-                const d = diff(tables.reviews, previous.reviews, next.reviews);
+                const d = allDiffs.get('reviews');
                 hasStaffWrites = Boolean(d.updates.length || d.deletes.length);
             }
             if (!hasStaffWrites) {
-                const d = diff(tables.notifications, previous.notifications, next.notifications);
+                const d = allDiffs.get('notifications');
                 hasStaffWrites = [...d.inserts, ...d.updates].some(row => row.audience === 'staff')
                     || Boolean(d.deletes.length && staffRole);
             }
@@ -688,7 +876,7 @@
             }
         }
         for (const [collection, map] of Object.entries(tables)) {
-            const { inserts, updates, deletes } = diff(map, previous[collection], next[collection]);
+            const { inserts, updates, deletes } = allDiffs.get(collection);
             // insert para lo nuevo (algunas tablas solo permiten crear) y update fila por fila para lo cambiado.
             if (inserts.length) {
                 let rowsToInsert = inserts;
@@ -855,6 +1043,7 @@
                 } catch (_) { /* el aviso en la app ya se envió */ }
             }
         }
+        return true;
     }
 
     // -------------------------------------------------------------------------
@@ -970,8 +1159,11 @@
         // solo cambia CUÁNTO se espera antes de hacerlas. Sin estado
         // local fresco (primera vez, otro teléfono, datos viejos) se
         // espera la descarga entera, como siempre.
+        // v103: la ventana de 60 s desaparece — basta que el dispositivo
+        // haya completado UNA descarga alguna vez (hasLocalDownloadedState).
+        // La validación de rol y sesión es la misma de siempre.
         let roleKnown = false;
-        if (bootPullStarted && hasFreshLocalState()) {
+        if (bootPullStarted && hasLocalDownloadedState()) {
             roleKnown = await staffRoleReady;
         }
         if (!roleKnown) await ready;
@@ -1866,6 +2058,9 @@
         updatePassword,
         staffSignIn,
         requireStaff,
+        // v103: el panel lo usa para pintar el shell desde el estado
+        // local al instante mientras requireStaff valida en paralelo.
+        hasLocalDownloadedState,
         appointmentStatus,
         myNotifications,
         myNotificationPreferences,

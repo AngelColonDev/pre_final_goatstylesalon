@@ -1007,9 +1007,23 @@
     function patchShellBadges() {
         if (!app || !app.querySelector('.admin-shell')) return false;
         const total = pendingBadgeTotal();
-        const mobile = app.querySelector('.mobile-bar-pending');
-        if (Boolean(mobile) !== Boolean(total)) return false;
-        if (mobile) mobile.textContent = `${total} pendiente${total === 1 ? '' : 's'}`;
+        let mobile = app.querySelector('.mobile-bar-pending');
+        // v103: la insignia móvil de pendientes se inserta o se retira
+        // EN SITIO (en la v101 su aparición/desaparición devolvía false
+        // y obligaba a reconstruir el shell entero en pleno toque). El
+        // nodo nuevo es el mismo que pinta renderShell(), con su mismo
+        // salto a «Citas», y su texto es el número, como en el shell.
+        if (total && !mobile) {
+            const refresh = app.querySelector('.mobile-bar .mobile-bar-refresh');
+            if (!refresh) return false;
+            refresh.insertAdjacentHTML('beforebegin', `<button class="mobile-bar-pending" type="button" data-section-jump="appointments" aria-label="Citas por aprobar">${total}</button>`);
+            mobile = app.querySelector('.mobile-bar-pending');
+            mobile.addEventListener('click', event => goToSection(event.currentTarget.dataset.sectionJump));
+        } else if (!total && mobile) {
+            mobile.remove();
+            mobile = null;
+        }
+        if (mobile) mobile.textContent = String(total);
         app.querySelectorAll('.nav-btn[data-section]').forEach(btn => {
             const count = window.GabyAdminPro && typeof window.GabyAdminPro.badge === 'function'
                 ? window.GabyAdminPro.badge(btn.getAttribute('data-section'), proContext()) : 0;
@@ -2062,6 +2076,18 @@
         }
     }
 
+    // v103: revisión del estado que el panel YA tiene pintada. El
+    // aviso 'gabydatachange' trae la revisión de cada guardado (sin el
+    // clon del estado que llevaba hasta la v102): si no avanzó desde la
+    // última pintura, repintar sería pintar lo mismo dos veces — el
+    // «doble pintado» que se notaba al abrir secciones y al tocar.
+    let paintedRevision = -1;
+    function notePainted() {
+        if (window.GabyData && typeof window.GabyData.getStateRevision === 'function') {
+            paintedRevision = window.GabyData.getStateRevision();
+        }
+    }
+
     function renderSection() {
         // PR #18: área sin permiso o en mantenimiento: aviso claro, sin dibujar
         // la sección (y sin intentar leer sus datos).
@@ -2070,6 +2096,7 @@
             renderBlockedSection(blocked);
             addRequiredLegends();
             renderCancellationAlertBanner();
+            notePainted();
             return;
         }
         // Si el dibujo de una sección falla (datos incompletos, por ejemplo),
@@ -2103,6 +2130,7 @@
         mountStaffPushCard();
         addRequiredLegends();
         renderCancellationAlertBanner();
+        notePainted();
         window.setTimeout(showCancellationAlertPopup, 80);
     }
 
@@ -2110,16 +2138,41 @@
     // redibujar en ese momento borraba el boton y el clic se perdia.
     let pointerIsDown = false;
     let refreshPending = false;
+    // v103: revisión del aviso diferido mientras el dedo estaba puesto.
+    let pendingRevision = null;
     document.addEventListener('pointerdown', () => { pointerIsDown = true; }, true);
     ['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, () => {
         pointerIsDown = false;
-        if (refreshPending) window.setTimeout(() => { if (!pointerIsDown && refreshPending) handleRealtimeAdminUpdate(); }, 120);
+        if (refreshPending) window.setTimeout(() => {
+            if (pointerIsDown || !refreshPending) return;
+            // v103: si lo diferido ya se pintó por otro camino (el
+            // propio toque pinta su fila al instante), el flush no
+            // repinta lo recién pintado.
+            if (pendingRevision !== null && pendingRevision <= paintedRevision) {
+                refreshPending = false;
+                pendingRevision = null;
+                return;
+            }
+            pendingRevision = null;
+            handleRealtimeAdminUpdate();
+        }, 120);
     }, true));
 
-    function handleRealtimeAdminUpdate() {
+    function handleRealtimeAdminUpdate(event) {
         // Solo se redibuja si el panel esta abierto (no sobre la pantalla de "Inicia sesión").
         if (!document.querySelector('.admin-shell')) return;
-        if (pointerIsDown) { refreshPending = true; return; }
+        // v103: aviso de un guardado que YA está pintado (su revisión no
+        // avanzó desde la última pintura) y sin pista de fila pendiente:
+        // no hay nada nuevo que mostrar y se ahorra el repintado entero.
+        // Es el caso del eco del guardado propio de un toque cuando el
+        // panel ya pintó el cambio por su cuenta.
+        const eventRevision = event && event.detail && typeof event.detail.revision === 'number' ? event.detail.revision : null;
+        if (eventRevision !== null && eventRevision <= paintedRevision && !window.GabyRowUpdateHint) {
+            refreshPending = false;
+            pendingRevision = null;
+            return;
+        }
+        if (pointerIsDown) { refreshPending = true; if (eventRevision !== null) pendingRevision = eventRevision; return; }
         refreshPending = false;
         // v101 (2026-12-23): si el cambio viene de tocar un botón sobre
         // UNA cita (la pista la deja staff/admin-pro.js en
@@ -2136,6 +2189,7 @@
             try { rowDone = window.GabyAdminPro.updateAppointmentRow(hint) === true; } catch (_) { rowDone = false; }
             if (rowDone) {
                 if (!refreshShellInPlace()) renderShell();
+                notePainted();
                 return;
             }
         }
@@ -2439,6 +2493,24 @@
     // deliberado del botón.
 
     async function start() {
+        // v103 (2026-12-23): ENTRADA INMEDIATA. Si este dispositivo ya
+        // descargó el estado alguna vez, el shell se pinta AL INSTANTE
+        // desde el estado local y la validación de sesión/rol corre en
+        // paralelo detrás. Si la validación falla, la pantalla de
+        // acceso sustituye a lo pintado (renderStaffLoginRequired): la
+        // seguridad es la misma de siempre — sin rol válido no hay
+        // acceso ni acciones — solo que la pintura ya no espera a la
+        // descarga entera (el «tarda 10 segundos en subir» del dueño).
+        // Sin estado local descargado, el flujo es el de siempre.
+        const canPaintLocal = Boolean(window.GabyCloud && window.GabyCloud.enabled
+            && typeof window.GabyCloud.hasLocalDownloadedState === 'function'
+            && window.GabyCloud.hasLocalDownloadedState());
+        let paintedEarly = false;
+        if (canPaintLocal) {
+            renderShell();
+            renderSection();
+            paintedEarly = true;
+        }
         if (window.GabyCloud && window.GabyCloud.enabled) {
             const allowed = await window.GabyCloud.requireStaff(config.role, isAdmin());
             if (!allowed) {
@@ -2449,8 +2521,10 @@
             renderStaffLoginRequired();
             return;
         }
-        renderShell();
-        renderSection();
+        if (!paintedEarly) {
+            renderShell();
+            renderSection();
+        }
         const entry = new URLSearchParams(window.location.search);
         const requestedSection = entry.get('section');
         const section = ['products', 'providers', 'reports', 'news'].includes(requestedSection) ? 'inventory'

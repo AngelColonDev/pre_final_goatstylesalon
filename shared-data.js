@@ -700,8 +700,74 @@
     let stateCacheRaw = null;
     let stateCacheValue = null;
 
+    // ---------------------------------------------------------------------
+    // v103 (2026-12-23): huella estructural del estado + contador de
+    // revisión. La huella recorre el objeto UNA vez combinando dos
+    // hashes (djb2 + FNV-1a) por valor — sin construir el texto JSON
+    // entero ni re-parsearlo — y sirve para dos cosas:
+    //   (1) saveState(skipIfUnchanged) compara HUELLAS en vez de clonar
+    //       + normalizar + serializar el estado completo (~258 KB) en
+    //       cada refresco de pull(): la comparación vieja pagaba tres
+    //       pasadas completas antes de poder pintar nada.
+    //   (2) la revisión (un número que sube en cada guardado real)
+    //       viaja en el detalle de 'gabydatachange' — SIN el clon del
+    //       estado que el evento llevaba hasta la v102 y que ningún
+    //       listener usaba — para que el panel sepa si lo que va a
+    //       repintar ya está pintado y se ahorre el repintado.
+    // La huella guardada es la del estado TAL CUAL se guarda; la del
+    // candidato de pull() es la de su forma normalizada. Como lo que se
+    // guarda sale de getState() (ya normalizado), ambas coinciden en el
+    // caso común; si un guardado concreto difiriera de su forma
+    // normalizada, la primera lectura siguiente lo re-guarda ya
+    // normalizado (getState lo hace desde siempre) y la huella se
+    // corrige sola en ese mismo guardado.
+    // ---------------------------------------------------------------------
+    function mixHash(h, text) {
+        let a = h[0], b = h[1];
+        for (let i = 0; i < text.length; i++) {
+            const c = text.charCodeAt(i);
+            a = ((a << 5) - a + c) | 0;
+            b = Math.imul(b ^ c, 16777619);
+        }
+        h[0] = a; h[1] = b;
+    }
+    function hashInto(value, h) {
+        if (value === null) { mixHash(h, 'n;'); return; }
+        const t = typeof value;
+        if (t === 'string') { mixHash(h, `s${value.length}:${value};`); return; }
+        if (t === 'number' || t === 'boolean') { mixHash(h, `v${String(value)};`); return; }
+        if (t === 'undefined') { mixHash(h, 'u;'); return; }
+        if (Array.isArray(value)) {
+            mixHash(h, `a${value.length}[`);
+            for (let i = 0; i < value.length; i++) hashInto(value[i], h);
+            mixHash(h, ']');
+            return;
+        }
+        if (t === 'object') {
+            const keys = Object.keys(value).sort();
+            mixHash(h, `o${keys.length}{`);
+            for (let i = 0; i < keys.length; i++) { mixHash(h, `k${keys[i]}=`); hashInto(value[keys[i]], h); }
+            mixHash(h, '}');
+            return;
+        }
+        mixHash(h, `x${String(value)};`);
+    }
+    function stateFingerprint(state) {
+        const h = [5381, 2166136261];
+        hashInto(state, h);
+        return `${(h[0] >>> 0).toString(36)}.${(h[1] >>> 0).toString(36)}`;
+    }
+
+    const FINGERPRINT_KEY = 'gs_crm_fp';
+    let stateRevision = 0;
+    let savedFingerprint = null;
+    function storedFingerprint() {
+        if (savedFingerprint !== null) return savedFingerprint;
+        try { savedFingerprint = localStorage.getItem(FINGERPRINT_KEY); } catch (_) { savedFingerprint = null; }
+        return savedFingerprint;
+    }
+
     function saveState(state, options) {
-        const serialized = JSON.stringify(state);
         // Solo lo pide pull() en sus refrescos: si lo descargado no
         // cambia nada, no se reescribe el almacenamiento ni se dispara
         // 'gabydatachange' — nadie tiene que repintar el panel por un
@@ -713,18 +779,28 @@
         // normalizado nunca coincidiría; normalizar el candidato
         // (ensureStateShape es pura y determinista) compara como con
         // como. Si hay CUALQUIER diferencia real, se guarda el estado
-        // tal cual llegó, como siempre.
+        // tal cual llegó, como siempre. (v103: la comparación es por
+        // huella estructural, no por serialización completa.)
         if (options && options.skipIfUnchanged) {
-            const settled = JSON.stringify(ensureStateShape(clone(state)));
-            if (settled === localStorage.getItem(STORAGE_KEY)) return state;
+            const settled = ensureStateShape(state);
+            if (stateFingerprint(settled) === storedFingerprint()) return state;
         }
+        const serialized = JSON.stringify(state);
         localStorage.setItem(STORAGE_KEY, serialized);
         stateCacheRaw = null;
         stateCacheValue = null;
+        stateRevision += 1;
+        savedFingerprint = stateFingerprint(state);
+        try { localStorage.setItem(FINGERPRINT_KEY, savedFingerprint); } catch (_) { /* la huella en memoria basta en esta sesión */ }
         window.dispatchEvent(new CustomEvent('gabydatachange', {
             detail: {
                 key: STORAGE_KEY,
-                state: clone(state)
+                revision: stateRevision,
+                // v103: los guardados que nacen de un commit de ESTA
+                // pestaña van marcados: el panel ya pintó el cambio de
+                // forma optimista dentro del propio toque y no necesita
+                // que el aviso le mande un repintado completo detrás.
+                own: Boolean(options && options.ownChange)
             }
         }));
         return state;
@@ -770,7 +846,7 @@
         const state = clone(previous);
         mutator(state);
         state.settings.updatedAt = new Date().toISOString();
-        saveState(state);
+        saveState(state, { ownChange: true });
         lastCommitPromise = Promise.all(commitHooks.map(hook => hook(previous, state)));
         // Evita avisos de "promesa no manejada" cuando el cambio no se hizo con commit().
         lastCommitPromise.catch(() => {});
@@ -899,6 +975,12 @@
         clone,
         getState,
         saveState,
+        // v103: revisión del estado guardado (sube en cada guardado
+        // real). El panel la usa para no repintar lo que ya pintó.
+        getStateRevision: () => stateRevision,
+        // v103: huella estructural (la usa supabase-sync para comparar
+        // registros sin serializarlos enteros en cada diff).
+        fingerprint: stateFingerprint,
         updateState,
         commit,
         addCommitHook,

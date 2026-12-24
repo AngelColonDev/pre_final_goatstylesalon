@@ -109,10 +109,20 @@
     function healClientLink(ctx, code) {
         if (!code || healedClientCodes.has(code)) return;
         healedClientCodes.add(code);
+        // v103: si la cita YA tiene ficha enlazada, la sanación es un
+        // no-op en el servidor y NO se repinta nada: la RPC devuelve la
+        // ficha igualmente (es idempotente), así que antes CADA toque de
+        // Aprobar/Completar/etc. terminaba en un ctx.rerender() completo
+        // al volver la RPC — un repintado entero por toque que se sumaba
+        // a la lentitud que el dueño reportó. Solo se repinta cuando la
+        // cita estaba SIN ficha y la sanación la creó/enlazó: entonces
+        // el cliente sí aparece nuevo en Clientes.
+        const before = ctx.getDb().appointments.find(item => item.code === code);
+        const wasUnlinked = Boolean(before && !before.clientId);
         try {
             if (window.GabyCloud && typeof window.GabyCloud.registerClientForAppointment === 'function') {
                 window.GabyCloud.registerClientForAppointment(code).then(ficha => {
-                    if (ficha) ctx.rerender();
+                    if (ficha && wasUnlinked) ctx.rerender();
                 }).catch(() => { /* la sanación nunca bloquea el panel */ });
             }
         } catch (_) { /* la sanación nunca bloquea el panel */ }
@@ -241,7 +251,7 @@
             <div><div class="item-meta" style="margin-bottom:6px;">Historial de cambios</div>
                 <div class="ap-history">${(a.history || []).map(h => `<div><b>${esc(h.action)}</b> · ${fmtStamp(h.at)} · ${esc(h.by)}${h.detail ? `<br>${esc(h.detail)}` : ''}</div>`).join('') || '<div>Sin cambios registrados.</div>'}</div>
             </div>
-        `, () => ctx.rerender());
+        `, () => { if (!updateAppointmentRow(code)) ctx.rerender(); });
         modal.el.querySelectorAll('[data-decide]').forEach(button => button.addEventListener('click', async () => {
             if (await changeStatus(ctx, code, button.dataset.decide)) modal.close();
         }));
@@ -253,18 +263,67 @@
         if (options && options.transfer && active) renderTransferForm(ctx, a, modal);
     }
 
+    // ---------------------------------------------------------------------
+    // v103 (2026-12-23): diálogos PROPIOS del panel en vez de los
+    // prompt()/confirm() nativos. En la app instalada los nativos se ven
+    // ajenos, bloquean la página entera y eran parte de la sensación de
+    // «el panel no responde». Mismo texto y mismo flujo que los nativos
+    // de changeStatus: motivo de cancelación, motivo de rechazo
+    // (opcional) y confirmación de no-show. Cerrar con la X, tocando
+    // fuera o con «Cancelar» equivale a cancelar el nativo (null /
+    // false): no se toca nada.
+    // ---------------------------------------------------------------------
+    function promptReason(title, initial) {
+        return new Promise(resolve => {
+            let settled = false;
+            const done = value => { if (!settled) { settled = true; resolve(value); } };
+            const modal = openModal(`
+                <div class="section-title">${esc(title)}</div>
+                <div class="ap-form">
+                    <label class="wide">Motivo<textarea data-dialog-input rows="3">${esc(initial || '')}</textarea></label>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-ghost" type="button" data-dialog-cancel>Cancelar</button>
+                    <button class="btn btn-primary" type="button" data-dialog-ok>Aceptar</button>
+                </div>
+            `, () => done(null));
+            const input = modal.el.querySelector('[data-dialog-input]');
+            modal.el.querySelector('[data-dialog-ok]').addEventListener('click', () => { const value = input.value; done(value); modal.close(); });
+            modal.el.querySelector('[data-dialog-cancel]').addEventListener('click', () => modal.close());
+            input.addEventListener('keydown', event => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { const value = input.value; done(value); modal.close(); } });
+            window.setTimeout(() => { try { input.focus(); } catch (_) { /* sin foco no pasa nada */ } }, 30);
+        });
+    }
+
+    function confirmDialog(message) {
+        return new Promise(resolve => {
+            let settled = false;
+            const done = value => { if (!settled) { settled = true; resolve(value); } };
+            const modal = openModal(`
+                <div class="section-title">Confirmar</div>
+                <p>${esc(message)}</p>
+                <div class="form-actions">
+                    <button class="btn btn-ghost" type="button" data-dialog-cancel>Cancelar</button>
+                    <button class="btn btn-primary" type="button" data-dialog-ok>Aceptar</button>
+                </div>
+            `, () => done(false));
+            modal.el.querySelector('[data-dialog-ok]').addEventListener('click', () => { done(true); modal.close(); });
+            modal.el.querySelector('[data-dialog-cancel]').addEventListener('click', () => modal.close());
+        });
+    }
+
     // Cambia el estado de una cita (aprobar, rechazar, completar, no-show o cancelar).
     async function changeStatus(ctx, code, status) {
         let reason = '';
         if (status === 'CANCELADA') {
-            reason = window.prompt('Motivo de la cancelación (se le mostrará al cliente):', '');
+            reason = await promptReason('Motivo de la cancelación (se le mostrará al cliente):', '');
             if (reason === null) return false;
         }
         if (status === 'RECHAZADA') {
-            reason = window.prompt('¿Por qué rechazas la cita? (opcional, se le mostrará al cliente)', '');
+            reason = await promptReason('¿Por qué rechazas la cita? (opcional, se le mostrará al cliente)', '');
             if (reason === null) return false;
         }
-        if (status === 'NO_SHOW' && !window.confirm('¿Marcar esta cita como no-show? Se sumará al contador del cliente.')) return false;
+        if (status === 'NO_SHOW' && !(await confirmDialog('¿Marcar esta cita como no-show? Se sumará al contador del cliente.'))) return false;
         const labels = { APROBADA: 'aprobada. Se avisó al cliente', RECHAZADA: 'rechazada. El horario quedó libre', COMPLETADA: 'completada', NO_SHOW: 'marcada como no-show', CANCELADA: 'cancelada', PENDIENTE: 'marcada como pendiente. Se avisó al cliente' };
         // v58: al decidir sobre una cita, si quedó sin ficha enlazada se
         // manda a sanar en el servidor (la ficha se crea y el cliente
@@ -455,7 +514,12 @@
         return `<span class="ap-more"><button type="button" class="ap-more-btn ${withText ? 'labeled' : ''}" data-more="${esc(code)}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(text)}" title="${esc(text)}"><i class="fas fa-ellipsis-vertical"></i>${withText ? `<span>${esc(text)}</span>` : ''}</button></span>`;
     }
 
+    // v103: ancla del menú ⋮ abierto (su botón y dónde estaba al
+    // abrir). El cierre por scroll la usa para distinguir el impulso
+    // del iPhone de un desplazamiento real (ver el listener de abajo).
+    let moreMenuAnchor = null;
     function closeMoreMenu() {
+        moreMenuAnchor = null;
         document.querySelectorAll('.ap-more-menu').forEach(menu => menu.remove());
         document.querySelectorAll('.ap-more-btn[aria-expanded="true"]').forEach(btn => btn.setAttribute('aria-expanded', 'false'));
     }
@@ -509,6 +573,7 @@
         const top = below + height > window.innerHeight - 12 ? Math.max(12, rect.top - height - 6) : below;
         menu.style.left = `${left}px`;
         menu.style.top = `${top}px`;
+        moreMenuAnchor = { button, x: rect.left, y: rect.top, at: Date.now() };
         menu.addEventListener('click', async event => {
             const item = event.target.closest('[data-m]');
             if (!item) { closeMoreMenu(); return; }
@@ -533,7 +598,23 @@
 
     document.addEventListener('click', event => { if (!event.target.closest('.ap-more-menu') && !event.target.closest('[data-more]')) closeMoreMenu(); });
     document.addEventListener('keydown', event => { if (event.key === 'Escape') closeMoreMenu(); });
-    window.addEventListener('scroll', closeMoreMenu, { passive: true, capture: true });
+    // v103: el menú ⋮ ya NO se cierra con cualquier scroll. Hasta la
+    // v102 un listener en captura lo cerraba ante el primer scroll de la
+    // ventana — y en el iPhone el propio toque que lo abre (o el impulso
+    // de la lista que sigue moviéndose tras soltar el dedo) dispara
+    // scrolls que lo mataban en el acto: había que tocarlo dos y tres
+    // veces. Ahora solo se cierra si el botón ancla se MOVIÓ de verdad
+    // (más de 16 px: la página se desplazó bajo el menú) o si el botón
+    // salió del DOM; el impulso sin desplazamiento del ancla se ignora,
+    // y en los primeros 350 ms tras abrir no se cierra por scroll.
+    window.addEventListener('scroll', () => {
+        if (!moreMenuAnchor) return;
+        if (Date.now() - moreMenuAnchor.at < 350) return;
+        const anchorButton = moreMenuAnchor.button;
+        if (!anchorButton.isConnected) { closeMoreMenu(); return; }
+        const now = anchorButton.getBoundingClientRect();
+        if (Math.abs(now.left - moreMenuAnchor.x) > 16 || Math.abs(now.top - moreMenuAnchor.y) > 16) closeMoreMenu();
+    }, { passive: true, capture: true });
     window.addEventListener('resize', closeMoreMenu);
 
     // Fila de una solicitud pendiente: Aprobar y Rechazar a la vista, lo demas en los tres puntos.
@@ -1023,34 +1104,81 @@
     // no cargada con «Mostrar más») y manda el repintado completo.
     let lastRenderId = null;
     let lastRenderCtx = null;
+    // v103 (2026-12-23): la vía rápida cubre TRES superficies, no solo
+    // la tabla de Citas de la v101: la fila de la tabla, las tarjetas de
+    // «Solicitudes por aprobar» (en Citas y en el Dashboard) y —vía el
+    // onClose de openAppointment, que llama aquí antes de rendirse al
+    // repintado— el modal de detalle. Devuelve true si la cita quedó
+    // actualizada en su sitio; false si no está pintada en esta vista
+    // (otra sección, filtro que ya no cumple, fila aún no cargada) y
+    // manda el repintado completo de siempre.
     function updateAppointmentRow(code) {
-        if (lastRenderId !== 'appointments' || !lastRenderCtx) return false;
         const ctx = lastRenderCtx;
-        const tbody = content().querySelector('[data-appt-tbody]');
-        if (!tbody) return false;
-        const safeCode = window.CSS && typeof CSS.escape === 'function' ? CSS.escape(String(code)) : String(code).replace(/["\\]/g, '\\$&');
-        const row = tbody.querySelector(`[data-appt-row="${safeCode}"]`);
-        if (!row) return false;
+        if (!ctx) return false;
         const db = ctx.getDb();
         const a = db.appointments.find(item => item.code === code);
         if (!a) return false;
-        const stillListed = filteredAppointments(ctx).some(item => item.code === code);
-        if (stillListed) {
-            const template = document.createElement('template');
-            template.innerHTML = appointmentRowHtml(ctx, a, db).trim();
-            const fresh = template.content.firstElementChild;
-            if (!fresh) return false;
-            row.replaceWith(fresh);
-            bindCommon(ctx, fresh);
-        } else {
-            row.remove();
-            if (!tbody.querySelector('[data-appt-row]') && !tbody.querySelector('.ap-more-row')) {
-                tbody.innerHTML = '<tr><td colspan="7" class="empty">No hay citas con estos filtros.</td></tr>';
+        const safeCode = window.CSS && typeof CSS.escape === 'function' ? CSS.escape(String(code)) : String(code).replace(/["\\]/g, '\\$&');
+        let done = false;
+
+        // (1) Tarjetas de «Solicitudes por aprobar» (.ap-request).
+        content().querySelectorAll('.ap-request').forEach(card => {
+            if (!card.querySelector(`[data-decide-code="${safeCode}"], [data-more="${safeCode}"]`)) return;
+            if (a.status === 'PENDIENTE') {
+                const template = document.createElement('template');
+                template.innerHTML = requestRow(ctx, a).trim();
+                const fresh = template.content.firstElementChild;
+                if (fresh) { card.replaceWith(fresh); bindCommon(ctx, fresh); done = true; }
+            } else {
+                // Ya no es una solicitud: sale de la lista en el sitio y
+                // el título de la sección refleja el nuevo conteo (o la
+                // sección entera desaparece si era la última tarjeta).
+                const section = card.closest('section');
+                card.remove();
+                done = true;
+                if (section) {
+                    const remaining = section.querySelectorAll('.ap-request').length;
+                    const title = section.querySelector('.section-title');
+                    if (title && title.textContent.includes('Solicitudes por aprobar')) {
+                        if (!remaining) section.remove();
+                        else title.textContent = `Solicitudes por aprobar (${remaining})`;
+                    }
+                }
+            }
+        });
+
+        // (2) Fila de la tabla de Citas (el camino de la v101, intacto).
+        const tbody = content().querySelector('[data-appt-tbody]');
+        if (tbody) {
+            const row = tbody.querySelector(`[data-appt-row="${safeCode}"]`);
+            if (row) {
+                const stillListed = filteredAppointments(ctx).some(item => item.code === code);
+                if (stillListed) {
+                    const template = document.createElement('template');
+                    template.innerHTML = appointmentRowHtml(ctx, a, db).trim();
+                    const fresh = template.content.firstElementChild;
+                    if (fresh) { row.replaceWith(fresh); bindCommon(ctx, fresh); done = true; }
+                } else {
+                    row.remove();
+                    done = true;
+                    if (!tbody.querySelector('[data-appt-row]') && !tbody.querySelector('.ap-more-row')) {
+                        tbody.innerHTML = '<tr><td colspan="7" class="empty">No hay citas con estos filtros.</td></tr>';
+                    }
+                }
+                const countEl = content().querySelector('[data-appt-count]');
+                if (countEl) countEl.textContent = `${filteredAppointments(ctx).length} cita(s)`;
             }
         }
-        const countEl = content().querySelector('[data-appt-count]');
-        if (countEl) countEl.textContent = `${filteredAppointments(ctx).length} cita(s)`;
-        return true;
+
+        // (3) Azulejos del Dashboard con conteos por estado: se
+        // recalculan del estado ya cambiado (cuatro números sueltos,
+        // sin repintar la sección). «Citas hoy» no cambia con un cambio
+        // de estado y se deja como está.
+        content().querySelectorAll('[data-ap-count]').forEach(tile => {
+            const status = { pendiente: 'PENDIENTE', aprobada: 'APROBADA', cancelada: 'CANCELADA', rechazada: 'RECHAZADA' }[tile.getAttribute('data-ap-count')];
+            if (status) tile.textContent = String(scopedAppointments(ctx).filter(x => x.status === status).length);
+        });
+        return done;
     }
 
     function renderAppointments(ctx) {
@@ -1104,16 +1232,57 @@
     // ---------------------------------------------------------------------
     // CLIENTES (perfil completo, notas internas, bloqueo)
     // ---------------------------------------------------------------------
+    // v103: la lista de clientes se acota como la de Citas (40 + «Mostrar
+    // más»): con cientos de fichas, pintar la tabla entera de una vez
+    // era parte de la lentitud al abrir la sección.
+    const CLIENT_PAGE_SIZE = 40;
+    let clientShownCount = CLIENT_PAGE_SIZE;
+    function visibleClients(ctx) {
+        const db = ctx.getDb();
+        const q = ui.clientSearch.trim().toLowerCase();
+        return scopedClients(ctx).filter(c => !q || [c.name, c.phone, c.email].some(v => String(v || '').toLowerCase().includes(q)))
+            .map(c => ({ c, s: B().clientStats(c.id, db), block: B().activeBlock(c.id, db) }))
+            .sort((a, b) => b.s.completed - a.s.completed || String(a.c.name).localeCompare(String(b.c.name)));
+    }
+    function clientRowHtml({ c, s, block }, db) {
+        const level = B().noShowLevel(s.noShows, db);
+        return `<tr><td><strong>${esc(c.name)}</strong>${s.isFrequent ? '<span class="ap-badge gold">Frecuente</span>' : ''}${s.noShows ? `<span class="ap-badge ${level.level === 'normal' || level.level === 'advertencia' ? 'amber' : 'red'}">${s.noShows} no-show</span>` : ''}${block ? '<span class="ap-badge red">Bloqueado</span>' : ''}<div class="item-meta">${esc(c.phone || '')}</div></td><td>${s.completed}</td><td>${s.last ? B().formatDate(dayOf(s.last), { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td><td>${s.next ? `${B().relativeDay(dayOf(s.next))} ${timeOf(s.next)}` : '—'}</td><td><button class="action-btn approve" data-pick="${c.id}">Ver</button></td></tr>`;
+    }
+    function clientsMoreRowHtml(remaining) {
+        return `<tr class="ap-more-row"><td colspan="5" style="text-align:center;"><button type="button" class="btn btn-ghost" data-clients-more>Mostrar más clientes (quedan ${remaining})</button></td></tr>`;
+    }
+    function appendMoreClients(ctx) {
+        const tbody = content().querySelector('[data-clients-tbody]');
+        if (!tbody) return;
+        const sentinel = tbody.querySelector('.ap-more-row');
+        if (!sentinel) return;
+        const clients = visibleClients(ctx);
+        const db = ctx.getDb();
+        const from = Math.min(clientShownCount, clients.length);
+        clientShownCount = Math.min(clients.length, from + CLIENT_PAGE_SIZE);
+        const html = clients.slice(from, clientShownCount).map(entry => clientRowHtml(entry, db)).join('');
+        if (html) {
+            sentinel.insertAdjacentHTML('beforebegin', html);
+            Array.from(tbody.querySelectorAll('[data-pick]')).slice(from, clientShownCount)
+                .forEach(b => b.addEventListener('click', () => { ui.clientId = b.dataset.pick; ui.histLimit = APPT_PAGE_SIZE; renderClients(ctx); }));
+        }
+        const remaining = clients.length - clientShownCount;
+        if (remaining > 0) {
+            const button = sentinel.querySelector('[data-clients-more]');
+            if (button) button.textContent = `Mostrar más clientes (quedan ${remaining})`;
+        } else {
+            sentinel.remove();
+        }
+    }
+
     function renderClients(ctx) {
         // v58: al abrir Clientes, sanar las citas que quedaron sin ficha
         // (una vez por código y sesión) para que ningún cliente aceptado
         // falte en la lista por un fallo de registro.
         healUnlinkedAppointments(ctx);
         const db = ctx.getDb();
-        const q = ui.clientSearch.trim().toLowerCase();
-        const clients = scopedClients(ctx).filter(c => !q || [c.name, c.phone, c.email].some(v => String(v || '').toLowerCase().includes(q)))
-            .map(c => ({ c, s: B().clientStats(c.id, db), block: B().activeBlock(c.id, db) }))
-            .sort((a, b) => b.s.completed - a.s.completed || String(a.c.name).localeCompare(String(b.c.name)));
+        clientShownCount = CLIENT_PAGE_SIZE;
+        const clients = visibleClients(ctx);
         const selected = ui.clientId ? scopedClients(ctx).find(c => c.id === ui.clientId) : null;
         content().innerHTML = `
             <div class="two-col">
@@ -1122,10 +1291,7 @@
                     <input class="form-input" id="ap-client-search" placeholder="Buscar por nombre, teléfono o correo" value="${esc(ui.clientSearch)}" style="margin-bottom:12px;">
                     <div class="table-wrap"><table>
                         <thead><tr><th>Cliente</th><th>Visitas</th><th>Última visita</th><th>Próxima cita</th><th></th></tr></thead>
-                        <tbody>${clients.map(({ c, s, block }) => {
-                            const level = B().noShowLevel(s.noShows, db);
-                            return `<tr><td><strong>${esc(c.name)}</strong>${s.isFrequent ? '<span class="ap-badge gold">Frecuente</span>' : ''}${s.noShows ? `<span class="ap-badge ${level.level === 'normal' || level.level === 'advertencia' ? 'amber' : 'red'}">${s.noShows} no-show</span>` : ''}${block ? '<span class="ap-badge red">Bloqueado</span>' : ''}<div class="item-meta">${esc(c.phone || '')}</div></td><td>${s.completed}</td><td>${s.last ? B().formatDate(dayOf(s.last), { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td><td>${s.next ? `${B().relativeDay(dayOf(s.next))} ${timeOf(s.next)}` : '—'}</td><td><button class="action-btn approve" data-pick="${c.id}">Ver</button></td></tr>`;
-                        }).join('') || '<tr><td colspan="5" class="empty">No hay clientes.</td></tr>'}</tbody>
+                        <tbody data-clients-tbody>${clients.length ? clients.slice(0, clientShownCount).map(entry => clientRowHtml(entry, db)).join('') + (clients.length > clientShownCount ? clientsMoreRowHtml(clients.length - clientShownCount) : '') : '<tr><td colspan="5" class="empty">No hay clientes.</td></tr>'}</tbody>
                     </table></div>
                 </section>
                 <section class="card">${selected ? clientProfile(ctx, selected) : '<div class="section-title">Perfil del cliente</div><div class="empty">Escoge un cliente para ver su perfil completo.</div>'}</section>
@@ -1134,6 +1300,7 @@
         const search = content().querySelector('#ap-client-search');
         search.addEventListener('input', () => { ui.clientSearch = search.value; window.clearTimeout(search.t); search.t = window.setTimeout(() => { renderClients(ctx); const s = content().querySelector('#ap-client-search'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }, 250); });
         content().querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { ui.clientId = b.dataset.pick; ui.histLimit = APPT_PAGE_SIZE; renderClients(ctx); }));
+        content().querySelector('[data-clients-more]')?.addEventListener('click', () => appendMoreClients(ctx));
         if (selected) bindClientProfile(ctx, selected);
     }
 
