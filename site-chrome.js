@@ -425,7 +425,9 @@
             document.head.appendChild(icon);
         }
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register(`${SCRIPT_BASE}sw.js`).catch(() => { /* sin service worker: la página funciona igual */ });
+            // updateViaCache 'none': el chequeo de actualización del SW nunca
+            // se sirve de la caché HTTP, pase lo que pase con los encabezados.
+            navigator.serviceWorker.register(`${SCRIPT_BASE}sw.js`, { updateViaCache: 'none' }).catch(() => { /* sin service worker: la página funciona igual */ });
         }
         // El aviso de instalación se guarda para el botón de Ajustes (notifications.js lo usa).
         window.addEventListener('beforeinstallprompt', event => {
@@ -436,7 +438,7 @@
         // tickets. Se carga en todas las páginas públicas, como notifications.js.
         if (!window.GabySuperAdmin && !document.querySelector('script[data-gaby-super-admin]')) {
             const superAdmin = document.createElement('script');
-            superAdmin.src = `${SCRIPT_BASE}super-admin.js?v=101`;
+            superAdmin.src = `${SCRIPT_BASE}super-admin.js?v=102`;
             superAdmin.defer = true;
             superAdmin.dataset.gabySuperAdmin = '1';
             document.head.appendChild(superAdmin);
@@ -445,7 +447,7 @@
         // cuando una versión está lista; nada se recarga sin el toque del usuario.
         if (!window.GabyAppUpdate && !document.querySelector('script[data-gaby-app-update]')) {
             const updateScript = document.createElement('script');
-            updateScript.src = `${SCRIPT_BASE}app-update.js?v=101`;
+            updateScript.src = `${SCRIPT_BASE}app-update.js?v=102`;
             updateScript.defer = true;
             updateScript.dataset.gabyAppUpdate = '1';
             document.head.appendChild(updateScript);

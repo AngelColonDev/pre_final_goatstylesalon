@@ -1,4 +1,6 @@
 // app-update.js — Autoactualización AVISADA de la app (ronda v96, 2026-12-22).
+// v102 (2026-12-23): el toque de «Actualizar» SÍ aplica en Android — ver el
+// comentario de applyUpdate() y el INFORME-POPUP-ANDROID-2026-12-23.
 //
 // Problema (dueño, día de apertura): quien tiene la app instalada (PWA) se
 // quedaba con la versión vieja y había que decirle que borrara y reinstalara
@@ -24,8 +26,10 @@
 //   app vuelva al frente la próxima vez; no se repite por minutos.
 //
 // Guardas: sin soporte de serviceWorker el módulo no hace nada; sin registro
-// todavía (primera visita) no hace nada; la recarga lleva guarda anti-bucle
-// (una sola aplicación por toque y sello reciente en sessionStorage).
+// todavía (primera visita) no hace nada; la aplicación lleva pestillo en
+// memoria (una sola aplicación por toque). Desde la v102 NO hay guarda de
+// sessionStorage en el camino del toque: se tragaba los reintentos del
+// usuario en silencio (auditoría Android 2026-12-23).
 (function () {
     'use strict';
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -33,8 +37,7 @@
     if (!('serviceWorker' in navigator)) return;
 
     var CHECK_MIN_INTERVAL_MS = 60 * 1000;
-    var RELOAD_GUARD_MS = 30 * 1000;
-    var GUARD_KEY = 'gaby-app-update-reloaded-at';
+    var APPLY_ESCAPE_MS = 4 * 1000;
 
     var lastCheckAt = 0;
     var registration = null;
@@ -45,7 +48,7 @@
     var hadController = !!navigator.serviceWorker.controller;
 
     window.GabyAppUpdate = {
-        version: 'v101',
+        version: 'v102',
         checkNow: checkForUpdate,
         isUpdateReady: function () { return updateReady; },
         isPopupShown: function () { return !!popupEl; }
@@ -196,21 +199,61 @@
         }
     }
 
+    function setApplyBusy() {
+        // Feedback inmediato: el usuario VE que el toque se registró.
+        if (!popupEl) return;
+        var btn = popupEl.querySelector('.gau-btn-primary');
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Actualizando…';
+        }
+        var ghost = popupEl.querySelector('.gau-btn-ghost');
+        if (ghost) ghost.disabled = true;
+    }
+
     function applyUpdate() {
         if (applying) return;
         applying = true;
-        try {
-            var last = parseInt(sessionStorage.getItem(GUARD_KEY) || '0', 10);
-            if (last && (now() - last) < RELOAD_GUARD_MS) return; // anti-bucle entre recargas
-            sessionStorage.setItem(GUARD_KEY, String(now()));
-        } catch (err) { /* sin sessionStorage la guarda en memoria (applying) sigue mandando */ }
-        // El SW de GOAT ya se activa solo (skipWaiting); esto es por si una
-        // versión futura dejara un worker esperando: se le pide que tome el
-        // control y la recarga hace el resto («ahí le suba todo»).
-        if (registration && registration.waiting && typeof registration.waiting.postMessage === 'function') {
-            try { registration.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (err) { /* no bloquea la recarga */ }
+        setApplyBusy();
+        // Sin guarda de sessionStorage: el pestillo `applying` y la bandera
+        // `reloaded` impiden la doble recarga dentro de este toque, y un
+        // bucle entre recargas no puede girar solo porque cada ciclo exige
+        // un toque humano nuevo. Ningún toque vuelve a tragarse en silencio.
+        var reloaded = false;
+        function reloadOnce() {
+            if (reloaded) return;
+            reloaded = true;
+            window.location.reload();
         }
-        window.location.reload();
+        // Vía de escape: si el SW nuevo no toma el control en APPLY_ESCAPE_MS,
+        // se recarga igual una vez. La recarga la pidió el usuario con su
+        // toque (nunca es automática): lo que se elimina es el toque muerto.
+        var escapeTimer = setTimeout(reloadOnce, APPLY_ESCAPE_MS);
+        function onApplyControllerChange() {
+            clearTimeout(escapeTimer);
+            navigator.serviceWorker.removeEventListener('controllerchange', onApplyControllerChange);
+            reloadOnce();
+        }
+        navigator.serviceWorker.addEventListener('controllerchange', onApplyControllerChange);
+        // El registro se re-resuelve AL TOCAR (no la foto de cuando cargó la
+        // página) y se mira waiting E installing.
+        resolveRegistration().then(function (reg) {
+            if (!reg) { reloadOnce(); return; }
+            if (reg.waiting && typeof reg.waiting.postMessage === 'function') {
+                try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (err) { /* el escape cubre */ }
+            } else if (!reg.installing && typeof reg.update === 'function') {
+                // Ni esperando ni instalando: la detección pudo quedarse con
+                // el sw.js de la caché HTTP. Se fuerza una búsqueda fresca;
+                // si aparece un worker, su controllerchange recarga; si no,
+                // manda la vía de escape.
+                try {
+                    var p = reg.update();
+                    if (p && typeof p.catch === 'function') p.catch(function () { /* sin red: manda el escape */ });
+                } catch (err) { /* manda el escape */ }
+            }
+            // Con installing: su activación (skipWaiting + claim del propio
+            // sw.js) dispara controllerchange; el escape cubre el resto.
+        });
     }
 
     navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);

@@ -100,3 +100,27 @@
     Header set Cache-Control "public, max-age=2592000"
   </FilesMatch>
 </IfModule>
+
+# EXCEPCIÓN (restaurada en el repo en la v102): el arreglo del 2026-12-22
+# vivía solo en el servidor y los paquetes v100/v101 lo sobrescribieron.
+# Los .js/.css NO se quedan 30 días en la caché HTTP: el navegador puede
+# guardarlos pero debe revalidar siempre (con el busting ?v= de cada ronda,
+# la versión nueva se baja al momento y la vieja revalida a 304). Sin esto,
+# un teléfono puede quedarse semanas sirviendo código viejo.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(js|css)$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+</IfModule>
+
+# EXCEPCIÓN CRÍTICA (restaurada en el repo; el arreglo del 2026-12-22 solo
+# existía en el servidor y los paquetes lo sobrescribían): el script del
+# Service Worker y el del popup de actualización NUNCA se cachean. Con
+# max-age de 30 días, Chrome puede «no encontrar» actualizaciones del SW
+# sirviendo el sw.js viejo desde su caché HTTP y la app nunca se entera.
+# Este bloque va DESPUÉS del general de .js/.css para ganar sobre él.
+<IfModule mod_headers.c>
+  <FilesMatch "^(sw|app-update)\.js$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </FilesMatch>
+</IfModule>
