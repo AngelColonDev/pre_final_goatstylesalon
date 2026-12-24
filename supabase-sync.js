@@ -256,6 +256,34 @@
     // leerla, queda en false y nada cambia.
     let superAdmin = false;
 
+    // v101 (2026-12-23): el rol del personal se anuncia EN CUANTO se conoce
+    // (sesión + staff_roles + profiles: UNA ronda de red), sin esperar a la
+    // descarga completa de datos. requireStaff() lo usa para pintar el
+    // panel desde el estado local cuando este dispositivo ya descargó hace
+    // poco (ver la ventana de frescura abajo): cambiar de panel ya no
+    // espera las ~3 rondas del pull() entero antes de mostrar nada. La
+    // descarga sigue corriendo en segundo plano y aplica lo nuevo al
+    // llegar (sin repintar si nada cambió, como dejó la v100).
+    let settleStaffRoleReady = () => {};
+    const staffRoleReady = new Promise(resolve => {
+        let settled = false;
+        settleStaffRoleReady = ok => { if (!settled) { settled = true; resolve(ok); } };
+    });
+    // Marca (en este dispositivo) de la última descarga COMPLETA buena y
+    // ventana en la que ese estado local se considera fresco para pintar
+    // sin esperar: cambiar de panel es una navegación de segundos, y una
+    // vez abierto el panel se refresca solo cada 10 s como siempre.
+    const LAST_PULL_OK_KEY = 'gs_last_pull_ok_at';
+    const FRESH_LOCAL_MS = 60000;
+    function hasFreshLocalState() {
+        try {
+            if (!window.GabyData) return false;
+            if (!localStorage.getItem(window.GabyData.STORAGE_KEY)) return false;
+            const at = Number(localStorage.getItem(LAST_PULL_OK_KEY) || 0);
+            return at > 0 && (Date.now() - at) < FRESH_LOCAL_MS;
+        } catch (_) { return false; }
+    }
+
     async function loadStaffRole(client, userId) {
         if (!userId) return null;
         const { data } = await client.from('staff_roles').select('barber_id, is_admin, is_developer').eq('user_id', userId).maybeSingle();
@@ -264,7 +292,7 @@
 
     async function pull() {
         const client = await getClient();
-        if (!client) return;
+        if (!client) { settleStaffRoleReady(false); return; }
         const { data: { session } } = await client.auth.getSession();
         const userId = session && session.user ? session.user.id : null;
         // v100 (2026-12-23): descargas en PARALELO. Antes esta función
@@ -277,19 +305,33 @@
         // juntos, y todo lo demás viaja en UNA sola tanda en paralelo.
         // Los datos que se aplican al estado son exactamente los mismos
         // y se aplican en el mismo orden y con las mismas condiciones.
-        const [roleResult, profileIsSuperAdmin] = await Promise.all([
-            loadStaffRole(client, userId),
-            (async () => {
-                if (!userId) return false;
-                try {
-                    const { data: profile } = await client.from('profiles').select('role').eq('id', userId).maybeSingle();
-                    return Boolean(profile && profile.role === 'super_admin');
-                } catch (_) { return false; }
-            })()
-        ]);
+        let roleResult;
+        let profileIsSuperAdmin;
+        try {
+            [roleResult, profileIsSuperAdmin] = await Promise.all([
+                loadStaffRole(client, userId),
+                (async () => {
+                    if (!userId) return false;
+                    try {
+                        const { data: profile } = await client.from('profiles').select('role').eq('id', userId).maybeSingle();
+                        return Boolean(profile && profile.role === 'super_admin');
+                    } catch (_) { return false; }
+                })()
+            ]);
+        } catch (roleError) {
+            // v101: si la ronda del rol falla, requireStaff() no puede usar
+            // el camino rápido: se avisa y la descarga sigue fallando como
+            // siempre (el error lo maneja quien llamó a pull()).
+            settleStaffRoleReady(false);
+            throw roleError;
+        }
         staffRole = roleResult;
         superAdmin = profileIsSuperAdmin
             || Boolean(staffRole && (staffRole.is_super_admin === true || staffRole.role === 'super_admin'));
+        // v101: el rol ya se conoce — requireStaff() puede pintar el panel
+        // desde el estado local fresco sin esperar al resto de la descarga,
+        // que sigue su curso en segundo plano.
+        settleStaffRoleReady(true);
 
         const results = {};
         let attempted = 0;
@@ -487,6 +529,11 @@
             // reescribe el almacenamiento ni dispara 'gabydatachange':
             // el panel NO se repinta entero por un refresco sin cambios.
             window.GabyData.saveState(state, { skipIfUnchanged: true });
+            // v101: esta descarga COMPLETA terminó bien — se sella la hora
+            // en este dispositivo para que requireStaff() pueda pintar el
+            // panel desde el estado local en la próxima navegación cercana
+            // (cambiar de panel) sin esperar otra descarga entera.
+            try { localStorage.setItem(LAST_PULL_OK_KEY, String(Date.now())); } catch (_) { /* almacenamiento no disponible */ }
         } finally {
             applyingRemote = false;
         }
@@ -913,7 +960,21 @@
 
     // Verifica que la persona del panel tenga sesión de personal con el rol correcto.
     async function requireStaff(barberId, isAdminPanel) {
-        await ready;
+        // v101 (2026-12-23): camino rápido al cambiar de panel. Si la
+        // descarga de arranque está en curso Y este dispositivo tiene un
+        // estado local descargado hace menos de un minuto, basta con que
+        // el ROL ya se conozca (una ronda de red) para validar el acceso y
+        // pintar: los datos se pintan desde el estado local y la descarga
+        // completa sigue en segundo plano, aplicando lo nuevo al llegar.
+        // Las comprobaciones de rol de abajo son EXACTAMENTE las mismas;
+        // solo cambia CUÁNTO se espera antes de hacerlas. Sin estado
+        // local fresco (primera vez, otro teléfono, datos viejos) se
+        // espera la descarga entera, como siempre.
+        let roleKnown = false;
+        if (bootPullStarted && hasFreshLocalState()) {
+            roleKnown = await staffRoleReady;
+        }
+        if (!roleKnown) await ready;
         if (!staffRole) return false;
         if (staffRole.is_admin) return true;
         return !isAdminPanel && staffRole.barber_id === barberId;
@@ -1772,12 +1833,17 @@
 
     // -------------------------------------------------------------------------
     let ready = Promise.resolve();
+    // v101: true cuando la descarga de arranque SÍ se lanzó en esta página
+    // (solo entonces el camino rápido de requireStaff tiene sentido: hay
+    // una descarga en curso cuyo rol se puede esperar por separado).
+    let bootPullStarted = false;
     // Páginas independientes (p. ej. super-admin.html) no cargan shared-data.js:
     // sin GabyData no hay sincronización local, pero GabyCloud debe existir
     // igualmente para el login (getClient/auth). Antes este bloque lanzaba un
     // error y window.GabyCloud nunca se asignaba ("Sin conexión con el servidor").
     if (enabled && window.GabyData && typeof window.GabyData.addCommitHook === 'function') {
         window.GabyData.addCommitHook(push);
+        bootPullStarted = true;
         ready = pull().catch(error => {
             console.error('[GabyCloud] Error al descargar datos:', error);
             const warn = () => window.GabyToast && window.GabyToast.show('No se pudo conectar con el servidor. Algunos datos pueden no estar actualizados.', 'warning');

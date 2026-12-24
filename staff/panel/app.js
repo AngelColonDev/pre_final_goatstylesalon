@@ -18,6 +18,6 @@
     };
 
     const sharedScript = document.createElement('script');
-    sharedScript.src = '../shared-admin.js?v=100';
+    sharedScript.src = '../shared-admin.js?v=101';
     document.body.appendChild(sharedScript);
 })();

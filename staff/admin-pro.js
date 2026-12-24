@@ -16,7 +16,7 @@
     const ui = {
         calView: 'week', calDate: null, calBarber: 'all',
         apptQuick: 'today', apptBarber: 'all', apptService: 'all', apptStatus: 'all', apptSearch: '',
-        clientSearch: '', clientId: null, scheduleBarber: null, reportRange: '30', reportBarber: 'all', reportFrom: '', reportTo: '',
+        clientSearch: '', clientId: null, histLimit: 40, scheduleBarber: null, reportRange: '30', reportBarber: 'all', reportFrom: '', reportTo: '',
         drinkRange: 'month', drinkFrom: '', drinkTo: '', drinkDetail: null,
         reviewFilter: 'all', search: '',
         notifyTitle: '', notifyBody: '', notifyMode: 'one', notifyCode: '', notifySelect: '',
@@ -270,8 +270,33 @@
         // manda a sanar en el servidor (la ficha se crea y el cliente
         // aparece en Clientes en el próximo refresco).
         healClientLink(ctx, code);
-        return ctx.commit(state => { B().setStatus(state, code, status, { actor: ctx.actorName, reason: String(reason || '').trim() }); },
-            { success: `Cita ${code} ${labels[status] || B().statusLabel(status)}.`, error: 'No se pudo actualizar la cita.' });
+        // v101 (2026-12-23): respuesta visual INMEDIATA. commit() aplica el
+        // cambio en local y repinta SINCRÓNICAMENTE antes de que la red
+        // responda; dejando la pista de la fila, el panel actualiza solo
+        // esa fila en vez de repintarse entero. El guardado de red sigue
+        // en segundo plano con la verificación de la v100 intacta: si el
+        // servidor no confirma (0 filas), commit() REVIERTE el estado y
+        // muestra el error — el cambio optimista se deshace solo, sin
+        // éxitos falsos. Antes esta función esperaba a la red para todo:
+        // la ventana de la cita tardaba segundos en cerrarse tras tocar
+        // «Completar»; ahora se cierra en cuanto el cambio se aplica en
+        // local (applied), que es lo que el barbero ve.
+        let applied = false;
+        window.GabyRowUpdateHint = code;
+        let pending;
+        try {
+            pending = ctx.commit(state => {
+                B().setStatus(state, code, status, { actor: ctx.actorName, reason: String(reason || '').trim() });
+                applied = true;
+            }, { success: `Cita ${code} ${labels[status] || B().statusLabel(status)}.`, error: 'No se pudo actualizar la cita.' });
+        } finally {
+            window.GabyRowUpdateHint = null;
+        }
+        // El resultado de la red ya lo comunica commit() (éxito o error
+        // con reversión); aquí solo se evita que una promesa sin
+        // observador quede marcada como rechazada sin manejar.
+        Promise.resolve(pending).catch(() => {});
+        return applied;
     }
 
     // Transferencia v2 (PR #17): pedir una transferencia CREA UNA SOLICITUD.
@@ -794,13 +819,18 @@
         box.querySelectorAll('[data-client]').forEach(b => b.addEventListener('click', () => { ui.clientId = b.dataset.client; ctx.go('clients'); }));
     }
 
-    function bindCommon(ctx) {
-        content().querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openAppointment(ctx, b.dataset.open)));
-        content().querySelectorAll('[data-decide-code]').forEach(b => b.addEventListener('click', () => changeStatus(ctx, b.dataset.decideCode, b.dataset.decide)));
-        content().querySelectorAll('[data-notify-code]').forEach(b => b.addEventListener('click', () => openNotifyFor(ctx, b.dataset.notifyCode)));
-        bindMoreButtons(ctx, content());
-        content().querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => ctx.go(b.dataset.go)));
-        content().querySelector('[data-new]')?.addEventListener('click', () => openNewAppointment(ctx));
+    function bindCommon(ctx, root) {
+        // v101: root acota los enlaces a un fragmento (las filas que
+        // «Mostrar más» añade a la lista de Citas se enlazan solas, sin
+        // re-enlazar la sección entera). Sin root, la sección completa,
+        // como siempre.
+        const scope = root || content();
+        scope.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => openAppointment(ctx, b.dataset.open)));
+        scope.querySelectorAll('[data-decide-code]').forEach(b => b.addEventListener('click', () => changeStatus(ctx, b.dataset.decideCode, b.dataset.decide)));
+        scope.querySelectorAll('[data-notify-code]').forEach(b => b.addEventListener('click', () => openNotifyFor(ctx, b.dataset.notifyCode)));
+        bindMoreButtons(ctx, scope);
+        scope.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => ctx.go(b.dataset.go)));
+        scope.querySelector('[data-new]')?.addEventListener('click', () => openNewAppointment(ctx));
     }
 
     // ---------------------------------------------------------------------
@@ -912,13 +942,23 @@
     // ---------------------------------------------------------------------
     // CITAS (filtros + busqueda)
     // ---------------------------------------------------------------------
-    function renderAppointments(ctx) {
-        const db = ctx.getDb();
+    // v101 (2026-12-23): la lista de Citas se pinta ACOTADA. Con 169 citas
+    // el panel construía la tabla ENTERA (miles de nodos) en cada toque y
+    // en cada refresco: eso era gran parte de la lentitud al tocar y al
+    // cambiar de vista. Ahora se pintan las primeras 40 filas y el resto
+    // se añade por lotes con «Mostrar más» (o solo, al acercarse con el
+    // scroll). Filtros, orden y contenido de cada fila son EXACTAMENTE
+    // los de siempre; solo cambia cuántas filas se construyen de una vez.
+    const APPT_PAGE_SIZE = 40;
+    let apptShownCount = APPT_PAGE_SIZE;
+    let apptMoreObserver = null;
+
+    function filteredAppointments(ctx) {
         const t = today();
         const tomorrow = B().dateKey(B().addDays(new Date(), 1));
         const weekEnd = B().dateKey(B().addDays(new Date(), 6));
         const q = ui.apptSearch.trim().toLowerCase();
-        const list = scopedAppointments(ctx).filter(a => {
+        return scopedAppointments(ctx).filter(a => {
             const d = dayOf(a);
             if (ui.apptQuick === 'today' && d !== t) return false;
             if (ui.apptQuick === 'tomorrow' && d !== tomorrow) return false;
@@ -930,6 +970,93 @@
             if (q && ![a.code, a.client, a.clientEmail, a.clientPhone, a.service, ctx.barberName(a.barber)].some(v => String(v || '').toLowerCase().includes(q))) return false;
             return true;
         }).sort((a, b) => ui.apptQuick === 'all' ? String(b.dateTime).localeCompare(String(a.dateTime)) : String(a.dateTime).localeCompare(String(b.dateTime)));
+    }
+
+    function appointmentRowHtml(ctx, a, db) {
+        return `<tr data-appt-row="${esc(a.code)}" class="${B().transferStatusFor(db, a.code) ? 'ap-row-transferred' : ''}"><td style="text-transform:capitalize;">${esc(fmtDateTime(a))}</td><td>${esc(a.client)}${ctx.minorStampHtml ? ctx.minorStampHtml(ctx.clientForAppointment ? ctx.clientForAppointment(a) : null, true) : ''}</td><td>${esc(B().displayServiceNames(a.service))}${a.drink ? `<br><span class="item-meta">${drinkFragment(a)}</span>` : ''}${B().isAlcoholDrink(a.drink) ? '<br><span class="ap-badge red">Verificar ID</span>' : ''}</td><td>${esc(ctx.barberName(a.barber))}</td><td>${statusBadge(a.status)}${transferBadgeFor(ctx, a)}</td><td>${esc(a.code)}</td><td><div class="ap-row-actions">${a.status === 'PENDIENTE' ? `<button class="action-btn approve" type="button" data-decide-code="${esc(a.code)}" data-decide="APROBADA">Aprobar</button><button class="action-btn reject" type="button" data-decide-code="${esc(a.code)}" data-decide="RECHAZADA">Rechazar</button>` : `<button class="action-btn notify" type="button" data-open="${esc(a.code)}">Ver</button>`}${B().ACTIVE.includes(a.status) ? `<button class="action-btn notify" type="button" data-notify-code="${esc(a.code)}">Avisar</button>` : ''}${moreButton(a.code)}</div></td></tr>`;
+    }
+
+    function appointmentsMoreRowHtml(remaining) {
+        return `<tr class="ap-more-row"><td colspan="7" style="text-align:center;"><button type="button" class="btn btn-ghost" data-appt-more>Mostrar más citas (quedan ${remaining})</button></td></tr>`;
+    }
+
+    function observeAppointmentsMore(ctx) {
+        if (apptMoreObserver) { apptMoreObserver.disconnect(); apptMoreObserver = null; }
+        const button = content().querySelector('[data-appt-more]');
+        if (!button || typeof IntersectionObserver !== 'function') return;
+        apptMoreObserver = new IntersectionObserver(entries => {
+            if (entries.some(entry => entry.isIntersecting)) appendMoreAppointments(ctx);
+        }, { rootMargin: '400px' });
+        apptMoreObserver.observe(button);
+    }
+
+    function appendMoreAppointments(ctx) {
+        const tbody = content().querySelector('[data-appt-tbody]');
+        if (!tbody) return;
+        const sentinel = tbody.querySelector('.ap-more-row');
+        if (!sentinel) return;
+        const list = filteredAppointments(ctx);
+        const db = ctx.getDb();
+        const from = Math.min(apptShownCount, list.length);
+        apptShownCount = Math.min(list.length, from + APPT_PAGE_SIZE);
+        const html = list.slice(from, apptShownCount).map(a => appointmentRowHtml(ctx, a, db)).join('');
+        if (html) {
+            sentinel.insertAdjacentHTML('beforebegin', html);
+            Array.from(tbody.querySelectorAll('[data-appt-row]')).slice(from, apptShownCount)
+                .forEach(row => bindCommon(ctx, row));
+        }
+        const remaining = list.length - apptShownCount;
+        if (remaining > 0) {
+            const button = sentinel.querySelector('[data-appt-more]');
+            if (button) button.textContent = `Mostrar más citas (quedan ${remaining})`;
+            observeAppointmentsMore(ctx);
+        } else {
+            sentinel.remove();
+            if (apptMoreObserver) { apptMoreObserver.disconnect(); apptMoreObserver = null; }
+        }
+    }
+
+    // v101: actualiza SOLO la fila de una cita ya pintada (la usa el panel
+    // al tocar Aprobar/Completar/etc. vía window.GabyRowUpdateHint).
+    // Devuelve true si la fila quedó actualizada; false si la cita ya no
+    // está en la vista (otra sección, filtro que ya no cumple, fila aún
+    // no cargada con «Mostrar más») y manda el repintado completo.
+    let lastRenderId = null;
+    let lastRenderCtx = null;
+    function updateAppointmentRow(code) {
+        if (lastRenderId !== 'appointments' || !lastRenderCtx) return false;
+        const ctx = lastRenderCtx;
+        const tbody = content().querySelector('[data-appt-tbody]');
+        if (!tbody) return false;
+        const safeCode = window.CSS && typeof CSS.escape === 'function' ? CSS.escape(String(code)) : String(code).replace(/["\\]/g, '\\$&');
+        const row = tbody.querySelector(`[data-appt-row="${safeCode}"]`);
+        if (!row) return false;
+        const db = ctx.getDb();
+        const a = db.appointments.find(item => item.code === code);
+        if (!a) return false;
+        const stillListed = filteredAppointments(ctx).some(item => item.code === code);
+        if (stillListed) {
+            const template = document.createElement('template');
+            template.innerHTML = appointmentRowHtml(ctx, a, db).trim();
+            const fresh = template.content.firstElementChild;
+            if (!fresh) return false;
+            row.replaceWith(fresh);
+            bindCommon(ctx, fresh);
+        } else {
+            row.remove();
+            if (!tbody.querySelector('[data-appt-row]') && !tbody.querySelector('.ap-more-row')) {
+                tbody.innerHTML = '<tr><td colspan="7" class="empty">No hay citas con estos filtros.</td></tr>';
+            }
+        }
+        const countEl = content().querySelector('[data-appt-count]');
+        if (countEl) countEl.textContent = `${filteredAppointments(ctx).length} cita(s)`;
+        return true;
+    }
+
+    function renderAppointments(ctx) {
+        const db = ctx.getDb();
+        apptShownCount = APPT_PAGE_SIZE;
+        const list = filteredAppointments(ctx);
         const requests = pendingRequests(ctx);
         content().innerHTML = `
             ${requests.length ? `
@@ -957,13 +1084,15 @@
                 </div>
                 <div class="table-wrap"><table>
                     <thead><tr><th>Fecha y hora</th><th>Cliente</th><th>Servicio</th><th>Barbero</th><th>Estado</th><th>Código</th><th></th></tr></thead>
-                    <tbody>${list.map(a => `<tr class="${B().transferStatusFor(db, a.code) ? 'ap-row-transferred' : ''}"><td style="text-transform:capitalize;">${esc(fmtDateTime(a))}</td><td>${esc(a.client)}${ctx.minorStampHtml ? ctx.minorStampHtml(ctx.clientForAppointment ? ctx.clientForAppointment(a) : null, true) : ''}</td><td>${esc(B().displayServiceNames(a.service))}${a.drink ? `<br><span class="item-meta">${drinkFragment(a)}</span>` : ''}${B().isAlcoholDrink(a.drink) ? '<br><span class="ap-badge red">Verificar ID</span>' : ''}</td><td>${esc(ctx.barberName(a.barber))}</td><td>${statusBadge(a.status)}${transferBadgeFor(ctx, a)}</td><td>${esc(a.code)}</td><td><div class="ap-row-actions">${a.status === 'PENDIENTE' ? `<button class="action-btn approve" type="button" data-decide-code="${esc(a.code)}" data-decide="APROBADA">Aprobar</button><button class="action-btn reject" type="button" data-decide-code="${esc(a.code)}" data-decide="RECHAZADA">Rechazar</button>` : `<button class="action-btn notify" type="button" data-open="${esc(a.code)}">Ver</button>`}${B().ACTIVE.includes(a.status) ? `<button class="action-btn notify" type="button" data-notify-code="${esc(a.code)}">Avisar</button>` : ''}${moreButton(a.code)}</div></td></tr>`).join('') || '<tr><td colspan="7" class="empty">No hay citas con estos filtros.</td></tr>'}</tbody>
+                    <tbody data-appt-tbody>${list.length ? list.slice(0, apptShownCount).map(a => appointmentRowHtml(ctx, a, db)).join('') + (list.length > apptShownCount ? appointmentsMoreRowHtml(list.length - apptShownCount) : '') : '<tr><td colspan="7" class="empty">No hay citas con estos filtros.</td></tr>'}</tbody>
                 </table></div>
-                <div class="item-meta" style="margin-top:10px;">${list.length} cita(s)</div>
+                <div class="item-meta" style="margin-top:10px;" data-appt-count>${list.length} cita(s)</div>
             </section>
         `;
         bindCommon(ctx);
         bindTransferResponseButtons(ctx, content());
+        content().querySelector('[data-appt-more]')?.addEventListener('click', () => appendMoreAppointments(ctx));
+        observeAppointmentsMore(ctx);
         content().querySelectorAll('[data-quick]').forEach(b => b.addEventListener('click', () => { ui.apptQuick = b.dataset.quick; renderAppointments(ctx); }));
         const search = content().querySelector('#ap-appt-search');
         search.addEventListener('input', () => { ui.apptSearch = search.value; window.clearTimeout(search.t); search.t = window.setTimeout(() => { renderAppointments(ctx); const s = content().querySelector('#ap-appt-search'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }, 250); });
@@ -1004,7 +1133,7 @@
         `;
         const search = content().querySelector('#ap-client-search');
         search.addEventListener('input', () => { ui.clientSearch = search.value; window.clearTimeout(search.t); search.t = window.setTimeout(() => { renderClients(ctx); const s = content().querySelector('#ap-client-search'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }, 250); });
-        content().querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { ui.clientId = b.dataset.pick; renderClients(ctx); }));
+        content().querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { ui.clientId = b.dataset.pick; ui.histLimit = APPT_PAGE_SIZE; renderClients(ctx); }));
         if (selected) bindClientProfile(ctx, selected);
     }
 
@@ -1054,7 +1183,7 @@
             ` : ''}
             <div class="section-title" style="margin-top:16px;">Historial de citas</div>
             <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Servicio</th><th>Barbero</th><th>Estado</th><th></th></tr></thead><tbody>
-                ${s.history.map(a => `<tr><td style="text-transform:capitalize;">${esc(fmtDateTime(a))}</td><td>${esc(B().displayServiceNames(a.service))}</td><td>${esc(ctx.barberName(a.barber))}</td><td>${statusBadge(a.status)}</td><td><button class="action-btn approve" data-open="${a.code}">Ver</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">Sin citas.</td></tr>'}
+                ${s.history.length ? s.history.slice(0, ui.histLimit).map(a => `<tr><td style="text-transform:capitalize;">${esc(fmtDateTime(a))}</td><td>${esc(B().displayServiceNames(a.service))}</td><td>${esc(ctx.barberName(a.barber))}</td><td>${statusBadge(a.status)}</td><td><button class="action-btn approve" data-open="${a.code}">Ver</button></td></tr>`).join('') + (s.history.length > ui.histLimit ? `<tr><td colspan="5" style="text-align:center;"><button type="button" class="btn btn-ghost" data-hist-more>Mostrar más del historial (quedan ${s.history.length - ui.histLimit})</button></td></tr>` : '') : '<tr><td colspan="5" class="empty">Sin citas.</td></tr>'}
             </tbody></table></div>
         `;
     }
@@ -1117,6 +1246,9 @@
 
     function bindClientProfile(ctx, client) {
         content().querySelector('[data-transfer-client]')?.addEventListener('click', () => openClientTransfer(ctx, client));
+        // v101: el historial del perfil también se pinta acotado (40) y
+        // crece por lotes con «Mostrar más», como la lista de Citas.
+        content().querySelector('[data-hist-more]')?.addEventListener('click', () => { ui.histLimit += APPT_PAGE_SIZE; renderClients(ctx); });
         bindCommon(ctx);
         content().querySelector('[data-new-for]')?.addEventListener('click', () => {
             openNewAppointment(ctx);
@@ -2276,7 +2408,11 @@
 
     window.GabyAdminPro = {
         has: id => Boolean(RENDERERS[id]),
-        render: (id, ctx) => RENDERERS[id](ctx),
+        render: (id, ctx) => { lastRenderId = id; lastRenderCtx = ctx; return RENDERERS[id](ctx); },
+        // v101: actualización de UNA fila de la lista de Citas (ver
+        // updateAppointmentRow arriba); la llama el panel al tocar un
+        // botón de estado para no repintar la lista entera.
+        updateAppointmentRow,
         badge: (id, ctx) => {
             if (id === 'notifications') return unreadCount(ctx);
             if (id === 'reviews') return (ctx.getDb().reviews || []).filter(r => r.barberId === dbBarberId(ctx) && r.status === 'PENDIENTE').length;

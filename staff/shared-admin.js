@@ -984,11 +984,63 @@
     }
 
     // Redibuja todo (por ejemplo, al guardar o al llegar datos nuevos) sin mover la pagina ni el menu.
+    // v101 (2026-12-23): firma del aviso fijo de cancelación que el shell
+    // mostraría AHORA ('' si no mostraría ninguno). Si coincide con lo que
+    // ya hay pintado, el shell no hace falta reconstruirlo.
+    function cancellationSignature() {
+        const alert = getPendingCancellationAlert();
+        if (alert) return String(alert.appointmentCode || '');
+        const latest = getLatestClientCancellation();
+        if (latest && !hasSeenCancellation(latest)) return String(latest.code || '');
+        return '';
+    }
+    function domCancellationSignature() {
+        const button = document.querySelector('[data-persistent-cancel-ok]');
+        return button ? String(button.getAttribute('data-persistent-cancel-ok') || '') : '';
+    }
+
+    // v101: actualiza SOLO los contadores del shell (insignias de la
+    // navegación y de la barra móvil) sin tocar el resto del DOM.
+    // Devuelve false cuando la estructura tendría que cambiar (la
+    // insignia móvil aparece o desaparece): entonces manda el repintado
+    // completo de siempre.
+    function patchShellBadges() {
+        if (!app || !app.querySelector('.admin-shell')) return false;
+        const total = pendingBadgeTotal();
+        const mobile = app.querySelector('.mobile-bar-pending');
+        if (Boolean(mobile) !== Boolean(total)) return false;
+        if (mobile) mobile.textContent = `${total} pendiente${total === 1 ? '' : 's'}`;
+        app.querySelectorAll('.nav-btn[data-section]').forEach(btn => {
+            const count = window.GabyAdminPro && typeof window.GabyAdminPro.badge === 'function'
+                ? window.GabyAdminPro.badge(btn.getAttribute('data-section'), proContext()) : 0;
+            const span = btn.querySelector('.ap-nav-badge');
+            if (count) {
+                if (span) span.textContent = String(count);
+                else btn.insertAdjacentHTML('beforeend', `<span class="ap-nav-badge">${count}</span>`);
+            } else if (span) span.remove();
+        });
+        return true;
+    }
+
+    // v101: refresco del shell EN SITIO. Devuelve true si bastó con
+    // parchear los contadores (el caso común al tocar un botón: solo
+    // cambian los números). Si el aviso fijo de cancelación cambió o la
+    // estructura de insignias no cuadra, devuelve false y refreshPanel()
+    // reconstruye el shell como siempre.
+    function refreshShellInPlace() {
+        if (!app || !app.querySelector('.admin-shell')) return false;
+        if (cancellationSignature() !== domCancellationSignature()) return false;
+        return patchShellBadges();
+    }
+
     function refreshPanel() {
         const navScroll = app.querySelector('.side-nav')?.scrollTop || 0;
         const pageScroll = window.scrollY;
         const navOpen = document.body.classList.contains('nav-open');
-        renderShell();
+        // v101: si solo cambiaron los contadores, el shell se parchea en
+        // sitio (sin innerHTML: no se pierde el foco, no parpadea la barra
+        // y no se reconstruye la navegación por cada toque).
+        if (!refreshShellInPlace()) renderShell();
         renderSection();
         const sideNav = app.querySelector('.side-nav');
         if (sideNav) sideNav.scrollTop = navScroll;
@@ -2069,6 +2121,24 @@
         if (!document.querySelector('.admin-shell')) return;
         if (pointerIsDown) { refreshPending = true; return; }
         refreshPending = false;
+        // v101 (2026-12-23): si el cambio viene de tocar un botón sobre
+        // UNA cita (la pista la deja staff/admin-pro.js en
+        // window.GabyRowUpdateHint justo durante el guardado local), se
+        // actualiza solo ESA fila y los contadores del shell, en vez de
+        // repintar el panel entero. Si la fila ya no está pintada o algo
+        // no cuadra, se cae al repintado completo de siempre. Cuando el
+        // guardado en red FALLA, el estado se revierte con otro guardado
+        // local — ya sin pista — y el panel se repinta entero mostrando
+        // el estado real (nada de éxitos falsos).
+        const hint = window.GabyRowUpdateHint;
+        if (hint && window.GabyAdminPro && typeof window.GabyAdminPro.updateAppointmentRow === 'function') {
+            let rowDone = false;
+            try { rowDone = window.GabyAdminPro.updateAppointmentRow(hint) === true; } catch (_) { rowDone = false; }
+            if (rowDone) {
+                if (!refreshShellInPlace()) renderShell();
+                return;
+            }
+        }
         refreshPanel();
 
     }

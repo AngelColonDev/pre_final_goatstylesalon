@@ -45,7 +45,7 @@
     var hadController = !!navigator.serviceWorker.controller;
 
     window.GabyAppUpdate = {
-        version: 'v100',
+        version: 'v101',
         checkNow: checkForUpdate,
         isUpdateReady: function () { return updateReady; },
         isPopupShown: function () { return !!popupEl; }
