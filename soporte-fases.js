@@ -221,6 +221,7 @@
     problemasDeCita: problemasDeCita, resumirAvisos: resumirAvisos,
     reglasSospechosas: reglasSospechosas, precioNum: precioNum, esActiva: esActiva,
     resumirCuentasNotif: resumirCuentasNotif,
+    clientesActivos: clientesActivos,
     tabsHTMLLocal: tabsHTMLLocal, wireTabsLocal: wireTabsLocal, tabsDe: tabsDe, wireDe: wireDe
   } };
 
@@ -579,26 +580,159 @@
     if (a.indexOf('.') !== -1) return { tipo: 'editar', icono: 'pencil', titulo: 'Cambio registrado' };
     return { tipo: 'movimiento', icono: 'file-text', titulo: 'Movimiento registrado' };
   }
-  function eventoDeAudit(f) {
+  /* ============ v104 · Historial en lenguaje claro ============
+     Pedido del dueño (2026-12-24): el historial enseñaba títulos con el
+     UUID crudo («clients · cl-d149017d-…») y los Antes/Después como JSON
+     ({"fusionado_en": null}). Ahora todo se presenta para una persona
+     que no programa: títulos con la acción y el nombre de la persona o
+     registro (resuelto con mapas id→nombre cargados de la base), campos
+     traducidos y valores legibles. Si un nombre no se puede resolver se
+     enseña el sustantivo genérico («Cliente», «Barbero»…) — NUNCA el
+     UUID crudo. */
+  var HIST_SUSTANTIVOS = {
+    clients: ['Cliente', 0], barbers: ['Barbero', 0], appointments: ['Cita', 1],
+    services: ['Servicio', 0], products: ['Producto', 0], memos: ['Memo', 0],
+    support_memos: ['Memo de soporte', 0], discounts: ['Descuento', 0],
+    inventory: ['Material', 0], client_accounts: ['Cuenta de cliente', 1],
+    profiles: ['Cuenta del personal', 1]
+  };
+  var HIST_TITULOS = {
+    'clientes.fusionar': 'Cliente fusionado',
+    'inventario.fusionar': 'Producto fusionado',
+    'clientes.editar': 'Cliente editado',
+    'clientes.crear': 'Cliente creado',
+    'clientes.borrar': 'Cliente movido a la Papelera',
+    'clientes.restaurar': 'Cliente restaurado',
+    'clientes.nota_bloqueo': 'Nota de bloqueo en la ficha de un cliente',
+    'clientes.aviso_prueba': 'Aviso de prueba enviado a un cliente',
+    'historial.deshacer_restaurar': 'Se deshizo un borrado',
+    'historial.deshacer_editar': 'Se deshizo una edición',
+    'historial.deshacer_crear': 'Se deshizo una creación',
+    'historial.deshacer_borrar': 'Se deshizo un borrado'
+  };
+  function histNombreSobre(f, mapas) {
+    mapas = mapas || {};
+    var sust = HIST_SUSTANTIVOS[f.target_type];
+    var nombreSust = sust ? sust[0] : 'Registro';
+    var id = f.target_id;
+    if (!id) return nombreSust;
+    var nombre = null;
+    if (f.target_type === 'clients') nombre = (mapas.clientes || {})[id];
+    else if (f.target_type === 'barbers') nombre = (mapas.barberos || {})[id];
+    else if (f.target_type === 'services') nombre = (mapas.servicios || {})[id];
+    else if (f.target_type === 'products') nombre = (mapas.productos || {})[id];
+    else if (f.target_type === 'appointments') {
+      // El código de la cita (GS-…) sí es legible para una persona: se
+      // enseña con el nombre del cliente cuando se conoce.
+      var nc = (mapas.citas || {})[id];
+      return 'Cita ' + id + (nc ? ' · ' + nc : '');
+    }
+    return nombre ? nombreSust + ': ' + nombre : nombreSust;
+  }
+  function histTituloAmable(f, mapas) {
+    var a = String((f && f.action) || '');
+    if (HIST_TITULOS[a]) return HIST_TITULOS[a];
+    var sust = HIST_SUSTANTIVOS[f.target_type];
+    if (!sust) return null;
+    var verbo = a.indexOf('.') !== -1 ? a.split('.').pop() : a;
+    var fem = sust[1] === 1;
+    if (verbo === 'crear') return sust[0] + (fem ? ' creada' : ' creado');
+    if (verbo === 'editar') return sust[0] + (fem ? ' editada' : ' editado');
+    if (verbo === 'restaurar') return sust[0] + (fem ? ' restaurada' : ' restaurado');
+    if (verbo === 'borrar') return sust[0] + (fem ? ' movida' : ' movido') + ' a la Papelera';
+    return null;
+  }
+  var HIST_CAMPOS = {
+    fusionado_en: 'Fusionado con', name: 'Nombre', nombre: 'Nombre', email: 'Correo',
+    phone: 'Teléfono', telefono: 'Teléfono', status: 'Estado', estado: 'Estado',
+    barber_id: 'Barbero', barber: 'Barbero', client_id: 'Cliente', cliente: 'Cliente',
+    client_name: 'Cliente', price: 'Precio', precio: 'Precio', minutes: 'Duración (min)',
+    duration: 'Duración', active: 'Activo', activo: 'Activo', visible: 'Visible',
+    deleted_at: 'En la Papelera', motivo: 'Motivo', reason: 'Motivo', details: 'Detalle',
+    date_time: 'Fecha y hora', fecha: 'Fecha', service: 'Servicio', services: 'Servicios',
+    appointment_code: 'Código de la cita', code: 'Código', rating: 'Calificación',
+    text: 'Mensaje', texto: 'Mensaje', title: 'Título', titulo: 'Título', body: 'Mensaje',
+    address: 'Dirección', alias: 'Apodo', specialty: 'Especialidad', specialties: 'Especialidades',
+    schedule: 'Horario', qty: 'Cantidad', cantidad: 'Cantidad', stock: 'Inventario',
+    description: 'Descripción', descripcion: 'Descripción', category: 'Categoría',
+    birth_date: 'Cumpleaños', fecha_nacimiento: 'Cumpleaños', drink: 'Bebida',
+    created_at: 'Creado', updated_at: 'Actualizado', published: 'Publicado',
+    role: 'Rol', permitido: 'Permiso', area: 'Área', notes: 'Notas', nota: 'Nota'
+  };
+  function histCampo(campo) { return HIST_CAMPOS[campo] || campo.replace(/_/g, ' '); }
+  function histValor(campo, valor, mapas) {
+    mapas = mapas || {};
+    if (valor === null || valor === undefined || valor === '') {
+      return campo === 'fusionado_en' ? 'Sin fusionar' : '—';
+    }
+    if (campo === 'fusionado_en') return (mapas.clientes || {})[valor] || 'Otro cliente';
+    if (campo === 'barber_id' || campo === 'barber') return (mapas.barberos || {})[valor] || 'Barbero';
+    if (campo === 'client_id' || campo === 'cliente') return (mapas.clientes || {})[valor] || 'Cliente';
+    if (typeof valor === 'boolean') return valor ? 'Sí' : 'No';
+    if (Array.isArray(valor)) return valor.length ? valor.map(function (v) { return histValor('', v, mapas); }).join(', ') : '—';
+    if (typeof valor === 'object') {
+      var partes = Object.keys(valor).slice(0, 6).map(function (k) { return histCampo(k) + ': ' + histValor(k, valor[k], mapas); });
+      return partes.length ? partes.join(' · ') : '(sin datos)';
+    }
+    var txt = String(valor);
+    if ((/_at$/.test(campo) || campo === 'date_time') && !isNaN(new Date(txt).getTime()) && /\d{4}-\d{2}-\d{2}/.test(txt)) return fechaCortaPR(txt);
+    return txt.length > 140 ? txt.slice(0, 140) + '…' : txt;
+  }
+  // Filas Antes/Después en texto etiquetado (nunca JSON): una fila por
+  // campo, con el valor anterior y el nuevo; si solo hay un lado (crear
+  // o borrar), se listan los campos de ese lado.
+  function histFilasCambios(antes, despues, mapas) {
+    var a = antes && typeof antes === 'object' && !Array.isArray(antes) ? antes : null;
+    var d = despues && typeof despues === 'object' && !Array.isArray(despues) ? despues : null;
+    if (!a && !d) return '';
+    var claves = [];
+    [a, d].forEach(function (lado) {
+      if (!lado) return;
+      Object.keys(lado).forEach(function (k) {
+        if (k === 'id' || k === 'created_at' || k === 'updated_at') return;
+        if (claves.indexOf(k) === -1) claves.push(k);
+      });
+    });
+    var filas = claves.slice(0, 14).map(function (k) {
+      var va = a ? histValor(k, a[k], mapas) : null;
+      var vd = d ? histValor(k, d[k], mapas) : null;
+      if (a && d) {
+        if (va === vd) return '';
+        return '<div class="cs-cambio"><span class="cs-cambio-campo">' + escLocal(histCampo(k)) + '</span>' +
+          '<span class="cs-cambio-antes">Antes: ' + escLocal(va) + '</span>' +
+          '<span class="cs-cambio-despues">Después: ' + escLocal(vd) + '</span></div>';
+      }
+      var v = a ? va : vd;
+      return '<div class="cs-cambio"><span class="cs-cambio-campo">' + escLocal(histCampo(k)) + '</span>' +
+        '<span>' + escLocal(v) + '</span></div>';
+    }).filter(Boolean).join('');
+    if (!filas) return '';
+    var titulo = a && d ? 'Cambios' : (d ? 'Datos registrados' : 'Datos que tenía');
+    return '<details class="cs-details"><summary>' + titulo + '</summary><div class="cs-cambios">' + filas + '</div></details>';
+  }
+  function eventoDeAudit(f, mapas) {
     var c = clasificarAudit(f);
     if (!c) return null;
     var t = histTipo(c.tipo);
-    var sobre = f.target_type ? (f.target_type + (f.target_id ? ' · ' + f.target_id : '')) : '';
+    var sobre = f.target_type ? histNombreSobre(f, mapas) : '';
+    var amable = histTituloAmable(f, mapas);
+    var tituloBase = amable || c.titulo;
     return {
       ts: f.created_at || '', tipo: c.tipo, etiqueta: t.etiqueta, tono: t.tono, icono: c.icono,
       quien: f.actor_email || 'Sistema',
-      titulo: c.titulo + (sobre ? ' — ' + sobre : ''),
+      titulo: tituloBase + (sobre ? ' — ' + sobre : ''),
       detalle: detalleAudit(f),
       fuente: 'audit_log', audit: f
     };
   }
-  function eventoDeSesion(s, perfiles) {
+  function eventoDeSesion(s, perfiles, mapas) {
     var p = perfiles && s.user_id ? perfiles[s.user_id] : null;
+    var nombreBarbero = s.barber_id ? ((mapas && mapas.barberos || {})[s.barber_id] || 'Barbero') : '';
     return {
       ts: s.signed_in_at || '', tipo: 'sesion', etiqueta: 'Inicio de sesión', tono: 'soft', icono: 'log-in',
       quien: p ? (p.nombre ? p.nombre + ' (' + (p.email || '') + ')' : (p.email || s.user_id || 'Personal')) : (s.user_id || 'Personal'),
       titulo: 'Inicio de sesión del personal',
-      detalle: (s.barber_id ? 'Barbero: ' + s.barber_id + ' · ' : '') + (s.user_agent || ''),
+      detalle: (s.barber_id ? 'Barbero: ' + nombreBarbero + ' · ' : '') + (s.user_agent || ''),
       fuente: 'staff_sessions', audit: null
     };
   }
@@ -645,31 +779,35 @@
     });
     return todos;
   }
-  function filaEvento(api, ev) {
+  function filaEvento(api, ev, mapas) {
     var f = ev.audit;
     var puede = f ? accionDeshacible(f) : null;
-    var antes = f && f.before_data ? '<details class="cs-details"><summary>Antes</summary><pre>' + escLocal(JSON.stringify(f.before_data, null, 1).slice(0, 1500)) + '</pre></details>' : '';
-    var despues = f && f.after_data ? '<details class="cs-details"><summary>Después</summary><pre>' + escLocal(JSON.stringify(f.after_data, null, 1).slice(0, 1500)) + '</pre></details>' : '';
+    // v104: Antes/Después como filas de texto etiquetadas (histFilasCambios);
+    // el JSON crudo ya no se pinta en ninguna parte de esta vista.
+    var cambios = f ? histFilasCambios(f.before_data, f.after_data, mapas) : '';
     return filaUI({
       cls: 'cs-hist-row',
       lead: ev.icono, leadTone: ev.tono,
       title: chip(ev.etiqueta, ev.tono) + ' <strong>' + escLocal(ev.titulo) + '</strong>',
       meta: escLocal(ev.quien) + ' · ' + api.fmtFechaHora(ev.ts),
       body: (ev.detalle ? '<p class="cs-item-meta">' + escLocal(ev.detalle) + '</p>' : '') +
-        ((antes || despues) ? '<div class="cs-actions">' + antes + despues + '</div>' : ''),
+        (cambios ? '<div class="cs-actions">' + cambios + '</div>' : ''),
       actions: puede ? btn('Deshacer: ' + puede, 'data-h-undo="' + escLocal(f.id) + '"', '', 'undo-2') : ''
     });
   }
-  async function deshacerHistorial(api, f, rerender) {
+  async function deshacerHistorial(api, f, rerender, mapas) {
     var tabla = f.target_type, id = f.target_id, accion = String(f.action || '');
     var pk = pkDe(tabla);
+    // v104: los textos de confirmación también van en lenguaje claro
+    // (nombre del registro, nunca «tabla + UUID»).
+    var sobre = histNombreSobre(f, mapas);
     if (accion === 'borrar') {
       var ok1 = await api.confirm({ title: 'Deshacer el borrado', danger: false, confirmText: 'Restaurar el registro',
-        body: '<p>Vas a restaurar <strong>' + escLocal(tabla) + ' ' + escLocal(id) + '</strong>, que ' +
+        body: '<p>Vas a restaurar <strong>' + escLocal(sobre) + '</strong>, que ' +
           escLocal(f.actor_email || 'alguien') + ' movió a la papelera el ' + escLocal(api.fmtFechaHora(f.created_at)) + '.</p>' });
       if (!ok1) return;
       await api.rpc(tabla === 'discounts' || tabla === 'memos' ? 'restore_record' : 'restore_record_v2', { p_table: tabla, p_id: id });
-      await api.audit('historial.deshacer_restaurar', tabla + ' ' + id);
+      await api.audit('historial.deshacer_restaurar', sobre);
       api.toast('Registro restaurado.', 'ok');
     } else if (accion === 'restaurar' || accion === 'crear') {
       var motivo = await api.softDeleteReason({ title: tabla === 'crear'
@@ -677,7 +815,7 @@
         : 'Deshacer la restauración: el registro vuelve a la papelera' });
       if (!motivo) return;
       await api.softDelete(tabla, id, motivo);
-      await api.audit('historial.deshacer_' + accion, tabla + ' ' + id + ' · ' + motivo);
+      await api.audit('historial.deshacer_' + accion, sobre + ' · ' + motivo);
       api.toast('Registro de vuelta en la papelera.', 'ok');
     } else if (accion === 'editar') {
       var antes = f.before_data;
@@ -686,9 +824,12 @@
         if (k === 'id' || k === 'code' || k === 'created_at' || k === 'updated_at') return;
         patch[k] = antes[k];
       });
+      var filasVuelven = Object.keys(patch).map(function (k) {
+        return '<div class="cs-cambio"><span class="cs-cambio-campo">' + escLocal(histCampo(k)) + '</span>' +
+          '<span>Vuelve a: ' + escLocal(histValor(k, patch[k], mapas)) + '</span></div>';
+      }).join('');
       var ok2 = await api.confirm({ title: 'Revertir la edición', danger: true, confirmText: 'Revertir a los valores anteriores',
-        body: '<p>Se devolverán estos campos de <strong>' + escLocal(tabla) + ' ' + escLocal(id) + '</strong> a como estaban antes de la edición:</p><pre class="cs-pre">' +
-          escLocal(JSON.stringify(patch, null, 1).slice(0, 1200)) + '</pre>' });
+        body: '<p>Se devolverán estos campos de <strong>' + escLocal(sobre) + '</strong> a como estaban antes de la edición:</p><div class="cs-cambios">' + filasVuelven + '</div>' });
       if (!ok2) return;
       await api.update(tabla, patch, [[pk, id]]);
       await auditRico(api, 'historial.deshacer_editar', tabla, id, null, patch);
@@ -749,11 +890,21 @@
           var profs = await api.select('profiles', { columns: 'id,email,nombre', limit: 200 });
           (profs || []).forEach(function (p) { perfiles[p.id] = p; });
         } catch (e) {}
+        // v104: mapas id→nombre para enseñar personas y registros por
+        // su nombre en vez del UUID (cada lectura con su propia guarda:
+        // si una falla, ese mapa queda vacío y se usa el sustantivo
+        // genérico, nunca el id crudo).
+        var mapas = { clientes: {}, barberos: {}, servicios: {}, productos: {}, citas: {} };
+        try { (await api.select('clients', { columns: 'id,name', limit: 500 }) || []).forEach(function (c) { mapas.clientes[c.id] = c.name; }); } catch (eM1) {}
+        try { (await api.select('barbers', { columns: 'id,name', limit: 100 }) || []).forEach(function (b) { mapas.barberos[b.id] = b.name; }); } catch (eM2) {}
+        try { (await api.select('services', { columns: 'id,name', limit: 100 }) || []).forEach(function (s) { mapas.servicios[s.id] = s.name; }); } catch (eM3) {}
+        try { (await api.select('products', { columns: 'id,name', limit: 200 }) || []).forEach(function (p) { mapas.productos[p.id] = p.name; }); } catch (eM4) {}
+        try { (await api.select('appointments', { columns: 'code,client_name,client_id', limit: 500 }) || []).forEach(function (a2) { mapas.citas[a2.code] = a2.client_name || (a2.client_id ? mapas.clientes[a2.client_id] : '') || ''; }); } catch (eM5) {}
         var fuentes = await Promise.all([
           fuente('Auditoría del Centro', api.select('audit_log', { order: 'created_at', ascending: false, limit: 300 }),
-            function (f) { return eventoDeAudit(f); }),
+            function (f) { return eventoDeAudit(f, mapas); }),
           fuente('Sesiones del personal', api.select('staff_sessions', { order: 'signed_in_at', ascending: false, limit: 100 }),
-            function (s) { return eventoDeSesion(s, perfiles); }),
+            function (s) { return eventoDeSesion(s, perfiles, mapas); }),
           fuente('Intentos fallidos', api.select('login_attempts', { order: 'last_at', ascending: false, limit: 100 }),
             function (x) { return eventoDeIntento(x); }),
           fuente('Bloqueos de cuenta', api.select('account_locks', { order: 'locked_at', ascending: false, limit: 100 }),
@@ -770,13 +921,13 @@
         var eventos = unirEventos(fuentes.map(function (fu) { return fu.eventos; })).slice(0, 400);
         function pinta(lista) {
           main.innerHTML = panel({ icon: 'history', title: 'Historial del sistema', sub: lista.length + ' movimientos · todas las fuentes en una sola línea', flush: true,
-            body: lista.length ? lista.map(function (ev) { return filaEvento(api, ev); }).join('') : vacio('history', 'Sin movimientos con esos filtros.') });
+            body: lista.length ? lista.map(function (ev) { return filaEvento(api, ev, mapas); }).join('') : vacio('history', 'Sin movimientos con esos filtros.') });
           main.querySelectorAll('[data-h-undo]').forEach(function (b) {
             b.addEventListener('click', function () {
               var f = auditFilas.filter(function (x) { return String(x.id) === b.getAttribute('data-h-undo'); })[0];
               if (!f) return;
               conCarga(b, async function () {
-                try { await deshacerHistorial(api, f, function () { pintarHistorial(el, api); }); }
+                try { await deshacerHistorial(api, f, function () { pintarHistorial(el, api); }, mapas); }
                 catch (e) { api.toast(esPendienteLocal(e) ? MSG_PENDIENTE_LOCAL : 'No se pudo deshacer. Intenta de nuevo.', esPendienteLocal(e) ? 'info' : 'error', 9000); }
               });
             });
@@ -1155,6 +1306,11 @@
   });
 
   /* ==================== FASE 4 · Clientes ==================== */
+  // v104: fichas activas = sin borrado suave (deleted_at vacío). La
+  // Papelera es la única vista que enseña las borradas.
+  function clientesActivos(clientes) {
+    return (clientes || []).filter(function (c) { return c && !c.deleted_at; });
+  }
   function gruposDuplicadosClientes(clientes) {
     var porClave = {};
     (clientes || []).forEach(function (c) {
@@ -1187,7 +1343,14 @@
           api.select('appointments', { columns: 'code,client_id,client_email', limit: 1000 }),
           api.select('notifications', { columns: 'appointment_code', limit: 1000 })
         ]);
-        clientes = d[0]; citas = d[1]; avisos = d[2];
+        // v104 — La lista activa NUNCA incluye fichas en la Papelera
+        // (deleted_at): la fusión SÍ movía el origen a la papelera en el
+        // servidor, pero esta vista lo seguía contando y pintando, así
+        // que tras fusionar «todo quedaba igual» (captura del dueño,
+        // 2026-12-24). Se filtra al leer: métricas, grupos duplicados y
+        // la lista salen de las fichas activas, y el repintado tras
+        // fusionar ya refleja la verdad del servidor sin recargar.
+        clientes = clientesActivos(d[0]); citas = d[1]; avisos = d[2];
       } catch (e) { main.innerHTML = errBox(api, e, 'No se pudieron leer los clientes.'); return; }
       var codigosConAviso = {};
       avisos.forEach(function (n) { if (n.appointment_code) codigosConAviso[n.appointment_code] = true; });
@@ -2137,14 +2300,30 @@
         return c && !c.deleted_at && String(c.email || '').indexOf('@') > 0;
       }).length;
       var html = '<div class="cs-note cs-note-info"><p><strong>Sección de consulta.</strong> Aquí solo se lee quién tiene cuenta y quién tiene las notificaciones activadas. El sistema de notificaciones no se toca y esta sección no envía nada: el botón «Escribir» abre tu correo con la dirección de la persona.</p></div>';
+      // v104 — Una lectura que devuelve CERO filas no es una cifra: con
+      // los permisos de lectura (RLS) la base puede responder «vacío» sin
+      // dar error cuando la sesión no puede ver esas tablas, y la vista
+      // enseñaba 0/0/0 con «Todas las cuentas tienen las notificaciones
+      // activadas» como si fuera verdad (captura del dueño, 2026-12-24).
+      // Regla del Centro: fuente vacía o caída = «No conectado», jamás un
+      // cero presentado como dato.
+      if (!cuentas.length) {
+        html += panelNC('users', 'Cuentas de clientes',
+          'La lectura de cuentas devolvió cero filas. Con los permisos de esta sesión no se puede afirmar cuántas cuentas hay (la base responde vacío también cuando la sesión no tiene acceso de lectura), así que no se muestra ninguna cifra sin su fuente.');
+        main.innerHTML = html;
+        return;
+      }
       var citas = null, tokens = null;
       try { citas = await api.select('appointments', { columns: 'code,client_email,client_id', limit: 3000 }); } catch (e3) { citas = null; }
-      try { tokens = await api.select('push_tokens', { columns: 'id,appointment_codes,barber_id', limit: 1000 }); } catch (e4) { tokens = null; }
-      if (!citas || !tokens) {
+      try { tokens = await api.select('push_tokens', { columns: 'id,appointment_codes,barber_id', limit: 5000 }); } catch (e4) { tokens = null; }
+      if (!citas || !tokens || !citas.length || !tokens.length) {
         html += '<div class="cs-metrics">' + metrica('Personas con cuenta', String(totalCuentas)) + '</div>';
         html += panelNC('smartphone', 'Notificaciones por cuenta',
-          'No se pudo leer ' + (!tokens && !citas ? 'el registro de dispositivos ni las citas' : (!tokens ? 'el registro de dispositivos' : 'las citas')) +
-          ' desde el Centro, así que no se puede afirmar quién tiene las notificaciones activadas. No se muestra ninguna cifra sin su fuente.');
+          (!citas || !tokens)
+            ? 'No se pudo leer ' + (!tokens && !citas ? 'el registro de dispositivos ni las citas' : (!tokens ? 'el registro de dispositivos' : 'las citas')) +
+              ' desde el Centro, así que no se puede afirmar quién tiene las notificaciones activadas. No se muestra ninguna cifra sin su fuente.'
+            : 'La lectura de ' + (!citas.length ? 'las citas' : 'los dispositivos registrados') +
+              ' devolvió cero filas, así que no se puede afirmar quién tiene las notificaciones activadas. No se muestra ninguna cifra sin su fuente.');
         main.innerHTML = html;
         return;
       }
@@ -2646,6 +2825,10 @@
      estos pintores en sus pestañas e interiores). */
   window.GOATSupportFases._test.clasificarAudit = clasificarAudit;
   window.GOATSupportFases._test.eventoDeAudit = eventoDeAudit;
+  window.GOATSupportFases._test.histFilasCambios = histFilasCambios;
+  window.GOATSupportFases._test.histTituloAmable = histTituloAmable;
+  window.GOATSupportFases._test.histNombreSobre = histNombreSobre;
+  window.GOATSupportFases._test.histValor = histValor;
   window.GOATSupportFases._test.eventoDeSesion = eventoDeSesion;
   window.GOATSupportFases._test.eventoDeIntento = eventoDeIntento;
   window.GOATSupportFases._test.eventoDeBloqueo = eventoDeBloqueo;

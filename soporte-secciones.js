@@ -1462,9 +1462,23 @@
               try {
                 var perms = await api.select('area_permissions', { eq: [['barber_id', p.barber_id]], limit: 100 });
                 var mapa = {}; perms.forEach(function (x) { mapa[x.area] = !!x.permitido; });
+                // v104 — Acceso EFECTIVO (igual que super-admin.js
+                // canAccess): sin fila guardada para el área — o para su
+                // equivalente citas↔reservas, avisos↔notificaciones — el
+                // acceso está PERMITIDO por defecto. Antes la vista
+                // enseñaba «sin fila = apagado» y todos los interruptores
+                // salían en OFF aunque el barbero sí tenía acceso. Solo
+                // cambia la representación; los permisos no se tocan.
+                var EQUIV_P = { citas: 'reservas', reservas: 'citas', avisos: 'notificaciones', notificaciones: 'avisos' };
+                var efectivo = function (a) {
+                  if (a in mapa) return { on: mapa[a], implicito: false };
+                  if (EQUIV_P[a] && (EQUIV_P[a] in mapa)) return { on: mapa[EQUIV_P[a]], implicito: false };
+                  return { on: true, implicito: true };
+                };
                 box.innerHTML = '<div class="cs-subpanel"><strong>Permisos por área de ' + E(p.nombre || p.email) + '</strong>' +
+                  '<p class="cs-muted">El sistema permite el acceso a un área mientras no exista un «no» guardado para este barbero. Los marcados «por defecto» están permitidos porque aún no hay fila guardada para esa área.</p>' +
                   '<div class="cs-perm-grid">' +
-                  AREAS_PERMISOS.map(function (a) { return '<div class="cs-perm"><span>' + E(a) + '</span>' + interruptor('data-perm-area="' + E(a) + '"', mapa[a]) + '</div>'; }).join('') +
+                  AREAS_PERMISOS.map(function (a) { var ef = efectivo(a); return '<div class="cs-perm"><span>' + E(a) + (ef.implicito ? ' <span class="cs-muted">(por defecto)</span>' : '') + '</span>' + interruptor('data-perm-area="' + E(a) + '"', ef.on) + '</div>'; }).join('') +
                   '</div></div>';
                 box.querySelectorAll('[data-perm-area]').forEach(function (sw) { sw.addEventListener('change', async function () {
                   try { await api.rpc('set_area_permission', { p_barber_id: p.barber_id, p_area: sw.getAttribute('data-perm-area'), p_permitido: sw.checked }); api.toast('Permiso actualizado ✅', 'success'); }

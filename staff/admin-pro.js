@@ -18,7 +18,7 @@
         apptQuick: 'today', apptBarber: 'all', apptService: 'all', apptStatus: 'all', apptSearch: '',
         clientSearch: '', clientId: null, histLimit: 40, scheduleBarber: null, reportRange: '30', reportBarber: 'all', reportFrom: '', reportTo: '',
         drinkRange: 'month', drinkFrom: '', drinkTo: '', drinkDetail: null,
-        reviewFilter: 'all', search: '',
+        reviewFilter: 'all', reviewOpen: {}, search: '',
         notifyTitle: '', notifyBody: '', notifyMode: 'one', notifyCode: '', notifySelect: '',
         transferFilter: 'pending'
     };
@@ -783,7 +783,6 @@
         const safeStats = options => {
             try { return B().stats(db, options); } catch (error) { console.error('[Panel] No se pudieron calcular las estadísticas del inicio:', error); return { barbers: [], services: [] }; }
         };
-        const statsWeek = safeStats({ barberId: ctx.isAdmin() ? null : ctx.config.role, from: weekFrom, to: t });
         const stats30 = safeStats({ barberId: ctx.isAdmin() ? null : ctx.config.role, from: B().dateKey(B().addDays(now, -29)), to: t });
         const lowStock = (db.inventory || []).filter(i => Number(i.qty) <= Number(i.minQty));
         const pending = pendingRequests(ctx);
@@ -836,12 +835,12 @@
                     <div class="ap-tile"><span>Aprobadas</span><strong data-ap-count="aprobada">${counts.aprobada}</strong><small>En total</small></div>
                     <div class="ap-tile"><span>Canceladas</span><strong data-ap-count="cancelada">${counts.cancelada}</strong><small>En total</small></div>
                     <div class="ap-tile"><span>Rechazadas</span><strong data-ap-count="rechazada">${counts.rechazada}</strong><small>En total</small></div>
-                    <div class="ap-tile"><span>Completadas</span><strong>${todays.filter(a => a.status === 'COMPLETADA').length}</strong></div>
+                    <div class="ap-tile"><span>Completadas</span><strong data-shop-completed>…</strong><small>Hoy · toda la barbería</small></div>
                     <div class="ap-tile"><span>Por atender</span><strong>${todays.filter(a => B().ACTIVE.includes(a.status)).length}</strong></div>
                     <div class="ap-tile"><span>No-shows</span><strong>${todays.filter(a => a.status === 'NO_SHOW').length}</strong></div>
                     <div class="ap-tile"><span>Clientes nuevos</span><strong>${newClients}</strong></div>
                     <div class="ap-tile"><span>Próxima cita</span><strong style="font-size:1.1rem;">${next ? `${B().relativeDay(dayOf(next))} ${timeOf(next)}` : '—'}</strong><small>${next ? esc(`${next.client} · ${next.service}`) : 'Sin citas próximas'}</small></div>
-                    <div class="ap-tile"><span>Barbero con más citas (7 días)</span><strong style="font-size:1.1rem;">${esc(statsWeek.barbers[0] ? statsWeek.barbers[0][0] : '—')}</strong><small>${statsWeek.barbers[0] ? `${statsWeek.barbers[0][1]} cita(s)` : ''}</small></div>
+                    <div class="ap-tile"><span>Barbero con más citas completadas (7 días)</span><strong style="font-size:1.1rem;" data-shop-top>…</strong><small data-shop-top-count>Toda la barbería</small></div>
                     <div class="ap-tile"><span>Servicio más pedido (30 días)</span><strong style="font-size:1.1rem;">${esc(stats30.services[0] ? stats30.services[0][0] : '—')}</strong><small>${stats30.services[0] ? `${stats30.services[0][1]} vez/veces` : ''}</small></div>
                 </div>
             </section>
@@ -883,6 +882,37 @@
         const run = () => { ui.search = input.value; renderSearchResults(ctx, input.value); };
         input.addEventListener('input', run);
         run();
+        fillShopStats(ctx);
+    }
+
+    // v104 — Rellena las dos cifras GLOBALES del inicio («Completadas» de
+    // hoy y «Barbero con más citas completadas (7 días)») desde la base
+    // compartida (GabyCloud.shopCompletedStats, solo lectura), para que
+    // TODOS los paneles muestren exactamente lo mismo. Antes cada panel
+    // contaba desde su estado local y su alcance: el administrador veía
+    // una cifra y cada barbero otra. Si la lectura falla, las casillas
+    // muestran «—» (nunca una cifra inventada ni la local de antes).
+    async function fillShopStats(ctx) {
+        const completedEl = content().querySelector('[data-shop-completed]');
+        const topEl = content().querySelector('[data-shop-top]');
+        const topCountEl = content().querySelector('[data-shop-top-count]');
+        if (!completedEl && !topEl) return;
+        try {
+            const rows = window.GabyCloud && window.GabyCloud.enabled ? await window.GabyCloud.shopCompletedStats() : null;
+            if (!rows) throw new Error('sin conexión');
+            const db = ctx.getDb();
+            const t = today();
+            const weekFrom = B().dateKey(B().addDays(new Date(), -6));
+            if (completedEl && completedEl.isConnected) completedEl.textContent = String(B().completedOn(rows, t));
+            const top = B().topCompletedBarber(rows, db.barbers || [], weekFrom, t);
+            if (topEl && topEl.isConnected) topEl.textContent = top ? top.name : '—';
+            if (topCountEl && topCountEl.isConnected) topCountEl.textContent = top ? `${top.count} completada(s) · Toda la barbería` : 'Sin completadas en 7 días';
+        } catch (error) {
+            console.error('[Panel] No se pudieron leer las cifras globales de completadas:', error);
+            if (completedEl && completedEl.isConnected) completedEl.textContent = '—';
+            if (topEl && topEl.isConnected) topEl.textContent = '—';
+            if (topCountEl && topCountEl.isConnected) topCountEl.textContent = 'Sin conexión';
+        }
     }
 
     function renderSearchResults(ctx, query) {
@@ -1237,11 +1267,27 @@
     // era parte de la lentitud al abrir la sección.
     const CLIENT_PAGE_SIZE = 40;
     let clientShownCount = CLIENT_PAGE_SIZE;
+    // v104 — Guarda por cliente (pedido del dueño: «le das a Ver y no
+    // funciona»): el cálculo de estadísticas de UN cliente con datos
+    // raros lanzaba dentro del repintado y el clic en «Ver» moría en
+    // silencio (la pantalla se quedaba igual, sin error visible). Ahora
+    // cada fila se calcula con su propia guarda: si un cliente falla,
+    // su fila sale con ceros y el resto de la lista — y el botón «Ver»
+    // de todos — sigue funcionando. (En la v104 esto vivía dentro de
+    // renderClients; aquí la lista la arma visibleClients y la guarda
+    // va con ella.)
+    function safeClientStats(c, db) {
+        try { return { s: B().clientStats(c.id, db), block: B().activeBlock(c.id, db) }; }
+        catch (error) {
+            console.error('[Panel] No se pudieron calcular las estadísticas de un cliente:', error);
+            return { s: { completed: 0, noShows: 0, last: null, next: null, isFrequent: false }, block: null };
+        }
+    }
     function visibleClients(ctx) {
         const db = ctx.getDb();
         const q = ui.clientSearch.trim().toLowerCase();
         return scopedClients(ctx).filter(c => !q || [c.name, c.phone, c.email].some(v => String(v || '').toLowerCase().includes(q)))
-            .map(c => ({ c, s: B().clientStats(c.id, db), block: B().activeBlock(c.id, db) }))
+            .map(c => ({ c, ...safeClientStats(c, db) }))
             .sort((a, b) => b.s.completed - a.s.completed || String(a.c.name).localeCompare(String(b.c.name)));
     }
     function clientRowHtml({ c, s, block }, db) {
@@ -1264,7 +1310,15 @@
         if (html) {
             sentinel.insertAdjacentHTML('beforebegin', html);
             Array.from(tbody.querySelectorAll('[data-pick]')).slice(from, clientShownCount)
-                .forEach(b => b.addEventListener('click', () => { ui.clientId = b.dataset.pick; ui.histLimit = APPT_PAGE_SIZE; renderClients(ctx); }));
+                .forEach(b => b.addEventListener('click', () => {
+                    ui.clientId = b.dataset.pick;
+                    ui.histLimit = APPT_PAGE_SIZE;
+                    renderClients(ctx);
+                    // v104: igual que en la lista inicial, la ficha se
+                    // trae a la vista tras tocar «Ver».
+                    const detail = content().querySelector('[data-client-detail]');
+                    if (detail && detail.scrollIntoView) detail.scrollIntoView({ block: 'start' });
+                }));
         }
         const remaining = clients.length - clientShownCount;
         if (remaining > 0) {
@@ -1294,14 +1348,37 @@
                         <tbody data-clients-tbody>${clients.length ? clients.slice(0, clientShownCount).map(entry => clientRowHtml(entry, db)).join('') + (clients.length > clientShownCount ? clientsMoreRowHtml(clients.length - clientShownCount) : '') : '<tr><td colspan="5" class="empty">No hay clientes.</td></tr>'}</tbody>
                     </table></div>
                 </section>
-                <section class="card">${selected ? clientProfile(ctx, selected) : '<div class="section-title">Perfil del cliente</div><div class="empty">Escoge un cliente para ver su perfil completo.</div>'}</section>
+                <section class="card" data-client-detail>${selected ? safeClientProfile(ctx, selected) : '<div class="section-title">Perfil del cliente</div><div class="empty">Escoge un cliente para ver su perfil completo.</div>'}</section>
             </div>
         `;
         const search = content().querySelector('#ap-client-search');
         search.addEventListener('input', () => { ui.clientSearch = search.value; window.clearTimeout(search.t); search.t = window.setTimeout(() => { renderClients(ctx); const s = content().querySelector('#ap-client-search'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }, 250); });
-        content().querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { ui.clientId = b.dataset.pick; ui.histLimit = APPT_PAGE_SIZE; renderClients(ctx); }));
+        content().querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
+            ui.clientId = b.dataset.pick;
+            ui.histLimit = APPT_PAGE_SIZE;
+            renderClients(ctx);
+            // v104: en el teléfono la ficha se pinta DEBAJO de la lista
+            // completa de clientes; sin este desplazamiento el toque en
+            // «Ver» parecía no hacer nada (la pantalla no cambiaba a la
+            // vista). Se lleva la ficha a la vista, siempre.
+            const detail = content().querySelector('[data-client-detail]');
+            if (detail && detail.scrollIntoView) detail.scrollIntoView({ block: 'start' });
+        }));
         content().querySelector('[data-clients-more]')?.addEventListener('click', () => appendMoreClients(ctx));
         if (selected) bindClientProfile(ctx, selected);
+    }
+
+    // v104 — La ficha del cliente con guarda: si la ficha completa lanzara
+    // con los datos de ESE cliente, «Ver» abre como mínimo sus datos
+    // básicos en vez de quedarse mudo (el fallo queda en consola).
+    function safeClientProfile(ctx, client) {
+        try { return clientProfile(ctx, client); }
+        catch (error) {
+            console.error('[Panel] No se pudo construir la ficha completa del cliente:', error);
+            return `<div class="section-title">Perfil del cliente</div>
+                <div class="ap-profile-head"><div class="ap-avatar">${esc(initials(client.name))}</div><div><strong>${esc(client.name)}</strong><div class="item-meta">${esc(client.phone || '')} · ${esc(client.email || '')}</div></div></div>
+                <div class="empty">No se pudo cargar el detalle completo de este cliente. Sus datos básicos están arriba; si el problema sigue, avisa a soporte.</div>`;
+        }
     }
 
     function clientProfile(ctx, client) {
@@ -1700,6 +1777,37 @@
     // ---------------------------------------------------------------------
     // RESENAS (las envia cualquier visitante con su nombre; quedan pendientes hasta publicarlas)
     // ---------------------------------------------------------------------
+    // v104 — Detalle COMPLETO de una reseña (pedido del dueño: «que el
+    // barbero pueda ver toda la información»): nombre, calificación,
+    // servicio, barbero, fechas, código de la cita, mensaje completo, si
+    // el cliente aceptó que se publique y el estado de publicación con
+    // su motivo cuando está oculta. Solo lectura: no cambia nada.
+    function reviewDetail(ctx, r) {
+        const db = ctx.getDb();
+        const publicada = B().publicReviews({ reviews: [r] }).length > 0;
+        const estado = r.status === 'OCULTA' ? 'Oculta' : publicada ? 'Publicada' : 'Pendiente de publicar';
+        const acepto = B().isLegacyReview(r)
+            ? 'Reseña anterior (llegó sin la pregunta; se trata como publicada)'
+            : r.publishConsent === true ? 'Sí, aceptó que se publique'
+            : r.publishConsent === false ? 'No aceptó que se publique'
+            : 'Sin respuesta registrada';
+        const fila = (etiqueta, valor) => `<div><small>${etiqueta}</small>${valor}</div>`;
+        return `<div class="ap-kv" style="margin-top:10px;">
+            ${fila('Nombre del cliente', esc(r.clientName || '—'))}
+            ${fila('Calificación', `${'★'.repeat(Number(r.rating) || 0)}${'☆'.repeat(5 - (Number(r.rating) || 0))} (${Number(r.rating) || 0} de 5)`)}
+            ${fila('Servicio', esc(B().reviewServiceLabel(r) || 'Servicio no indicado'))}
+            ${fila('Barbero', esc((B().reviewBarber(r, db) && ctx.barberLabel(B().reviewBarber(r, db))) || r.barber || 'Sin barbero'))}
+            ${fila('Fecha del servicio', r.serviceDate ? esc(B().formatDate(String(r.serviceDate).slice(0, 10), { day: 'numeric', month: 'short', year: 'numeric' })) : '—')}
+            ${fila('Enviada', esc(fmtStamp(r.createdAt)))}
+            ${fila('Código de la cita', esc(r.appointmentCode || '—'))}
+            ${fila('Mensaje completo', esc(r.text || 'Sin comentario.'))}
+            ${fila('¿Aceptó que se publique?', esc(acepto))}
+            ${fila('Estado de publicación', esc(estado))}
+            ${r.status === 'OCULTA' ? fila('Motivo de ocultación', `${esc(r.hiddenReason || '—')}${r.hiddenBy ? ` · por ${esc(r.hiddenBy)}` : ''}${r.hiddenAt ? ` · ${esc(fmtStamp(r.hiddenAt))}` : ''}`) : ''}
+            ${publicada && r.publishedAt ? fila('Publicada el', esc(fmtStamp(r.publishedAt))) : ''}
+        </div>`;
+    }
+
     function renderReviews(ctx) {
         const db = ctx.getDb();
         // Regla del dueño (2026-12-16): en el panel cada barbero ve SOLO las
@@ -1724,6 +1832,8 @@
                             <div>${r.status === 'OCULTA' ? '<span class="ap-badge red">Oculta</span>' : r.status === 'APROBADA' && B().isLegacyReview(r) ? '<span class="ap-badge gold">Publicada (reseña anterior)</span>' : r.publishConsent !== true && !B().isLegacyReview(r) ? '<span class="ap-badge amber">Sin permiso de publicar</span>' : r.status === 'APROBADA' ? '<span class="ap-badge gold">Publicada</span>' : `<span class="ap-badge amber">${esc(r.status)}</span>`}</div>
                         </div>
                         <p>${esc(r.text) || '<em>Sin comentario.</em>'}</p>
+                        <div><button class="action-btn notify" type="button" data-rv-more="${r.id}" aria-expanded="${ui.reviewOpen[r.id] ? 'true' : 'false'}">${ui.reviewOpen[r.id] ? 'Ver menos' : 'Ver más'}</button></div>
+                        ${ui.reviewOpen[r.id] ? reviewDetail(ctx, r) : ''}
                         ${r.clientPhoto && (/^data:image\/(jpeg|png|webp);base64,/.test(r.clientPhoto) || /^https:\/\//.test(r.clientPhoto)) ? `<div style="margin:4px 0 8px;"><img class="ap-request-photo ap-photo-zoom" src="${esc(r.clientPhoto)}" alt="Foto de ${esc(r.clientName || 'cliente')}" data-photo-view data-photo-caption="Foto enviada con la reseña de ${esc(r.clientName || 'cliente')}" role="button" tabindex="0" title="Toca para verla en grande"> <span class="item-meta">Foto del cliente · toca para verla en grande</span></div>` : ''}
                         ${r.hiddenReason ? `<div class="item-meta">Oculta por: ${esc(r.hiddenReason)} (${esc(r.hiddenBy || '')})</div>` : ''}
                         <div class="form-actions">${r.status === 'OCULTA' ? `<button class="action-btn approve" data-rv-show="${r.id}">Volver a mostrar</button>` : `<button class="action-btn reject" data-rv-hide="${r.id}">Ocultar (viola normas)</button>`}${r.status === 'PENDIENTE' ? `<button class="action-btn approve" data-rv-show="${r.id}">Publicar</button>` : ''}</div>
@@ -1732,6 +1842,7 @@
         `;
         ctx.bindReviewLink();
         content().querySelectorAll('[data-rf]').forEach(b => b.addEventListener('click', () => { ui.reviewFilter = b.dataset.rf; renderReviews(ctx); }));
+        content().querySelectorAll('[data-rv-more]').forEach(b => b.addEventListener('click', () => { ui.reviewOpen[b.dataset.rvMore] = !ui.reviewOpen[b.dataset.rvMore]; renderReviews(ctx); }));
         content().querySelectorAll('[data-rv-hide]').forEach(b => b.addEventListener('click', () => {
             const rule = window.prompt('¿Qué norma viola? (amenazas, datos personales de terceros, contenido ilegal, spam o suplantación)', 'Spam');
             if (!rule) return;
@@ -2187,6 +2298,23 @@
             .sort((x, y) => String(x.dateTime).localeCompare(String(y.dateTime)));
     }
 
+    // v104 — Marca «leído por mí» de los avisos ENVIADOS a clientes
+    // (pedido del dueño). Es un estado PROPIO del panel, guardado en este
+    // dispositivo (localStorage, por barbero): NO escribe en la tabla de
+    // notificaciones ni en ningún registro del sistema de avisos — ese
+    // sistema está congelado y aquí solo se lee. La marca del cliente
+    // (readAt) se sigue mostrando como información aparte.
+    function sentReadsKey(ctx) { return `gs104.sentReads.${dbBarberId(ctx)}`; }
+    function sentReads(ctx) {
+        try { return new Set(JSON.parse(localStorage.getItem(sentReadsKey(ctx)) || '[]')); }
+        catch (_) { return new Set(); }
+    }
+    function markSentRead(ctx, id) {
+        const set = sentReads(ctx);
+        set.add(id);
+        try { localStorage.setItem(sentReadsKey(ctx), JSON.stringify([...set].slice(-500))); } catch (_) { /* sin almacenamiento: la marca vive solo en esta vista */ }
+    }
+
     // Avisos enviados a clientes (audience 'client'), los más recientes primero.
     function sentClientNotifications(ctx) {
         const db = ctx.getDb();
@@ -2414,9 +2542,11 @@
             </section>
             <section class="card" style="margin-top:18px;">
                 <div class="section-title">Avisos enviados a clientes</div>
+                <div class="item-meta" style="margin-bottom:10px;">«Marcar como leído» es tu marca personal en este teléfono: te ayuda a llevar la cuenta de los avisos que ya revisaste. No cambia el aviso del cliente.</div>
                 <div class="list-grid">${sent.slice(0, 50).map(n => {
                     const appt = n.appointmentCode ? (db.appointments || []).find(a => a.code === n.appointmentCode) : null;
-                    return `<div class="ap-notif ${n.readAt ? '' : 'unread'}"><strong>${esc(n.title)}</strong><span>${esc(n.body)}</span><span class="item-meta">${fmtStamp(n.createdAt)}${n.appointmentCode ? ` · ${esc(n.appointmentCode)}${appt ? ` · ${esc(appt.client || '')}` : ''} · <button class="action-btn approve" data-open="${esc(n.appointmentCode)}">Ver cita</button>` : ''} · ${n.readAt ? 'Leído' : 'Sin leer'}</span></div>`;
+                    const leidoPorMi = sentReads(ctx).has(n.id);
+                    return `<div class="ap-notif ${leidoPorMi ? '' : 'unread'}"><strong>${esc(n.title)}</strong><span>${esc(n.body)}</span><span class="item-meta">${fmtStamp(n.createdAt)}${n.appointmentCode ? ` · ${esc(n.appointmentCode)}${appt ? ` · ${esc(appt.client || '')}` : ''} · <button class="action-btn approve" data-open="${esc(n.appointmentCode)}">Ver cita</button>` : ''} · ${n.readAt ? 'El cliente lo leyó' : 'El cliente aún no lo lee'}${leidoPorMi ? ' · <span class="ap-badge gold">Leído por ti</span>' : ` · <button class="action-btn notify" type="button" data-sent-read="${esc(n.id)}">Marcar como leído</button>`}</span></div>`;
                 }).join('') || '<div class="empty">Todavía no has enviado avisos a clientes.</div>'}</div>
             </section>
             <section class="card" style="margin-top:18px;">
@@ -2428,6 +2558,7 @@
             </section>
         `;
         bindCommon(ctx);
+        content().querySelectorAll('[data-sent-read]').forEach(b => b.addEventListener('click', () => { markSentRead(ctx, b.dataset.sentRead); renderNotifications(ctx); }));
         // PR #17 (D): guardar la preferencia del barbero (commit normal: el sync la
         // sube a notification_preferences; RLS solo le deja tocar su propia fila).
         const barberAlerts = content().querySelector('#ap-barber-alerts');

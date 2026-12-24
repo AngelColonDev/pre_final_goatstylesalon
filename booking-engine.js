@@ -1690,6 +1690,55 @@
         };
     }
 
+    // ---------------------------------------------------------------------
+    // v104 — Cifras GLOBALES de completadas (pedido del dueño, 2026-12-24):
+    // el panel mostraba en cada barbero una cifra distinta porque cada uno
+    // contaba desde SU estado local y SU alcance. Estas dos funciones puras
+    // reciben las filas COMPLETADA ya leídas de la base compartida
+    // (GabyCloud.shopCompletedStats) y calculan lo mismo para todos:
+    //   · completedOn(rows, key): cuántas completadas hay ese día (toda la
+    //     barbería).
+    //   · topCompletedBarber(rows, barbers, fromKey, toKey): el barbero con
+    //     más COMPLETADAS en la ventana [fromKey, toKey] (fechas locales).
+    //     DESEMPATE determinista (siempre el mismo ganador, en cualquier
+    //     panel y cualquier día en que se consulte):
+    //       1) mayor número de completadas;
+    //       2) la completada MÁS RECIENTE dentro de la ventana gana
+    //          (quien completó por última vez, más arriba);
+    //       3) nombre visible del barbero, orden alfabético (es);
+    //       4) id del barbero, orden alfabético (último recurso estable).
+    //     Devuelve null si nadie tiene completadas en la ventana.
+    // ---------------------------------------------------------------------
+    const diaDeFila = r => String((r && r.dateTime) || '').slice(0, 10);
+    function completedOn(rows, key) {
+        return (rows || []).filter(r => r && r.status === 'COMPLETADA' && !r.deletedAt && diaDeFila(r) === key).length;
+    }
+
+    function topCompletedBarber(rows, barbers, fromKey, toKey) {
+        const byId = {};
+        (rows || []).forEach(r => {
+            if (!r || r.status !== 'COMPLETADA' || r.deletedAt || !r.barber) return;
+            const key = diaDeFila(r);
+            if (key < fromKey || key > toKey) return;
+            const slot = byId[r.barber] || (byId[r.barber] = { barberId: r.barber, count: 0, last: '' });
+            slot.count += 1;
+            if (String(r.dateTime || '') > slot.last) slot.last = String(r.dateTime || '');
+        });
+        const nameOf = id => {
+            const b = (barbers || []).find(x => x.id === id);
+            return b ? b.name : id;
+        };
+        const list = Object.values(byId);
+        list.sort((a, b) =>
+            (b.count - a.count) ||
+            (a.last < b.last ? 1 : a.last > b.last ? -1 : 0) ||
+            nameOf(a.barberId).localeCompare(nameOf(b.barberId), 'es') ||
+            String(a.barberId).localeCompare(String(b.barberId)));
+        if (!list.length) return null;
+        const top = list[0];
+        return { barberId: top.barberId, name: nameOf(top.barberId), count: top.count, last: top.last };
+    }
+
     window.GabyBooking = {
         ACTIVE, STATUS_LABELS, DAY_NAMES, BLOCKED_MESSAGE, SHOP_HOURS, CLOSED_MESSAGE, isShopOpen, shopHoursFor, shopHoursSummary, UNKNOWN_CUT, isUnknownCut, unknownCutService,
         toMin, fromMin, dateKey, parseKey, parseLocal, addDays,
@@ -1703,7 +1752,7 @@
         rememberMyAppointment, forgetMyAppointment, myUpcomingAppointments, myActiveAppointments, myAppointmentsHistory, refreshMyAppointments,
         rememberMyAccount, myAccount, accountSuggestion, myAccounts, setActiveAccount, removeAccount,
         addPublicReview, setReviewStatus, publicReviews, isLegacyReview, reviewBarber, barberRating, reviewServiceLabel,
-        stats, notify, describe, barberLabel, googleCalendarUrl,
+        stats, completedOn, topCompletedBarber, notify, describe, barberLabel, googleCalendarUrl,
         isValidEmail, cleanEmail, barberWantsBookingNotice, clientWantsNotice, barberPref, clientPref,
         DRINKS, isKidsService, drinkApplies, cleanDrink, drinkLabel, drinkIcon, drinkPrice, isAlcoholDrink, ageFromBirthDate, isMinorBirthDate
     };

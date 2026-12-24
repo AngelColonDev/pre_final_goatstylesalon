@@ -1420,6 +1420,33 @@
         return row ? { code: row.code, status: row.status, service: row.service, dateTime: toLocalDateTime(row.date_time), barberName: row.barber_name || '' } : null;
     }
 
+    // v104 — Cifras globales de completadas, leídas DIRECTO de la base
+    // compartida (pedido del dueño, 2026-12-24): antes cada panel contaba
+    // desde su estado local y su alcance, y el «barbero con más citas» y
+    // las «completadas» salían distintos en cada panel. Esta lectura es de
+    // SOLO LECTURA (select de tres columnas, sin escrituras) y devuelve
+    // las filas COMPLETADA no borradas de TODA la barbería; el cálculo
+    // (hoy / últimos 7 días / desempate) vive en booking-engine.js
+    // (completedOn / topCompletedBarber) para que sea idéntico en todos
+    // los paneles. Devuelve null si no hay cliente de Supabase.
+    async function shopCompletedStats() {
+        const client = await getClient();
+        if (!client) return null;
+        const { data, error } = await client.from('appointments')
+            .select('barber_id, date_time, status')
+            .eq('status', 'COMPLETADA')
+            .is('deleted_at', null)
+            .order('date_time', { ascending: false })
+            .limit(5000);
+        if (error) raise(error);
+        return (data || []).map(row => ({
+            barber: row.barber_id,
+            dateTime: toLocalDateTime(row.date_time),
+            status: row.status,
+            deletedAt: null
+        }));
+    }
+
     // Marca avisos de cliente como leídos en la base de datos (RPC SECURITY
     // DEFINER: anon no puede hacer UPDATE directo sobre notifications bajo RLS,
     // aunque la política notifications_client_update lo permita; verificado en
@@ -2062,6 +2089,7 @@
         // local al instante mientras requireStaff valida en paralelo.
         hasLocalDownloadedState,
         appointmentStatus,
+        shopCompletedStats,
         myNotifications,
         myNotificationPreferences,
         setMyNotificationPreference,

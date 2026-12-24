@@ -605,16 +605,34 @@
         try {
             var barbers = await tableSelect('barbers');
             state.perms = await tableSelect('area_permissions');
+            // v104 — Acceso EFECTIVO, igual que lo aplica el sistema
+            // (super-admin.js canAccess): sin fila guardada para el área
+            // (o su equivalente citas↔reservas, avisos↔notificaciones) el
+            // acceso está PERMITIDO por defecto. La vista pintaba «sin
+            // fila = apagado», así que todos los interruptores salían en
+            // OFF aunque el barbero sí entraba a todo (reporte del dueño,
+            // 2026-12-24). Solo se cambia la representación: los permisos
+            // mismos no se tocan; al mover un interruptor se guarda la
+            // fila como siempre.
+            var EQUIV = { citas: 'reservas', reservas: 'citas', avisos: 'notificaciones', notificaciones: 'avisos' };
+            var accesoEfectivo = function (barberId, areaKey) {
+                var rows = state.perms.filter(function (p) { return String(p.barber_id) === String(barberId); });
+                if (!rows.length) return { on: true, implicito: true };
+                var row = rows.find(function (p) { return p.area === areaKey; }) ||
+                    (EQUIV[areaKey] ? rows.find(function (p) { return p.area === EQUIV[areaKey]; }) : null);
+                if (!row) return { on: true, implicito: true };
+                return { on: !!row.permitido, implicito: false };
+            };
             var grid = function (barberId) {
                 return AREAS.map(function (area) {
-                    var row = state.perms.find(function (p) { return String(p.barber_id) === String(barberId) && p.area === area.key; });
-                    var on = row ? !!row.permitido : false;
-                    return '<div class="sa-switch-row"><span>' + esc(area.label) + '</span><label class="sa-switch"><input type="checkbox" data-barber="' + esc(barberId) + '" data-area="' + esc(area.key) + '"' + (on ? ' checked' : '') + '><span class="sa-slider"></span></label></div>';
+                    var acc = accesoEfectivo(barberId, area.key);
+                    return '<div class="sa-switch-row"><span>' + esc(area.label) + (acc.implicito ? ' <span class="sa-muted">(por defecto)</span>' : '') + '</span><label class="sa-switch"><input type="checkbox" data-barber="' + esc(barberId) + '" data-area="' + esc(area.key) + '"' + (acc.on ? ' checked' : '') + '><span class="sa-slider"></span></label></div>';
                 }).join('');
             };
             sec.innerHTML = '<div class="sa-panel"><h3>Plantillas</h3><div class="sa-toolbar">' +
                 Object.keys(TEMPLATES).map(function (t) { return '<button class="btn btn-ghost" data-template="' + esc(t) + '">Aplicar “' + esc(TEMPLATES[t].nombre) + '” a todos</button>'; }).join('') +
-                '<span class="sa-muted">Los cambios se aplican de inmediato (Realtime).</span></div></div>' +
+                '<span class="sa-muted">Los cambios se aplican de inmediato (Realtime).</span></div>' +
+                '<p class="sa-muted">Cómo leer esta lista: el sistema permite el acceso a un área mientras no exista un «no» guardado para ese barbero. Los interruptores marcados «(por defecto)» están permitidos porque aún no se ha guardado ninguna fila para esa área; se ven encendidos porque así entra el barbero en realidad.</p></div>' +
                 (barbers.length ? barbers.map(function (b) {
                     return '<div class="sa-panel"><h3>' + esc(b.name || '') + '</h3>' + grid(b.id) + '</div>';
                 }).join('') : emptyState('fa-key', 'No hay barberos para configurar permisos.'));
